@@ -27,7 +27,6 @@ public class ProductController {
     private final ImageStorageService imageStorageService;
     private final ke.smartshop.repository.AuditLogRepository auditLogRepository;
     private final ProductLanguageNormalizerService languageNormalizer;
-    private final ke.smartshop.repository.FashionVariantRepository fashionVariantRepository;
 
     public ProductController(ProductRepository productRepository,
                              StockMovementRepository movementRepository,
@@ -39,8 +38,7 @@ public class ProductController {
                              UserRepository userRepository,
                              ImageStorageService imageStorageService,
                              ke.smartshop.repository.AuditLogRepository auditLogRepository,
-                             ProductLanguageNormalizerService languageNormalizer,
-                             ke.smartshop.repository.FashionVariantRepository fashionVariantRepository) {
+                             ProductLanguageNormalizerService languageNormalizer) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.conditionLogRepository = conditionLogRepository;
@@ -52,7 +50,6 @@ public class ProductController {
         this.imageStorageService = imageStorageService;
         this.auditLogRepository = auditLogRepository;
         this.languageNormalizer = languageNormalizer;
-        this.fashionVariantRepository = fashionVariantRepository;
     }
 
     // ---- GET all products ----
@@ -376,9 +373,6 @@ public class ProductController {
         replenishmentRepository.deleteByProductId(id);
         debtRepository.detachProductFromDebts(id);
         saleRepository.deleteByProductId(id);
-        if (fashionVariantRepository != null) {
-            fashionVariantRepository.deleteAll(fashionVariantRepository.findByProductIdAndIsActiveTrue(id));
-        }
 
         // 2. Delete the parent product record
         productRepository.delete(product);

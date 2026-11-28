@@ -76,17 +76,11 @@ function renderSaleProductOptions(filterTerm = '') {
   }
 
   select.innerHTML = '<option value="">-- Choose an item from stock (' + filtered.length + ' available) --</option>' +
-    filtered.map((p) => {
-      const variantDetails = [];
-      if (p.size) variantDetails.push(`Size ${p.size}`);
-      if (p.color) variantDetails.push(p.color);
-      const variantTag = variantDetails.length > 0 ? ` [${variantDetails.join(', ')}]` : '';
-      return `
+    filtered.map((p) => `
         <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
-          ${p.name}${variantTag} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
+          ${p.name} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
         </option>
-      `;
-    }).join('');
+      `).join('');
 
   if (filtered.length === 1 && term.length >= 3) {
     select.value = filtered[0].id;
@@ -149,18 +143,10 @@ function setupEventListeners() {
   form?.addEventListener('submit', handleSaleSubmit);
 }
 
-let productVariantsList = [];
-let selectedVariant = null;
-
 async function onProductSelected(productId) {
   const qtyInput = document.getElementById('sale-qty-input');
   const submitBtn = document.getElementById('btn-submit-sale');
   const infoBox = document.getElementById('product-info-box');
-  const variantGroup = document.getElementById('fashion-variant-group');
-  const variantSelect = document.getElementById('sale-variant-select');
-
-  selectedVariant = null;
-  productVariantsList = [];
 
   if (!productId) {
     selectedProduct = null;
@@ -168,53 +154,12 @@ async function onProductSelected(productId) {
     qtyInput.value = '';
     submitBtn.disabled = true;
     infoBox.classList.add('d-none');
-    if (variantGroup) variantGroup.classList.add('d-none');
     resetPreview();
     return;
   }
 
   selectedProduct = availableProducts.find((p) => String(p.id) === String(productId));
   if (!selectedProduct) return;
-
-  // Check if fashion product or has variants
-  if (selectedProduct.isFashionProduct || (selectedProduct.category && isFashionCategory(selectedProduct.category))) {
-    try {
-      productVariantsList = await window.API.getProductVariants(selectedProduct.id);
-      if (productVariantsList && productVariantsList.length > 0) {
-        if (variantGroup && variantSelect) {
-          variantGroup.classList.remove('d-none');
-          variantSelect.innerHTML = '<option value="">-- Choose Size & Colour --</option>' +
-            productVariantsList.map(v => 
-              `<option value="${v.id}" data-qty="${v.quantity}" data-price="${v.sellingPrice}">
-                Size ${escapeHtml(v.size)} (${escapeHtml(v.colour)}) - ${v.quantity} units @ ${formatCurrency(v.sellingPrice)}
-              </option>`
-            ).join('');
-          
-          variantSelect.onchange = (e) => {
-            const vId = e.target.value;
-            selectedVariant = productVariantsList.find(v => String(v.id) === String(vId));
-            if (selectedVariant) {
-              document.getElementById('info-avail-stock').textContent = `${selectedVariant.quantity} units (Size ${selectedVariant.size})`;
-              document.getElementById('info-unit-price').textContent = formatCurrency(selectedVariant.sellingPrice, true);
-              qtyInput.max = selectedVariant.quantity;
-            } else {
-              document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} units`;
-              document.getElementById('info-unit-price').textContent = formatCurrency(selectedProduct.unitPrice, true);
-              qtyInput.max = selectedProduct.remainingQuantity;
-            }
-            calculateSalePreview();
-          };
-        }
-      } else {
-        if (variantGroup) variantGroup.classList.add('d-none');
-      }
-    } catch (vErr) {
-      console.warn('Could not fetch variants:', vErr);
-      if (variantGroup) variantGroup.classList.add('d-none');
-    }
-  } else {
-    if (variantGroup) variantGroup.classList.add('d-none');
-  }
 
   infoBox.classList.remove('d-none');
   document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} units`;
@@ -226,14 +171,6 @@ async function onProductSelected(productId) {
   submitBtn.disabled = false;
 
   calculateSalePreview();
-}
-
-function isFashionCategory(cat) {
-  if (!cat) return false;
-  const c = cat.toLowerCase();
-  return c.includes('cloth') || c.includes('shoe') || c.includes('wear') || 
-         c.includes('jacket') || c.includes('sandal') || c.includes('slipper') || 
-         c.includes('handbag') || c.includes('belt') || c.includes('cap') || c.includes('fashion');
 }
 
 function calculateSalePreview() {
@@ -318,28 +255,12 @@ async function handleSaleSubmit(e) {
   }
 
   try {
-    let saleRecord;
-    if (selectedVariant) {
-      saleRecord = await window.API.recordFashionSale({
-        productId: selectedProduct.id,
-        variantId: selectedVariant.id,
-        quantitySold: qtySold,
-        unitPrice: selectedVariant.sellingPrice,
-        paymentMethod,
-        notes: customerNote
-      });
-      saleRecord.productName = `${selectedProduct.name} (Size ${selectedVariant.size}, ${selectedVariant.colour})`;
-      saleRecord.saleAmount = saleRecord.totalAmount;
-      saleRecord.remainingQuantity = selectedProduct.remainingQuantity - qtySold;
-      saleRecord.remainingStockValue = saleRecord.remainingQuantity * Number(selectedProduct.unitPrice);
-    } else {
-      saleRecord = await window.API.recordSale({
-        productId: selectedProduct.id,
-        quantitySold: qtySold,
-        paymentMethod,
-        customerNote
-      });
-    }
+    const saleRecord = await window.API.recordSale({
+      productId: selectedProduct.id,
+      quantitySold: qtySold,
+      paymentMethod,
+      customerNote
+    });
 
     // 8.3 ATTRACTIVE SWEETALERT2 SUCCESS MESSAGE (Exact Example Format)
     await Swal.fire({
