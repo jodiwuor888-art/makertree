@@ -203,13 +203,17 @@ function renderStockView() {
               </a>
             ` : ''}
 
-            <!-- Stock Replenishment Action Button -->
+            <!-- Stock Replenishment Action Button (+Units) -->
             <button class="btn-table-action bg-success-subtle text-success border-success-subtle" onclick="openReplenishModal('${product.id}')" title="Replenish Stock (+Units)">
               <i class="bi bi-plus-square"></i>
             </button>
 
-            <!-- Controlled Stock Adjustment (Admin Only) -->
+            <!-- Admin Only: Edit Product Details & Stock Adjustments & Deletion -->
             ${isAdmin ? `
+              <button class="btn-table-action bg-primary-subtle text-primary border-primary-subtle" onclick="openEditModal('${product.id}')" title="Edit Product Details">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+
               <button class="btn-table-action bg-warning-subtle text-warning-emphasis border-warning-subtle" onclick="openAdjustModal('${product.id}')" title="Adjust Stock (Recount/Discrepancy)">
                 <i class="bi bi-sliders"></i>
               </button>
@@ -273,6 +277,87 @@ function renderPagination(totalItems) {
 function goToPage(p) {
   currentPage = p;
   renderStockView();
+}
+
+/**
+ * 1.5. EDIT REGISTERED PRODUCT MODAL (Admin Only)
+ */
+function openEditModal(productId) {
+  if (!window.API.isAdmin()) {
+    Swal.fire('Unauthorized', 'Only an Administrator can edit registered products.', 'error');
+    return;
+  }
+
+  const product = allProducts.find((p) => String(p.id) === String(productId));
+  if (!product) {
+    Swal.fire('Error', 'Product not found in registry.', 'error');
+    return;
+  }
+
+  document.getElementById('edit-product-id').value = product.id;
+  document.getElementById('edit-product-name').value = product.name || '';
+  document.getElementById('edit-product-category').value = product.category || '';
+  document.getElementById('edit-product-brand').value = product.brand || '';
+  document.getElementById('edit-product-price').value = product.unitPrice || '';
+  document.getElementById('edit-product-threshold').value = product.minStockThreshold !== undefined ? product.minStockThreshold : 5;
+  document.getElementById('edit-product-description').value = product.description || '';
+
+  const modalEl = document.getElementById('modalEditProduct');
+  if (modalEl && window.bootstrap) {
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  }
+}
+
+async function handleEditProductSubmit(e) {
+  e.preventDefault();
+  if (!window.API.isAdmin()) {
+    Swal.fire('Unauthorized', 'Only an Administrator can update product details.', 'error');
+    return;
+  }
+
+  const id = document.getElementById('edit-product-id').value;
+  const name = document.getElementById('edit-product-name').value.trim();
+  const category = document.getElementById('edit-product-category').value.trim();
+  const brand = document.getElementById('edit-product-brand').value.trim();
+  const unitPrice = parseFloat(document.getElementById('edit-product-price').value);
+  const minStockThreshold = parseInt(document.getElementById('edit-product-threshold').value, 10);
+  const description = document.getElementById('edit-product-description').value.trim();
+  const submitBtn = document.getElementById('btn-save-edit-product');
+
+  if (!name || isNaN(unitPrice) || unitPrice < 0) {
+    Swal.fire('Invalid Input', 'Please enter a valid product name and non-negative selling price.', 'warning');
+    return;
+  }
+
+  try {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
+
+    const updates = {
+      name,
+      category,
+      brand,
+      unitPrice,
+      minStockThreshold: isNaN(minStockThreshold) ? 5 : minStockThreshold,
+      description
+    };
+
+    await window.API.updateProduct(id, updates);
+
+    const modalEl = document.getElementById('modalEditProduct');
+    if (modalEl && window.bootstrap) {
+      bootstrap.Modal.getInstance(modalEl)?.hide();
+    }
+
+    showToast(`"${name}" updated successfully!`, 'success');
+    await loadStockData();
+  } catch (err) {
+    Swal.fire('Update Failed', err.message || 'Could not update product details.', 'error');
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="bi bi-check2-circle"></i> Save Changes';
+  }
 }
 
 /**
