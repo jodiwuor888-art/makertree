@@ -24,6 +24,6 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     @Query("SELECT s FROM Sale s WHERE s.cashier.id = :cashierId ORDER BY s.createdAt DESC")
     List<Sale> findByCashier(@Param("cashierId") Long cashierId);
 
-    @Query("SELECT COALESCE(SUM(s.totalAmount), 0) FROM Sale s WHERE s.isReversed = false AND DATE(s.createdAt) = CURRENT_DATE")
-    java.math.BigDecimal getTodayTotalSales();
+    @Query("SELECT COALESCE(SUM(s.totalAmount), 0) FROM Sale s WHERE s.isReversed = false AND s.createdAt >= :startOfDay AND s.createdAt <= :endOfDay")
+    java.math.BigDecimal getSalesTotalBetween(@Param("startOfDay") LocalDateTime startOfDay, @Param("endOfDay") LocalDateTime endOfDay);
 }

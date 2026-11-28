@@ -38,7 +38,11 @@ public class DashboardController {
         List<Product> lowStockList = productRepository.findLowStockProducts();
         List<Product> soldOutList = productRepository.findByRemainingQuantity(0);
 
-        BigDecimal todaySales = saleRepository.getTodayTotalSales();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDateTime startOfDay = today.atStartOfDay();
+        java.time.LocalDateTime endOfDay = today.atTime(java.time.LocalTime.MAX);
+
+        BigDecimal todaySales = saleRepository.getSalesTotalBetween(startOfDay, endOfDay);
         if (todaySales == null) {
             todaySales = BigDecimal.ZERO;
         }
