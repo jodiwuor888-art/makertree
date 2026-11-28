@@ -1448,6 +1448,44 @@ class ApiService {
   }
 
   // =========================================================================
+  // MULTILINGUAL (SWAHILI & ENGLISH) PRODUCT INTELLIGENCE
+  // =========================================================================
+
+  async normalizeProductName(name) {
+    if (this._isOnline()) {
+      try {
+        const res = await this._fetch('/ai/normalize', {
+          method: 'POST',
+          body: JSON.stringify({ name: name.trim() })
+        });
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('Backend normalize error, using fallback:', err);
+      }
+    }
+    return {
+      originalName: name,
+      normalizedName: name,
+      detectedLanguage: 'ENGLISH',
+      languageLabel: 'English',
+      swahiliName: '',
+      swahiliConfidence: 0.0
+    };
+  }
+
+  async suggestProductSearch(query) {
+    if (this._isOnline()) {
+      try {
+        const res = await this._fetch(`/ai/suggest-search?q=${encodeURIComponent(query.trim())}`);
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('Backend search suggestions error:', err);
+      }
+    }
+    return { query, keywords: [query] };
+  }
+
+  // =========================================================================
   // INTERNAL STORAGE HELPERS
   // =========================================================================
 

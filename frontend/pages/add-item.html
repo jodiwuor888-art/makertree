@@ -414,10 +414,11 @@
           <!-- MAIN FORM COLUMN -->
           <div>
             <!-- Live AI Pipeline Status Banner -->
-            <div class="ai-live-status-pill status-pill-idle" id="ai-auto-status">
+            <div class="ai-live-status-pill status-pill-idle d-flex align-items-center flex-wrap" id="ai-auto-status">
               <span class="spinner-border spinner-border-sm text-emerald" id="ai-status-spinner" style="display:none;"></span>
               <i class="bi bi-stars text-emerald" id="ai-status-icon"></i>
-              <span id="ai-status-text">Type a product name below to auto-detect category, brand &amp; genuine image...</span>
+              <span id="ai-status-text">Type a product name below in English, Kiswahili or Sheng to auto-detect details...</span>
+              <span id="ai-lang-pill" class="badge bg-dark text-white border ms-2 font-monospace" style="display:none; font-size: 0.72rem;"></span>
             </div>
 
             <!-- PRODUCT REGISTRATION CARD -->
@@ -493,14 +494,22 @@
 
                   <!-- Field 4: Description -->
                   <div class="form-group-custom">
-                    <label class="form-label-custom" for="ai-suggested-description">
-                      Product Description
-                      <span class="badge ms-1" style="background:rgba(16,185,129,0.1);color:#10B981;border:1px solid #10B981;font-size:0.68rem;" id="ai-desc-badge">
-                        <i class="bi bi-stars"></i> Auto-Generated
-                      </span>
-                    </label>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <label class="form-label-custom mb-0" for="ai-suggested-description">
+                        Product Description
+                        <span class="badge ms-1" style="background:rgba(16,185,129,0.1);color:#10B981;border:1px solid #10B981;font-size:0.68rem;" id="ai-desc-badge">
+                          <i class="bi bi-stars"></i> Auto-Generated
+                        </span>
+                      </label>
+                      <div class="btn-group btn-group-sm" id="desc-lang-toggles" style="display:none;">
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2 active" id="btn-desc-en" style="font-size:0.7rem;">🇬🇧 English</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" id="btn-desc-sw" style="font-size:0.7rem;">🇰🇪 Kiswahili</button>
+                        <button type="button" class="btn btn-outline-secondary py-0 px-2" id="btn-desc-both" style="font-size:0.7rem;">Bilingual</button>
+                      </div>
+                    </div>
                     <textarea id="ai-suggested-description" class="form-control form-control-custom"
-                      placeholder="Short description of the item (auto-suggested or enter manually)…" rows="2"></textarea>
+                      placeholder="Short description of the item in English or Swahili (auto-suggested or enter manually)…" rows="2"></textarea>
+                    <div id="ai-swahili-subtext" class="text-muted small mt-1 fst-italic" style="display:none; font-size:0.78rem;"></div>
                   </div>
 
                   <!-- Field 5: Price & Quantity Row -->

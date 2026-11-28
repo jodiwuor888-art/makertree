@@ -5,6 +5,7 @@ import ke.smartshop.repository.ProductRepository;
 import ke.smartshop.service.BusinessAssistantService;
 import ke.smartshop.service.ExternalProductImageService;
 import ke.smartshop.service.GeminiAIService;
+import ke.smartshop.service.ProductLanguageNormalizerService;
 import ke.smartshop.service.ProductSimilarityService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,17 +23,20 @@ public class AIController {
     private final ProductRepository productRepository;
     private final ProductSimilarityService similarityService;
     private final BusinessAssistantService businessAssistantService;
+    private final ProductLanguageNormalizerService languageNormalizer;
 
     public AIController(GeminiAIService geminiService,
                         ExternalProductImageService externalImageService,
                         ProductRepository productRepository,
                         ProductSimilarityService similarityService,
-                        BusinessAssistantService businessAssistantService) {
+                        BusinessAssistantService businessAssistantService,
+                        ProductLanguageNormalizerService languageNormalizer) {
         this.geminiService = geminiService;
         this.externalImageService = externalImageService;
         this.productRepository = productRepository;
         this.similarityService = similarityService;
         this.businessAssistantService = businessAssistantService;
+        this.languageNormalizer = languageNormalizer;
     }
 
     // =========================================================================
@@ -100,42 +104,68 @@ public class AIController {
             return ResponseEntity.badRequest().body(Map.of("error", "productName is required"));
         }
 
-        // 1. Check for duplicates in DB with similarity scoring
+        String rawName = productName.trim();
+
+        // 1. Language Normalization & Swahili/English/Sheng Recognition
+        ProductLanguageNormalizerService.NormalizationResult norm = languageNormalizer.normalize(rawName);
+
+        // 2. Check for duplicates in DB with similarity scoring (checking both original & normalized)
         List<ProductSimilarityService.SimilarityMatch> simMatches = similarityService.checkDuplicates(
-                productName.trim(), null, null, null, null, null
+                rawName, null, null, null, null, null
         );
+        // If Swahili, also check if English equivalent already exists in DB
+        if (!norm.normalizedName.equalsIgnoreCase(rawName)) {
+            List<ProductSimilarityService.SimilarityMatch> normMatches = similarityService.checkDuplicates(
+                    norm.normalizedName, null, null, null, null, null
+            );
+            Set<Long> existingIds = simMatches.stream().map(ProductSimilarityService.SimilarityMatch::getId).collect(Collectors.toSet());
+            for (ProductSimilarityService.SimilarityMatch nm : normMatches) {
+                if (!existingIds.contains(nm.getId())) {
+                    simMatches.add(nm);
+                }
+            }
+        }
+
         List<Map<String, Object>> duplicateList = simMatches.stream()
+                .sorted((a, b) -> Double.compare(b.getSimilarityScore(), a.getSimilarityScore()))
                 .limit(5)
                 .map(ProductSimilarityService.SimilarityMatch::toMap)
                 .collect(Collectors.toList());
 
-        // 2. AI Product Analysis (category, subcategory, brand, packagingType, description)
-        Map<String, Object> aiResult = geminiService.analyzeProduct(productName.trim());
+        // 3. AI Product Analysis (category, subcategory, brand, packagingType, bilingual descriptions)
+        Map<String, Object> aiResult = geminiService.analyzeProduct(
+                rawName, norm.normalizedName, norm.languageLabel, norm.swahiliName
+        );
 
         Map<String, Object> response = new HashMap<>();
         String brand = null;
         String category = "General";
 
-        if (aiResult != null) {
+        if (aiResult != null && !aiResult.isEmpty()) {
             response.putAll(aiResult);
             brand = (String) aiResult.get("brand");
             category = (String) aiResult.getOrDefault("suggestedCategory", "General");
         } else {
-            response.put("suggestedCategory", "General");
-            response.put("subcategory", "General Merchandise");
-            response.put("description", productName + " — retail shop item.");
-            response.put("productType", "Consumer Product");
-            response.put("brand", null);
-            response.put("packagingType", null);
-            response.put("aiAvailable", false);
+            // High-precision offline fallback heuristic engine
+            Map<String, Object> offlineInference = languageNormalizer.inferProductDetails(rawName);
+            response.putAll(offlineInference);
+            brand = (String) offlineInference.get("brand");
+            category = (String) offlineInference.getOrDefault("suggestedCategory", "General");
+        }
+
+        // Language metadata
+        response.put("detectedLanguage", norm.languageLabel);
+        response.put("normalizedEnglishName", norm.normalizedName);
+        if (!response.containsKey("swahiliName") || response.get("swahiliName") == null) {
+            response.put("swahiliName", norm.swahiliName);
         }
 
         response.put("isDuplicate", !duplicateList.isEmpty());
         response.put("duplicateProducts", duplicateList);
         response.put("aiAvailable", geminiService.isAiEnabled());
 
-        // 3. Search trusted external sources for genuine product packaging photo
-        Map<String, Object> imgResult = externalImageService.searchGenuineImage(productName.trim(), brand, category);
+        // 4. Search trusted external sources for genuine product packaging photo
+        Map<String, Object> imgResult = externalImageService.searchGenuineImage(rawName, brand, category);
         if (imgResult != null && Boolean.TRUE.equals(imgResult.get("found"))) {
             response.put("imageFound", true);
             response.put("imageUrl", imgResult.get("imageUrl"));
@@ -151,6 +181,31 @@ public class AIController {
         }
 
         return ResponseEntity.ok(response);
+    }
+
+    // =========================================================================
+    // POST /api/ai/normalize (Language Detection & Translation Endpoint)
+    // =========================================================================
+    @PostMapping("/normalize")
+    public ResponseEntity<Map<String, Object>> normalizeProduct(@RequestBody Map<String, String> body) {
+        String name = body.get("name");
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "name is required"));
+        }
+        ProductLanguageNormalizerService.NormalizationResult res = languageNormalizer.normalize(name.trim());
+        return ResponseEntity.ok(res.toMap());
+    }
+
+    // =========================================================================
+    // GET /api/ai/suggest-search (Bilingual Search Suggestions)
+    // =========================================================================
+    @GetMapping("/suggest-search")
+    public ResponseEntity<Map<String, Object>> suggestSearch(@RequestParam(required = false, defaultValue = "") String q) {
+        Set<String> keywords = languageNormalizer.getSearchKeywords(q);
+        return ResponseEntity.ok(Map.of(
+                "query", q,
+                "keywords", keywords
+        ));
     }
 
     // =========================================================================

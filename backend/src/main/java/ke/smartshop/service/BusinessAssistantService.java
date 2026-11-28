@@ -222,7 +222,8 @@ public class BusinessAssistantService {
         String lower = q.toLowerCase();
 
         // Question: Which products sold most this week / best sellers?
-        if (lower.contains("sold most") || lower.contains("best sell") || lower.contains("top sell") || lower.contains("popular")) {
+        if (lower.contains("sold most") || lower.contains("best sell") || lower.contains("top sell") || lower.contains("popular")
+                || lower.contains("zilizouzwa") || lower.contains("inayouzwa") || lower.contains("maarufu") || lower.contains("ziliuzwa")) {
             if (bestSellers.isEmpty()) {
                 return "No sales transactions have been recorded in the past 7 days yet. Once cashiers record sales at POS, your top sellers will appear here.";
             }
@@ -236,7 +237,8 @@ public class BusinessAssistantService {
         }
 
         // Question: Which items are running low / low stock?
-        if (lower.contains("low") || lower.contains("run out") || lower.contains("threshold") || lower.contains("deplet")) {
+        if (lower.contains("low") || lower.contains("run out") || lower.contains("threshold") || lower.contains("deplet")
+                || lower.contains("zimeisha") || lower.contains("zimebaki chache") || lower.contains("hisa ndogo") || lower.contains("pungua")) {
             if (lowStock.isEmpty() && soldOut.isEmpty()) {
                 return "Good news! All catalogue items are currently above their minimum threshold. No products are running critically low right now.";
             }
@@ -259,7 +261,8 @@ public class BusinessAssistantService {
         }
 
         // Question: Expiring products / near expiry?
-        if (lower.contains("expir") || lower.contains("expire") || lower.contains("near expiry") || lower.contains("expiry")) {
+        if (lower.contains("expir") || lower.contains("expire") || lower.contains("near expiry") || lower.contains("expiry")
+                || lower.contains("kuharibika") || lower.contains("muda") || lower.contains("tarehe")) {
             if (expiringProducts.isEmpty()) {
                 return "No products currently have an expiry date set in the catalogue.";
             }
@@ -297,7 +300,8 @@ public class BusinessAssistantService {
         }
 
         // Question: Total stock value / inventory valuation?
-        if (lower.contains("stock value") || lower.contains("inventory value") || lower.contains("worth") || lower.contains("valuation")) {
+        if (lower.contains("stock value") || lower.contains("inventory value") || lower.contains("worth") || lower.contains("valuation")
+                || lower.contains("thamani") || lower.contains("mali") || lower.contains("bei ya duka")) {
             return String.format(
                     "Your current total shop inventory is valued at **KSh %s**.\n\n" +
                     "- **%d units** in stock across the product catalogue.\n" +
@@ -310,7 +314,8 @@ public class BusinessAssistantService {
         }
 
         // Question: How much debt is still outstanding?
-        if (lower.contains("debt") || lower.contains("owe") || lower.contains("credit") || lower.contains("madeni")) {
+        if (lower.contains("debt") || lower.contains("owe") || lower.contains("credit") || lower.contains("madeni")
+                || lower.contains("deni") || lower.contains("wanaodaiwa") || lower.contains("mikopo")) {
             BigDecimal overdueAmt = overdueDebts.stream()
                     .map(Debt::getRemainingBalance)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -324,7 +329,8 @@ public class BusinessAssistantService {
         }
 
         // Question: Which products have not sold recently / slow moving?
-        if (lower.contains("not sold") || lower.contains("slow") || lower.contains("idle") || lower.contains("dormant") || lower.contains("stagnant")) {
+        if (lower.contains("not sold") || lower.contains("slow") || lower.contains("idle") || lower.contains("dormant") || lower.contains("stagnant")
+                || lower.contains("hazisongi") || lower.contains("haziuzwi") || lower.contains("zimekaa") || lower.contains("zilizolala")) {
             if (slowMoving.isEmpty()) {
                 return "All products in your catalogue with remaining stock have recorded sales in the last 14 days, or you have no excess idle stock.";
             }
@@ -338,7 +344,7 @@ public class BusinessAssistantService {
         }
 
         // Question: What were my total sales yesterday?
-        if (lower.contains("yesterday")) {
+        if (lower.contains("yesterday") || lower.contains("jana")) {
             return String.format(
                     "Total verified sales recorded yesterday (%s) were **KSh %s**.\n" +
                     "For comparison, today's sales currently stand at **KSh %s**.",
@@ -349,7 +355,7 @@ public class BusinessAssistantService {
         }
 
         // Question: Total sales today / revenue?
-        if (lower.contains("today") || lower.contains("revenue") || lower.contains("sales")) {
+        if (lower.contains("today") || lower.contains("revenue") || lower.contains("sales") || lower.contains("leo") || lower.contains("mauzo")) {
             return String.format(
                     "Today's total sales currently amount to **KSh %s**.\n" +
                     "Total current shop stock valuation is **KSh %s** across **%d units** in inventory.",

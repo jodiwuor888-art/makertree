@@ -26,6 +26,7 @@ public class ProductController {
     private final UserRepository userRepository;
     private final ImageStorageService imageStorageService;
     private final ke.smartshop.repository.AuditLogRepository auditLogRepository;
+    private final ProductLanguageNormalizerService languageNormalizer;
 
     public ProductController(ProductRepository productRepository,
                              StockMovementRepository movementRepository,
@@ -36,7 +37,8 @@ public class ProductController {
                              DebtRepository debtRepository,
                              UserRepository userRepository,
                              ImageStorageService imageStorageService,
-                             ke.smartshop.repository.AuditLogRepository auditLogRepository) {
+                             ke.smartshop.repository.AuditLogRepository auditLogRepository,
+                             ProductLanguageNormalizerService languageNormalizer) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.conditionLogRepository = conditionLogRepository;
@@ -47,6 +49,7 @@ public class ProductController {
         this.userRepository = userRepository;
         this.imageStorageService = imageStorageService;
         this.auditLogRepository = auditLogRepository;
+        this.languageNormalizer = languageNormalizer;
     }
 
     // ---- GET all products ----
@@ -58,7 +61,33 @@ public class ProductController {
         List<Product> products;
 
         if (search != null && !search.isBlank()) {
-            products = productRepository.findByNameContainingIgnoreCase(search.trim());
+            String trimmed = search.trim();
+            Set<String> searchKeywords = languageNormalizer != null
+                    ? languageNormalizer.getSearchKeywords(trimmed)
+                    : Set.of(trimmed.toLowerCase());
+
+            List<Product> all = productRepository.findAll();
+            products = all.stream().filter(p -> {
+                String n = p.getName() != null ? p.getName().toLowerCase() : "";
+                String c = p.getCategory() != null ? p.getCategory().toLowerCase() : "";
+                String s = p.getSubcategory() != null ? p.getSubcategory().toLowerCase() : "";
+                String b = p.getBrand() != null ? p.getBrand().toLowerCase() : "";
+                String d = p.getDescription() != null ? p.getDescription().toLowerCase() : "";
+                String pkg = p.getPackagingType() != null ? p.getPackagingType().toLowerCase() : "";
+                String fullText = String.join(" ", n, c, s, b, d, pkg);
+
+                // Direct match
+                if (fullText.contains(trimmed.toLowerCase())) return true;
+
+                // Synonym & translated keyword matches (Swahili <-> English)
+                for (String kw : searchKeywords) {
+                    if (kw.length() >= 2 && fullText.contains(kw)) {
+                        return true;
+                    }
+                }
+                return false;
+            }).collect(Collectors.toList());
+
         } else if (category != null && !category.isBlank()) {
             products = productRepository.findByCategoryIgnoreCase(category.trim());
         } else {

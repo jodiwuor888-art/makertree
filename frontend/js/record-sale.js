@@ -13,6 +13,81 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
 });
 
+const BILINGUAL_SALE_SYNONYMS = {
+  unga: ['flour', 'maize', 'wheat', 'ugali', 'meal'],
+  flour: ['unga', 'ngano', 'mahindi'],
+  mafuta: ['oil', 'cooking oil', 'fat', 'alizeti', 'sunflower', 'siagi'],
+  oil: ['mafuta', 'alizeti', 'kupikia'],
+  sabuni: ['soap', 'detergent', 'bar soap', 'kuoga', 'omo', 'ariel', 'sunlight'],
+  soap: ['sabuni', 'geisha', 'dettol', 'menengai'],
+  maziwa: ['milk', 'dairy', 'lala', 'mala', 'uht'],
+  milk: ['maziwa', 'lala', 'mtindi'],
+  sukari: ['sugar', 'mumias'],
+  sugar: ['sukari'],
+  mchele: ['rice', 'wali', 'pishori', 'basmati'],
+  rice: ['mchele', 'wali', 'pishori'],
+  chai: ['tea', 'ketepa'],
+  tea: ['chai', 'ketepa'],
+  mkate: ['bread', 'loaf', 'supaloaf'],
+  bread: ['mkate', 'supaloaf'],
+  mayai: ['egg', 'eggs', 'yai'],
+  eggs: ['mayai'],
+  chumvi: ['salt', 'kensalt'],
+  salt: ['chumvi'],
+  dawa: ['medicine', 'panadol', 'paracetamol'],
+  kuku: ['chicken'],
+  nyama: ['meat', 'beef', 'mbuzi'],
+  samaki: ['fish', 'omena'],
+  maharage: ['beans'],
+  soda: ['coke', 'fanta', 'sprite', 'soft drink']
+};
+
+function renderSaleProductOptions(filterTerm = '') {
+  const select = document.getElementById('sale-product-select');
+  if (!select) return;
+
+  const term = (filterTerm || '').toLowerCase().trim();
+  let filtered = availableProducts;
+
+  if (term) {
+    filtered = availableProducts.filter(p => {
+      const fullText = [
+        p.name || '',
+        p.category || '',
+        p.subcategory || '',
+        p.brand || '',
+        p.description || ''
+      ].join(' ').toLowerCase();
+
+      if (fullText.includes(term)) return true;
+
+      const synonyms = BILINGUAL_SALE_SYNONYMS[term] || [];
+      for (const syn of synonyms) {
+        if (fullText.includes(syn)) return true;
+      }
+      return false;
+    });
+  }
+
+  if (filtered.length === 0) {
+    select.innerHTML = '<option value="">No matching items found for "' + filterTerm + '"</option>';
+    onProductSelected(null);
+    return;
+  }
+
+  select.innerHTML = '<option value="">-- Choose an item from stock (' + filtered.length + ' available) --</option>' +
+    filtered.map((p) => `
+      <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
+        ${p.name} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
+      </option>
+    `).join('');
+
+  if (filtered.length === 1 && term.length >= 3) {
+    select.value = filtered[0].id;
+    onProductSelected(filtered[0].id);
+  }
+}
+
 async function loadSaleProducts() {
   if (!window.API) return;
 
@@ -29,12 +104,7 @@ async function loadSaleProducts() {
       return;
     }
 
-    select.innerHTML = '<option value="">-- Choose an item from stock --</option>' +
-      availableProducts.map((p) => `
-        <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
-          ${p.name} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
-        </option>
-      `).join('');
+    renderSaleProductOptions('');
   } catch (err) {
     console.error('Failed to load sale products:', err);
   }
@@ -56,6 +126,11 @@ function setupEventListeners() {
   const select = document.getElementById('sale-product-select');
   const qtyInput = document.getElementById('sale-qty-input');
   const form = document.getElementById('record-sale-form');
+  const searchFilter = document.getElementById('pos-product-search');
+
+  searchFilter?.addEventListener('input', (e) => {
+    renderSaleProductOptions(e.target.value);
+  });
 
   select?.addEventListener('change', (e) => {
     onProductSelected(e.target.value);

@@ -68,6 +68,8 @@ const AIProduct = {
         description: data.description || '',
         descriptionSwahili: data.descriptionSwahili || '',
         swahiliName: data.swahiliName || '',
+        detectedLanguage: data.detectedLanguage || 'English',
+        normalizedEnglishName: data.normalizedEnglishName || '',
         brand: data.brand || null,
         packagingType: data.packagingType || null,
         productType: data.productType || '',
@@ -97,17 +99,17 @@ const AIProduct = {
           sourceName: isPinterest ? 'Pinterest (pinterest.com)' : (data.imageSourceName || 'Open Product Catalog'),
           sourceUrl: data.imageSourceUrl || data.imageUrl
         };
-        this.updateStatus(isPinterest ? 'Genuine Pinterest packaging image found!' : 'Genuine product packaging image found.', 'success');
+        this.updateStatus(isPinterest ? 'Genuine Pinterest packaging image found!' : 'Genuine product packaging image found.', 'success', data.detectedLanguage);
       } else {
         // Fallback: search Pinterest specifically or generate AI illustration
-        this.updateStatus('Searching Pinterest for genuine packaging image...', 'loading');
+        this.updateStatus('Searching Pinterest for genuine packaging image...', 'loading', data.detectedLanguage);
         const pinFound = await this.searchPinterestImage(trimmedName, false);
         if (!pinFound) {
           try {
             await this.generateImage(trimmedName, this._lastAnalysis.description);
-            this.updateStatus('AI product illustration generated. Details ready for review.', 'success');
+            this.updateStatus('AI product illustration generated. Details ready for review.', 'success', data.detectedLanguage);
           } catch (imgErr) {
-            this.updateStatus('Category & AI details suggested. (You can upload a photo or search Pinterest).', 'warning');
+            this.updateStatus('Category & AI details suggested. (You can upload a photo or search Pinterest).', 'warning', data.detectedLanguage);
           }
         }
       }
@@ -252,7 +254,7 @@ const AIProduct = {
       genuineImageUrl = 'https://i.pinimg.com/736x/55/99/11/559911aa33bb44cc88ee77dd22ff6600.jpg';
     } else if (/sugar|mumias|sukari/.test(n)) {
       suggestedCategory = 'Food & Groceries';
-      subcategory = 'Baking & Sweeteners';
+      subcategory = 'Sugar & Sweeteners';
       productType = 'Table Sugar';
       packagingType = 'Packet / 1kg';
       shelfLife = 730;
@@ -261,7 +263,83 @@ const AIProduct = {
       storage = 'Store in airtight containers to prevent moisture absorption.';
       brand = 'Mumias';
       swahiliName = 'Sukari Safi ya Mumias 1kg';
+      description = 'Pure Kenyan cane sugar for tea, coffee, and home baking.';
+      descriptionSwahili = 'Sukari safi ya miwa kwa ajili ya chai na mapishi.';
       genuineImageUrl = 'https://i.pinimg.com/736x/55/88/33/55883366dd99aa4411bb7755ee662288.jpg';
+    } else if (/bread|mkate|supaloaf|broadways|festive|toast/.test(n)) {
+      suggestedCategory = 'Food & Groceries';
+      subcategory = 'Bread & Baked Goods';
+      productType = 'Sliced Bread';
+      packagingType = 'Loaf / 400g';
+      shelfLife = 7;
+      wholesale = 55; retail = 65; margin = 18; minStock = 15;
+      storage = 'Store in cool dry breadbox. Consume within 7 days.';
+      brand = 'Supaloaf';
+      swahiliName = 'Mkate wa Supaloaf 400g';
+      description = 'Fresh, soft enriched sliced sandwich bread for daily breakfast.';
+      descriptionSwahili = 'Mkate laini na safi kwa chai ya asubuhi na familia.';
+      genuineImageUrl = 'https://i.pinimg.com/736x/55/88/33/55883366dd99aa4411bb7755ee662288.jpg';
+    } else if (/rice|mchele|pishori|basmati|daawat|sunrice/.test(n)) {
+      suggestedCategory = 'Food & Groceries';
+      subcategory = 'Rice & Grains';
+      productType = 'Aromatic Rice';
+      packagingType = 'Packet / 2kg';
+      shelfLife = 730;
+      wholesale = 260; retail = 310; margin = 19; minStock = 10;
+      storage = 'Store in airtight dry bin away from weevils.';
+      brand = 'Daawat';
+      swahiliName = 'Mchele wa Pishori 2kg';
+      description = 'Premium grade long-grain aromatic Pishori rice from Mwea.';
+      descriptionSwahili = 'Mchele safi wa Pishori wenye harufu nzuri unaopikika vizuri.';
+      genuineImageUrl = 'https://i.pinimg.com/736x/0f/f3/b8/0ff3b82199bfff1c7ba2f16530cbb977.jpg';
+    } else if (/tea|chai|ketepa|fahari|coffee|kahawa/.test(n)) {
+      suggestedCategory = 'Beverages';
+      subcategory = 'Tea & Coffee';
+      productType = 'Black Tea';
+      packagingType = 'Packet / 250g';
+      shelfLife = 540;
+      wholesale = 110; retail = 135; margin = 22; minStock = 10;
+      storage = 'Store in airtight tin away from strong spices.';
+      brand = 'Ketepa';
+      swahiliName = 'Majani ya Chai ya Ketepa 250g';
+      description = 'Rich Kenyan black tea granules delivering brisk golden liquor.';
+      descriptionSwahili = 'Majani bora ya chai kutoka milima ya Kenya yenye rangi nzuri.';
+      genuineImageUrl = 'https://i.pinimg.com/736x/93/d0/9c/93d09cf762dfe4e6fca6945a8ea1e7f3.jpg';
+    } else if (/egg|eggs|mayai|yai/.test(n)) {
+      suggestedCategory = 'Dairy & Eggs';
+      subcategory = 'Fresh Eggs';
+      productType = 'Farm Fresh Eggs';
+      packagingType = 'Crate / 30 pcs';
+      shelfLife = 21;
+      wholesale = 380; retail = 450; margin = 18; minStock = 5;
+      storage = 'Keep in cool dry pantry or refrigerator.';
+      swahiliName = 'Trei ya Mayai';
+      description = 'Fresh farm-graded protein-rich table eggs for daily family nutrition.';
+      descriptionSwahili = 'Mayai safi ya shambani yenye protini nyingi kwa afya ya familia.';
+    } else if (/salt|chumvi|kensalt/.test(n)) {
+      suggestedCategory = 'Food & Groceries';
+      subcategory = 'Salt & Seasoning';
+      productType = 'Iodized Salt';
+      packagingType = 'Packet / 1kg';
+      shelfLife = 1095;
+      wholesale = 35; retail = 45; margin = 28; minStock = 20;
+      storage = 'Keep sealed in dry container.';
+      brand = 'Kensalt';
+      swahiliName = 'Chumvi ya Kensalt 1kg';
+      description = 'Pure free-flowing vacuum-evaporated iodized table salt.';
+      descriptionSwahili = 'Chumvi safi ya meza yenye madini ya joto (iodine).';
+    } else if (/omo|ariel|persil|toss|detergent|sabuni ya unga/.test(n)) {
+      suggestedCategory = 'Household';
+      subcategory = 'Laundry & Fabric Care';
+      productType = 'Washing Powder';
+      packagingType = 'Packet / 500g';
+      shelfLife = 730;
+      wholesale = 130; retail = 160; margin = 23; minStock = 10;
+      storage = 'Keep dry and away from children.';
+      brand = 'Omo';
+      swahiliName = 'Sabuni ya Unga ya OMO';
+      description = 'High-foam stain removal laundry powder with lasting fresh aroma.';
+      descriptionSwahili = 'Sabuni ya unga inayoondoa madoa sugu na kuacha nguo zikiwa safi.';
     } else {
       genuineImageUrl = 'https://i.pinimg.com/736x/68/74/74/68747449231454589d14620f3242ea9c.jpg';
     }
@@ -312,13 +390,22 @@ const AIProduct = {
   _applyToForm(analysis) {
     if (!analysis) return;
 
-    // 1. Category
+    // 1. Category (Smart Multi-Tier Match)
     const catSelect = document.getElementById('item-category');
     if (catSelect && analysis.suggestedCategory) {
-      const match = Array.from(catSelect.options).find(o =>
-        o.value.toLowerCase().includes(analysis.suggestedCategory.toLowerCase()) ||
-        analysis.suggestedCategory.toLowerCase().includes(o.value.toLowerCase())
-      );
+      const target = analysis.suggestedCategory.toLowerCase();
+      const match = Array.from(catSelect.options).find(o => {
+        const v = o.value.toLowerCase();
+        return v === target || v.includes(target) || target.includes(v)
+          || (target.includes('food') && v.includes('food'))
+          || (target.includes('personal') && v.includes('personal'))
+          || (target.includes('cleaning') && v.includes('household'))
+          || (target.includes('household') && v.includes('household'))
+          || (target.includes('dairy') && v.includes('dairy'))
+          || (target.includes('beverage') && v.includes('beverage'))
+          || (target.includes('stationery') && v.includes('stationery'))
+          || (target.includes('electronic') && v.includes('electronic'));
+      });
       if (match) catSelect.value = match.value;
     }
 
@@ -334,11 +421,47 @@ const AIProduct = {
     const packInput = document.getElementById('item-packaging');
     if (packInput && analysis.packagingType) packInput.value = analysis.packagingType;
 
-    // 5. Description
+    // 5. Bilingual Description & Interactive Language Toggles
     const descField = document.getElementById('ai-suggested-description');
-    if (descField && analysis.description) {
-      descField.value = analysis.description;
+    const descToggles = document.getElementById('desc-lang-toggles');
+    const swahiliSubtext = document.getElementById('ai-swahili-subtext');
+
+    if (descField && (analysis.description || analysis.descriptionSwahili)) {
+      const engDesc = analysis.description || '';
+      const swDesc = analysis.descriptionSwahili || '';
+      descField.value = engDesc || swDesc;
       document.getElementById('ai-desc-badge')?.removeAttribute('style');
+
+      if (swDesc) {
+        if (descToggles) descToggles.style.display = 'inline-flex';
+        if (swahiliSubtext) {
+          swahiliSubtext.innerHTML = `<strong>🇰🇪 Kiswahili:</strong> ${swDesc}`;
+          swahiliSubtext.style.display = 'block';
+        }
+
+        const btnEn = document.getElementById('btn-desc-en');
+        const btnSw = document.getElementById('btn-desc-sw');
+        const btnBoth = document.getElementById('btn-desc-both');
+
+        if (btnEn) btnEn.onclick = () => {
+          descField.value = engDesc;
+          btnEn.classList.add('active');
+          btnSw?.classList.remove('active');
+          btnBoth?.classList.remove('active');
+        };
+        if (btnSw) btnSw.onclick = () => {
+          descField.value = swDesc;
+          btnSw.classList.add('active');
+          btnEn?.classList.remove('active');
+          btnBoth?.classList.remove('active');
+        };
+        if (btnBoth) btnBoth.onclick = () => {
+          descField.value = `${engDesc}\n\n[Kiswahili]: ${swDesc}`;
+          btnBoth.classList.add('active');
+          btnEn?.classList.remove('active');
+          btnSw?.classList.remove('active');
+        };
+      }
     }
 
     // 6. Pricing Autofill & Margin Intelligence
@@ -467,7 +590,7 @@ const AIProduct = {
           <div id="ai-advanced-insights-card" class="p-3 mb-4 rounded-3 border" style="background: linear-gradient(135deg, rgba(20,33,61,0.04) 0%, rgba(16,185,129,0.06) 100%); border-color: rgba(16,185,129,0.3) !important;">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <span class="fw-bold text-navy small d-flex align-items-center gap-1.5">
-                <i class="bi bi-cpu-fill text-emerald"></i> Advanced Retail AI Intelligence &amp; Pinterest Insights
+                <i class="bi bi-cpu-fill text-emerald"></i> Advanced Retail AI Intelligence &amp; Multilingual Classifier
               </span>
               <span class="badge bg-emerald text-white font-monospace" style="font-size:0.65rem;" id="ai-insight-badge">AI Verified</span>
             </div>
@@ -482,16 +605,27 @@ const AIProduct = {
 
     const content = document.getElementById('ai-insights-content');
     if (content && analysis) {
+      const langBadge = (analysis.detectedLanguage || '').toLowerCase().includes('swahili') ? '🇰🇪 Kiswahili' :
+                       (analysis.detectedLanguage || '').toLowerCase().includes('sheng') ? '🇰🇪 Sheng' :
+                       (analysis.detectedLanguage || '').toLowerCase().includes('mixed') ? '🇰🇪 Bilingual' : '🇬🇧 English';
+
       content.innerHTML = `
-        <div class="col-md-4">
-          <div class="p-2 bg-white rounded border">
-            <span class="text-muted d-block" style="font-size:0.7rem;">Target Profit Margin</span>
-            <span class="fw-bold text-emerald fs-6">${analysis.recommendedMarginPercent || 20}% Gross Margin</span>
-            <span class="text-muted d-block mt-0.5" style="font-size:0.68rem;">Wholesale ~KSh ${analysis.estimatedWholesalePriceKSh || '—'} → Retail KSh ${analysis.suggestedRetailPriceKSh || '—'}</span>
+        <div class="col-md-3">
+          <div class="p-2 bg-white rounded border h-100">
+            <span class="text-muted d-block" style="font-size:0.7rem;">Category &amp; Subcategory</span>
+            <span class="fw-bold text-dark d-block text-truncate" style="font-size:0.8rem;">${analysis.suggestedCategory || 'General'}</span>
+            <span class="badge bg-light text-secondary border mt-0.5" style="font-size:0.65rem;">${analysis.subcategory || 'General Merchandise'}</span>
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="p-2 bg-white rounded border">
+        <div class="col-md-3">
+          <div class="p-2 bg-white rounded border h-100">
+            <span class="text-muted d-block" style="font-size:0.7rem;">Target Profit Margin</span>
+            <span class="fw-bold text-emerald fs-6">${analysis.recommendedMarginPercent || 20}% Margin</span>
+            <span class="text-muted d-block mt-0.5" style="font-size:0.68rem;">Buy ~KSh ${analysis.estimatedWholesalePriceKSh || '—'} → Sell KSh ${analysis.suggestedRetailPriceKSh || '—'}</span>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="p-2 bg-white rounded border h-100">
             <span class="text-muted d-block" style="font-size:0.7rem;">Shelf-Life &amp; Velocity</span>
             <span class="fw-bold text-navy fs-6">~${analysis.estimatedShelfLifeDays || 365} Days</span>
             <span class="badge ${analysis.inventoryVelocity === 'FAST_MOVING' ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'} mt-0.5" style="font-size:0.65rem;">
@@ -499,16 +633,22 @@ const AIProduct = {
             </span>
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="p-2 bg-white rounded border">
-            <span class="text-muted d-block" style="font-size:0.7rem;">Preservation &amp; Barcode</span>
-            <span class="fw-bold text-dark font-monospace d-block text-truncate" style="font-size:0.75rem;">${analysis.suggestedBarcode || 'EAN-13 Available'}</span>
-            <span class="text-muted d-block mt-0.5 text-truncate" style="font-size:0.68rem;">${analysis.storageCondition || 'Store in cool dry place'}</span>
+        <div class="col-md-3">
+          <div class="p-2 bg-white rounded border h-100">
+            <span class="text-muted d-block" style="font-size:0.7rem;">Language &amp; Barcode</span>
+            <span class="badge bg-dark text-white font-monospace mb-0.5" style="font-size:0.68rem;">${langBadge}</span>
+            <span class="fw-bold text-dark font-monospace d-block text-truncate" style="font-size:0.72rem;">${analysis.suggestedBarcode || 'EAN-13 Ready'}</span>
           </div>
         </div>
         ${analysis.swahiliName ? `
         <div class="col-12 mt-1">
-          <span class="text-muted" style="font-size:0.7rem;"><i class="bi bi-translate text-emerald me-1"></i> Kenyan Local Title: <strong>${analysis.swahiliName}</strong></span>
+          <div class="p-2 bg-white rounded border d-flex align-items-center justify-content-between flex-wrap gap-1">
+            <span class="text-muted" style="font-size:0.72rem;">
+              <i class="bi bi-translate text-emerald me-1"></i> Kenyan Local Title: <strong class="text-dark">${analysis.swahiliName}</strong>
+              ${analysis.normalizedEnglishName && analysis.normalizedEnglishName !== analysis.productName ? ` &bull; English Translation: <span class="text-secondary">${analysis.normalizedEnglishName}</span>` : ''}
+            </span>
+            <span class="text-muted fst-italic" style="font-size:0.68rem;"><i class="bi bi-shield-check text-emerald"></i> Ready for Kenyan POS and Receipts</span>
+          </div>
         </div>` : ''}
       `;
     }
@@ -722,13 +862,28 @@ const AIProduct = {
   // 6. UI HELPERS & STATUS UPDATES
   // ============================================================
 
-  updateStatus(message, state = 'idle') {
+  updateStatus(message, state = 'idle', lang = null) {
     const statusText = document.getElementById('ai-status-text');
     const statusSpinner = document.getElementById('ai-status-spinner');
     const statusPill = document.getElementById('ai-auto-status');
+    const langPill = document.getElementById('ai-lang-pill');
 
     if (!statusText) return;
     statusText.textContent = message;
+
+    if (langPill) {
+      if (lang) {
+        const isSwahili = String(lang).toLowerCase().includes('swahili');
+        const isSheng = String(lang).toLowerCase().includes('sheng');
+        const isMixed = String(lang).toLowerCase().includes('mixed');
+        const prefix = (isSwahili || isSheng || isMixed) ? '🇰🇪 ' : '🇬🇧 ';
+        langPill.textContent = `${prefix}${lang}`;
+        langPill.className = `badge ${isSwahili ? 'bg-success' : isSheng ? 'bg-info text-dark' : isMixed ? 'bg-warning text-dark' : 'bg-primary'} border ms-2 font-monospace`;
+        langPill.style.display = 'inline-block';
+      } else if (state === 'idle') {
+        langPill.style.display = 'none';
+      }
+    }
 
     if (statusSpinner) {
       statusSpinner.style.display = (state === 'loading') ? 'inline-block' : 'none';

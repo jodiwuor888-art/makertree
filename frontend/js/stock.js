@@ -60,6 +60,53 @@ function setupFilterListeners() {
   });
 }
 
+// Bilingual (Swahili <-> English) Search Synonym Engine
+const BILINGUAL_SYNONYMS = {
+  unga: ['flour', 'maize', 'wheat', 'ugali', 'meal', 'sembe'],
+  flour: ['unga', 'ngano', 'mahindi'],
+  mafuta: ['oil', 'cooking oil', 'fat', 'edible', 'alizeti', 'sunflower', 'siagi'],
+  oil: ['mafuta', 'alizeti', 'kupikia'],
+  sabuni: ['soap', 'detergent', 'bar soap', 'kuoga', 'omo', 'ariel', 'sunlight'],
+  soap: ['sabuni', 'geisha', 'dettol', 'menengai'],
+  maziwa: ['milk', 'dairy', 'lala', 'mala', 'uht', 'fresh'],
+  milk: ['maziwa', 'lala', 'mtindi'],
+  sukari: ['sugar', 'sweetener', 'mumias'],
+  sugar: ['sukari'],
+  mchele: ['rice', 'wali', 'biryani', 'pishori', 'basmati'],
+  rice: ['mchele', 'wali', 'pishori'],
+  chai: ['tea', 'ketepa', 'fahari'],
+  tea: ['chai', 'ketepa'],
+  mkate: ['bread', 'loaf', 'supaloaf', 'broadways'],
+  bread: ['mkate', 'supaloaf'],
+  mayai: ['egg', 'eggs', 'yai'],
+  eggs: ['mayai', 'yai'],
+  egg: ['mayai', 'yai'],
+  chumvi: ['salt', 'kensalt'],
+  salt: ['chumvi'],
+  dawa: ['medicine', 'drugs', 'panadol', 'paracetamol', 'painkiller'],
+  medicine: ['dawa'],
+  kuku: ['chicken', 'poultry'],
+  chicken: ['kuku'],
+  nyama: ['meat', 'beef', 'mbuzi', 'goat'],
+  meat: ['nyama', 'ngombe'],
+  samaki: ['fish', 'omena', 'dagaa', 'tilapia'],
+  fish: ['samaki', 'omena'],
+  maharage: ['beans', 'kidney beans'],
+  beans: ['maharage', 'maharagwe'],
+  dengu: ['green grams', 'grams', 'mung'],
+  sukuma: ['kale', 'greens', 'spinach', 'mboga'],
+  mboga: ['vegetables', 'greens', 'sukuma', 'spinach'],
+  vitunguu: ['onion', 'onions', 'garlic', 'saumu'],
+  onions: ['vitunguu'],
+  nyanya: ['tomato', 'tomatoes'],
+  tomatoes: ['nyanya'],
+  pampers: ['diapers', 'nappies', 'baby'],
+  diapers: ['pampers', 'pampas'],
+  soda: ['soft drink', 'coca cola', 'fanta', 'sprite'],
+  biskuti: ['biscuits', 'cookies'],
+  biscuits: ['biskuti']
+};
+
 function getFilteredProducts() {
   const searchTerm = (document.getElementById('stock-search-input')?.value || '').toLowerCase().trim();
   const selectedCat = document.getElementById('stock-category-filter')?.value || 'ALL';
@@ -70,11 +117,28 @@ function getFilteredProducts() {
     const effectiveThreshold = product.minStockThreshold !== undefined ? Number(product.minStockThreshold) : globalLowThreshold;
     const qty = Number(product.remainingQuantity) || 0;
 
-    // Search
+    // Bilingual Search (matches name, category, subcategory, brand, description in Swahili & English)
     if (searchTerm) {
-      const matchName = product.name.toLowerCase().includes(searchTerm);
-      const matchCat = (product.category || '').toLowerCase().includes(searchTerm);
-      if (!matchName && !matchCat) return false;
+      const fullText = [
+        product.name || '',
+        product.category || '',
+        product.subcategory || '',
+        product.brand || '',
+        product.description || '',
+        product.packagingType || ''
+      ].join(' ').toLowerCase();
+
+      let isMatch = fullText.includes(searchTerm);
+      if (!isMatch) {
+        const synonyms = BILINGUAL_SYNONYMS[searchTerm] || [];
+        for (const syn of synonyms) {
+          if (fullText.includes(syn)) {
+            isMatch = true;
+            break;
+          }
+        }
+      }
+      if (!isMatch) return false;
     }
 
     // Category
