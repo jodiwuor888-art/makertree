@@ -185,7 +185,7 @@ class ApiService {
   logout() {
     this.setAuthToken(null);
     this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, null);
-    const isRoot = window.location.pathname.endsWith('index.html') && !window.location.pathname.includes('/pages/');
+    const isRoot = !window.location.pathname.includes('/pages/');
     const loginPath = isRoot ? 'pages/login.html' : 'login.html';
     window.location.href = loginPath;
   }

@@ -74,7 +74,7 @@ async function checkAuthGuard() {
 
   if (!window.API) return;
 
-  const isRoot = window.location.pathname.endsWith('index.html') && !window.location.pathname.includes('/pages/');
+  const isRoot = !window.location.pathname.includes('/pages/');
   const loginPath = isRoot ? 'pages/login.html' : 'login.html';
 
   try {
