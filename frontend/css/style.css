@@ -70,9 +70,31 @@ body {
   background: #94a3b8;
 }
 
-/* ==========================================================================
-   APP LAYOUT (Sidebar & Main Container)
-   ========================================================================== */
+/* Modal Dialog Enhancements & Scrolling Fix */
+.modal-dialog-scrollable .modal-content {
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-dialog-scrollable form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.modal-dialog-scrollable .modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  max-height: calc(90vh - 140px);
+}
+
+.modal-dialog-scrollable .modal-footer {
+  flex-shrink: 0;
+}
 
 #app-wrapper {
   display: flex;
