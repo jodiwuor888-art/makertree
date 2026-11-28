@@ -26,4 +26,9 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     @Query("SELECT COALESCE(SUM(s.totalAmount), 0) FROM Sale s WHERE s.isReversed = false AND s.createdAt >= :startOfDay AND s.createdAt <= :endOfDay")
     java.math.BigDecimal getSalesTotalBetween(@Param("startOfDay") LocalDateTime startOfDay, @Param("endOfDay") LocalDateTime endOfDay);
+
+    default java.math.BigDecimal getTodayTotalSales() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        return getSalesTotalBetween(today.atStartOfDay(), today.atTime(java.time.LocalTime.MAX));
+    }
 }
