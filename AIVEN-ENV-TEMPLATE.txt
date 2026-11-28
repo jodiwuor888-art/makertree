@@ -1,0 +1,60 @@
+====================================================================
+AIVEN.IO MySQL — Environment Variables for Railway / Render / VPS
+====================================================================
+
+After creating your Aiven MySQL service, go to:
+  Aiven Console → Your MySQL Service → Overview → Connection information
+
+Copy the values from the "Connection parameters" section.
+NEVER paste real passwords into this file. Set them directly in Railway,
+Render, or your .env file (which is git-ignored).
+
+─────────────────────────────────────────────────────────────────
+VARIABLE                      WHERE TO FIND IT
+─────────────────────────────────────────────────────────────────
+
+SPRING_DATASOURCE_URL         See URL format below
+SPRING_DATASOURCE_USERNAME    Aiven dashboard → Username field (usually: avnadmin)
+SPRING_DATASOURCE_PASSWORD    Aiven dashboard → Password field  <PASTE IN RAILWAY — NOT HERE>
+SPRING_JPA_HIBERNATE_DDL_AUTO update
+FLYWAY_ENABLED                false
+
+JWT_SECRET                    Generate a random 64-character string
+JWT_EXPIRATION_MS             86400000
+PORT                          8080
+AI_ENABLED                    false
+GEMINI_API_KEY                (leave blank or add your Google AI Studio key)
+IMAGE_STORAGE_PATH            /app/uploaded-images
+IMAGE_BASE_URL                https://YOUR-BACKEND-URL/images
+CORS_ALLOWED_ORIGINS          https://jodiwuor888-art.github.io,https://YOUR-BACKEND-URL
+
+─────────────────────────────────────────────────────────────────
+AIVEN MySQL JDBC URL FORMAT:
+─────────────────────────────────────────────────────────────────
+
+SPRING_DATASOURCE_URL=jdbc:mysql://AIVEN-HOST:AIVEN-PORT/defaultdb?useSSL=true&requireSSL=true&verifyServerCertificate=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+
+Replace:
+  AIVEN-HOST  → e.g. mysql-abc123.h.aivencloud.com
+  AIVEN-PORT  → e.g. 15987  (Aiven uses non-standard high ports)
+
+FULL EXAMPLE (replace HOST and PORT only — not the password):
+  jdbc:mysql://mysql-abc123.h.aivencloud.com:15987/defaultdb?useSSL=true&requireSSL=true&verifyServerCertificate=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+
+─────────────────────────────────────────────────────────────────
+IF YOU USE AIVEN PostgreSQL INSTEAD:
+─────────────────────────────────────────────────────────────────
+
+SPRING_DATASOURCE_URL=jdbc:postgresql://AIVEN-HOST:AIVEN-PORT/defaultdb?sslmode=require
+SPRING_DATASOURCE_USERNAME=avnadmin
+SPRING_DATASOURCE_PASSWORD=   <PASTE IN RAILWAY — NOT HERE>
+FLYWAY_ENABLED=true
+
+─────────────────────────────────────────────────────────────────
+NOTES:
+- Set passwords ONLY in Railway / Render Variables or your .env file
+- .env is in .gitignore and will never be committed to GitHub
+- Aiven free tier gives MySQL or PostgreSQL with 5GB storage
+- verifyServerCertificate=false avoids needing to bundle the CA cert file
+- For higher security, download ca.pem from Aiven and configure truststore
+====================================================================
