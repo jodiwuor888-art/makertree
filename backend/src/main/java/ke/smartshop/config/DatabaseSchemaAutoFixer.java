@@ -43,6 +43,15 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
         try {
             jdbcTemplate.update("UPDATE users SET failed_login_attempts = 0 WHERE failed_login_attempts IS NULL");
         } catch (Exception ignored) {}
+
+        // Widen passkey_credentials.authenticator_type from VARCHAR(50) to VARCHAR(100)
+        try {
+            jdbcTemplate.execute("ALTER TABLE passkey_credentials ALTER COLUMN authenticator_type TYPE VARCHAR(100)");
+        } catch (Exception ex) {
+            try {
+                jdbcTemplate.execute("ALTER TABLE passkey_credentials MODIFY COLUMN authenticator_type VARCHAR(100)");
+            } catch (Exception ignored) {}
+        }
     }
 
     private void addColumnIfNotExists(String tableName, String columnName, String columnDef) {

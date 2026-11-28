@@ -28,7 +28,7 @@ public class PasskeyCredential {
     @Column(name = "device_name", length = 150)
     private String deviceName; // e.g. "Pixel 8 Pro Fingerprint", "Windows Hello Laptop", "YubiKey 5 NFC"
 
-    @Column(name = "authenticator_type", length = 50)
+    @Column(name = "authenticator_type", length = 100)
     private String authenticatorType; // 'PLATFORM' (built-in sensor) | 'CROSS_PLATFORM' (USB/NFC key)
 
     @Column(name = "sign_count", nullable = false)
