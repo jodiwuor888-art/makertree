@@ -2,6 +2,7 @@ package ke.smartshop.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.transaction.Transactional;
 import ke.smartshop.entity.Debt;
 import ke.smartshop.entity.Product;
 import ke.smartshop.entity.Sale;
@@ -65,7 +66,9 @@ public class BusinessAssistantService {
 
     /**
      * Answers an admin's business question using live system data.
+     * @Transactional ensures lazy associations (e.g. Sale.getProduct()) are accessible.
      */
+    @Transactional
     public Map<String, Object> askAssistant(String question, String adminUsername) {
         if (question == null || question.trim().isBlank()) {
             return Map.of("error", "Question is required");
@@ -79,6 +82,7 @@ public class BusinessAssistantService {
         List<Product> allProducts = productRepository.findAll();
         List<Product> lowStockProducts = productRepository.findLowStockProducts();
         List<Product> soldOutProducts = productRepository.findByRemainingQuantity(0);
+        List<Product> expiringProducts = productRepository.findAllWithExpiryDate();
 
         // Sales data
         List<Sale> allSales = saleRepository.findByIsReversedFalse();
@@ -171,7 +175,7 @@ public class BusinessAssistantService {
                 question, today, yesterday, totalUnitsInStock, totalStockValue,
                 todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
                 soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
-                overdueDebts, slowMovingProducts
+                overdueDebts, slowMovingProducts, expiringProducts, allProducts
         );
 
         // 3. If Gemini AI is enabled and key is present, generate natural response enriched with data
@@ -181,7 +185,7 @@ public class BusinessAssistantService {
                     question, today, yesterday, totalUnitsInStock, totalStockValue,
                     todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
                     soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
-                    overdueDebts, slowMovingProducts, fallbackAnswer
+                    overdueDebts, slowMovingProducts, expiringProducts, fallbackAnswer
             );
         }
 
@@ -211,7 +215,9 @@ public class BusinessAssistantService {
             List<Product> lowStock, List<Product> soldOut,
             BigDecimal totalDebt, long debtorsCount,
             List<Debt> overdueDebts,
-            List<Map<String, Object>> slowMoving) {
+            List<Map<String, Object>> slowMoving,
+            List<Product> expiringProducts,
+            List<Product> allProducts) {
 
         String lower = q.toLowerCase();
 
@@ -250,6 +256,57 @@ public class BusinessAssistantService {
             }
             sb.append("\nTip: You can replenish units directly from the **My Stock** page by clicking the `+Units` icon.");
             return sb.toString();
+        }
+
+        // Question: Expiring products / near expiry?
+        if (lower.contains("expir") || lower.contains("expire") || lower.contains("near expiry") || lower.contains("expiry")) {
+            if (expiringProducts.isEmpty()) {
+                return "No products currently have an expiry date set in the catalogue.";
+            }
+            LocalDate soon = today.plusDays(30);
+            List<Product> expiringSoon = expiringProducts.stream()
+                    .filter(p -> p.getExpiryDate() != null && !p.getExpiryDate().isAfter(soon))
+                    .collect(Collectors.toList());
+            List<Product> alreadyExpired = expiringProducts.stream()
+                    .filter(p -> p.getExpiryDate() != null && p.getExpiryDate().isBefore(today))
+                    .collect(Collectors.toList());
+            StringBuilder sb = new StringBuilder();
+            if (!alreadyExpired.isEmpty()) {
+                sb.append(String.format("⚠️ **%d product(s) have ALREADY EXPIRED** and should be removed from shelves immediately:\n\n", alreadyExpired.size()));
+                for (Product p : alreadyExpired) {
+                    sb.append(String.format("- **%s** — expired on **%s** (%d units remaining)\n",
+                            p.getName(), p.getExpiryDate(), p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0));
+                }
+                sb.append("\n");
+            }
+            if (!expiringSoon.isEmpty()) {
+                sb.append(String.format("📅 **%d product(s) will expire within 30 days**:\n\n", expiringSoon.size()));
+                for (Product p : expiringSoon) {
+                    if (p.getExpiryDate() != null && !p.getExpiryDate().isBefore(today)) {
+                        sb.append(String.format("- **%s** — expires on **%s** (%d units remaining)\n",
+                                p.getName(), p.getExpiryDate(), p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0));
+                    }
+                }
+            }
+            if (sb.length() == 0) {
+                sb.append(String.format("All %d tracked products with expiry dates are good for the next 30 days.", expiringProducts.size()));
+            } else {
+                sb.append("\nYou can view all expiry information on the **Expiry Tracker** page.");
+            }
+            return sb.toString();
+        }
+
+        // Question: Total stock value / inventory valuation?
+        if (lower.contains("stock value") || lower.contains("inventory value") || lower.contains("worth") || lower.contains("valuation")) {
+            return String.format(
+                    "Your current total shop inventory is valued at **KSh %s**.\n\n" +
+                    "- **%d units** in stock across the product catalogue.\n" +
+                    "- **%d product(s)** are completely sold out (0 units).\n" +
+                    "- **%d product(s)** are running below minimum threshold.\n\n" +
+                    "This valuation is based on the current unit selling prices × remaining quantities.",
+                    stockValue.toPlainString(), totalUnits,
+                    soldOut.size(), lowStock.size()
+            );
         }
 
         // Question: How much debt is still outstanding?
@@ -308,7 +365,7 @@ public class BusinessAssistantService {
                 "- **Total Shop Stock Value**: KSh %s (%d units across %d products)\n" +
                 "- **Outstanding Customer Debt**: KSh %s (%d active debtors)\n" +
                 "- **Low Stock Alert**: %d item(s) running low, %d item(s) sold out\n\n" +
-                "You can ask me specific questions like: *'Which products sold most this week?'*, *'Which items are running low?'*, *'How much debt is still outstanding?'*, or *'What were my total sales yesterday?'*.",
+                "You can ask me specific questions like: *'Which products sold most this week?'*, *'Which items are running low?'*, *'How much debt is still outstanding?'*, *'Which products are expiring soon?'*, or *'What is my total stock value?'*.",
                 today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")),
                 todayTotal.toPlainString(), yesterdayTotal.toPlainString(),
                 stockValue.toPlainString(), totalUnits, (lowStock.size() + soldOut.size()),
@@ -325,6 +382,7 @@ public class BusinessAssistantService {
             BigDecimal totalDebt, long debtorsCount,
             List<Debt> overdueDebts,
             List<Map<String, Object>> slowMoving,
+            List<Product> expiringProducts,
             String heuristicFallback) {
 
         try {
@@ -347,6 +405,7 @@ public class BusinessAssistantService {
                 - Slow Moving Products (0 sales in last 14 days): %s
                 - Total Outstanding Debt: KSh %s across %d active debtors
                 - Overdue Debts Count: %d
+                - Products With Expiry Dates (sorted soonest first): %s
                 
                 Guidelines:
                 1. Answer directly and concisely with clear bullet points where appropriate.
@@ -367,7 +426,8 @@ public class BusinessAssistantService {
                 slowMoving.toString(),
                 totalDebt,
                 debtorsCount,
-                overdueDebts.size()
+                overdueDebts.size(),
+                expiringProducts.stream().limit(10).map(p -> p.getName() + " (expires: " + p.getExpiryDate() + ", qty: " + p.getRemainingQuantity() + ")").collect(Collectors.joining(", "))
             );
 
             String requestBody = objectMapper.writeValueAsString(Map.of(
