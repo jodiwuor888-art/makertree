@@ -8,7 +8,9 @@
     { "source": "/pages/:path*", "destination": "/frontend/pages/:path*" },
     { "source": "/css/:path*", "destination": "/frontend/css/:path*" },
     { "source": "/js/:path*", "destination": "/frontend/js/:path*" },
-    { "source": "/assets/:path*", "destination": "/frontend/assets/:path*" }
+    { "source": "/assets/:path*", "destination": "/frontend/assets/:path*" },
+    { "source": "/favicon.svg", "destination": "/frontend/assets/icons/favicon.svg" },
+    { "source": "/favicon.ico", "destination": "/frontend/assets/icons/favicon.svg" }
   ],
   "headers": [
     {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14213D" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <!-- Background Rounded Shield -->
+  <rect width="64" height="64" rx="16" fill="url(#grad)" filter="url(#shadow)" />
+  <!-- Store Front / Retail POS Icon -->
+  <path d="M14 26 L18 16 L46 16 L50 26 Z" fill="#FFFFFF" fill-opacity="0.95" />
+  <path d="M12 26 L52 26 L50 48 C50 49.1 49.1 50 48 50 L16 50 C14.9 50 14 49.1 14 48 Z" fill="#FFFFFF" />
+  <!-- Door / Register Window -->
+  <rect x="26" y="32" width="12" height="18" rx="2" fill="#14213D" />
+  <!-- Emerald Verification Accent -->
+  <circle cx="48" cy="18" r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2" />
+  <path d="M45.5 18 L47.5 20 L50.5 16.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</svg>
