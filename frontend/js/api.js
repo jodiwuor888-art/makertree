@@ -15,7 +15,7 @@
 // When hosted online, set PRODUCTION_BACKEND_URL to your live Railway / Render URL.
 // Example: 'https://mama-velma-smart-shop-production.up.railway.app/api'
 // Leave as empty string ('') to use localhost during development.
-const PRODUCTION_BACKEND_URL = '';  // <-- SET YOUR LIVE BACKEND URL HERE
+const PRODUCTION_BACKEND_URL = 'https://mama-velma-backend.onrender.com/api';  // <-- LIVE RENDER BACKEND URL
 
 const API_CONFIG = {
   BASE_URL: localStorage.getItem('smart_shop_api_url') ||
