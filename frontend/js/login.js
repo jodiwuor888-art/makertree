@@ -141,17 +141,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const user = await window.API.login(username, password);
 
-      // Offer biometric/fingerprint enrollment on this device if supported and not yet registered
+      // Offer biometric/fingerprint/hardware key enrollment on this device if supported and not yet registered
       if (window.BiometricAuth && await window.BiometricAuth.isAvailable() && !window.BiometricAuth.hasEnrolledCredential()) {
         try {
           const enrollPrompt = await Swal.fire({
-            title: 'Enable Fingerprint Sign In?',
+            title: 'Enable Fast Sign In?',
             html: `<div class="text-center">
-                     <i class="bi bi-fingerprint text-emerald" style="font-size: 2.5rem;"></i>
-                     <p class="mt-2 mb-0 small text-muted">Use your fingerprint, Face ID, or Windows Hello for instant one-touch login next time on this device.</p>
+                     <div class="d-flex justify-content-center gap-3 my-2">
+                       <i class="bi bi-fingerprint text-emerald" style="font-size: 2.2rem;" title="Fingerprint / Face ID"></i>
+                       <i class="bi bi-laptop text-primary" style="font-size: 2.2rem;" title="Windows Hello"></i>
+                       <i class="bi bi-usb-drive text-warning" style="font-size: 2.2rem;" title="USB / NFC Hardware Key"></i>
+                     </div>
+                     <p class="mt-2 mb-1 fw-semibold text-navy">Phone, Laptop or USB Security Key</p>
+                     <p class="mb-0 small text-muted">Register your fingerprint, Windows Hello, Face ID, or a physical USB/NFC security key for fast one-touch login.</p>
                    </div>`,
             showCancelButton: true,
-            confirmButtonText: 'Enable Now',
+            confirmButtonText: '<i class="bi bi-shield-check me-1"></i> Register Hardware / Fingerprint',
             cancelButtonText: 'Skip for now',
             confirmButtonColor: '#10B981',
             cancelButtonColor: '#6B7280'
@@ -159,12 +164,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
           if (enrollPrompt.isConfirmed) {
             const token = window.API.getAuthToken();
-            await window.BiometricAuth.enroll(user.username, token, user.name || user.username);
+            const enrolledData = await window.BiometricAuth.enroll(user.username, token, user.name || user.username, 'any');
             await Swal.fire({
               toast: true,
               position: 'top',
               icon: 'success',
-              title: 'Fingerprint enabled on this device!',
+              title: `${enrolledData.authenticatorType || 'Hardware'} registered successfully!`,
               timer: 2000,
               showConfirmButton: false
             });

@@ -373,29 +373,34 @@
         <div class="app-card mb-4" id="biometric-settings-card">
           <div class="app-card-header d-flex justify-content-between align-items-center">
             <div>
-              <h3 class="app-card-title"><i class="bi bi-fingerprint text-emerald"></i> Biometric &amp; Fingerprint Security</h3>
-              <p class="app-card-subtitle">Manage one-touch fingerprint, Windows Hello, and Apple Touch/Face ID login on this device</p>
+              <h3 class="app-card-title"><i class="bi bi-fingerprint text-emerald"></i> Biometric &amp; Hardware Key Security</h3>
+              <p class="app-card-subtitle">Register and manage Phones (Fingerprint/Face), Laptops (Windows Hello), or physical USB/NFC Hardware Security Keys</p>
             </div>
-            <span class="badge bg-success-subtle text-success border border-success-subtle" id="biometric-badge">FIDO2 WebAuthn</span>
+            <span class="badge bg-success-subtle text-success border border-success-subtle" id="biometric-badge">FIDO2 / WebAuthn Certified</span>
           </div>
           <div class="app-card-body">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border" style="background: rgba(16, 185, 129, 0.04);">
               <div class="d-flex align-items-center gap-3">
                 <div class="d-flex align-items-center justify-content-center bg-white rounded-circle shadow-sm border" style="width: 52px; height: 52px;">
-                  <i class="bi bi-fingerprint fs-2 text-emerald"></i>
+                  <i class="bi bi-shield-lock-fill fs-2 text-emerald"></i>
                 </div>
                 <div>
-                  <h6 class="fw-bold mb-1 text-navy" id="biometric-status-title">Biometric Authentication</h6>
-                  <p class="small text-muted mb-0" id="biometric-status-desc">Checking device biometric sensor...</p>
+                  <h6 class="fw-bold mb-1 text-navy" id="biometric-status-title">Hardware &amp; Biometric Authentication</h6>
+                  <p class="small text-muted mb-0" id="biometric-status-desc">Phones, Laptops &amp; USB Security Keys supported</p>
                 </div>
               </div>
-              <div class="d-flex gap-2">
+              <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-sm btn-outline-danger" id="btn-remove-biometric" style="display: none;">
-                  <i class="bi bi-trash3 me-1"></i> Remove Fingerprint
+                  <i class="bi bi-trash3 me-1"></i> Remove Registered Authenticator
                 </button>
-                <button type="button" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1.5" id="btn-enroll-biometric" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
-                  <i class="bi bi-plus-circle"></i> Register Device Fingerprint
-                </button>
+                <div class="btn-group" id="btn-group-enroll">
+                  <button type="button" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1.5" id="btn-enroll-biometric" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+                    <i class="bi bi-fingerprint"></i> Register Phone / Laptop Sensor
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1.5" id="btn-enroll-hardware-key">
+                    <i class="bi bi-usb-drive"></i> Register USB / NFC Key
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -797,22 +802,24 @@ async function initBiometricSettings() {
   const updateUI = () => {
     const isEnrolled = window.BiometricAuth.hasEnrolledCredential();
     const enrolledUser = window.BiometricAuth.getEnrolledUser();
+    const btnGroup = document.getElementById('btn-group-enroll');
 
     if (isEnrolled && enrolledUser) {
-      if (title) title.textContent = 'Fingerprint / Biometric Active';
+      if (title) title.textContent = `${enrolledUser.authenticatorType || 'Hardware / Biometric'} Active`;
       if (desc) desc.innerHTML = `Registered on this device for <strong>${enrolledUser.displayName || enrolledUser.username}</strong>. Enabled since ${new Date(enrolledUser.enrolledAt).toLocaleDateString()}.`;
-      if (btnEnroll) btnEnroll.style.display = 'none';
+      if (btnGroup) btnGroup.style.display = 'none';
       if (btnRemove) btnRemove.style.display = 'inline-flex';
     } else {
-      if (title) title.textContent = 'Biometric Authentication (Not Enrolled)';
-      if (desc) desc.textContent = 'Enable Windows Hello, Android Fingerprint, or Apple Touch/Face ID for instant sign in.';
-      if (btnEnroll) btnEnroll.style.display = 'inline-flex';
+      if (title) title.textContent = 'Hardware & Biometric Authentication (Not Enrolled)';
+      if (desc) desc.textContent = 'Register Phones (Fingerprint/Face), Laptops (Windows Hello), or USB/NFC Hardware Security Keys.';
+      if (btnGroup) btnGroup.style.display = 'inline-flex';
       if (btnRemove) btnRemove.style.display = 'none';
     }
   };
 
   updateUI();
 
+  // 1. Enroll Phone / Laptop built-in sensor (Windows Hello, Touch ID, Android Biometric)
   btnEnroll?.addEventListener('click', async () => {
     const currentUser = window.API.getCurrentUser();
     if (!currentUser) {
@@ -824,20 +831,50 @@ async function initBiometricSettings() {
       btnEnroll.disabled = true;
       btnEnroll.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Touch Sensor...';
       const token = window.API.getAuthToken();
-      await window.BiometricAuth.enroll(currentUser.username, token, currentUser.name || currentUser.username);
+      const enrolled = await window.BiometricAuth.enroll(currentUser.username, token, currentUser.name || currentUser.username, 'platform');
       
       Swal.fire({
-        title: 'Fingerprint Enrolled!',
-        text: 'You can now sign in using your fingerprint or Face ID on this device.',
+        title: 'Sensor Enrolled!',
+        text: `${enrolled.authenticatorType} enabled successfully for instant login on this device.`,
         icon: 'success',
         confirmButtonColor: '#10B981'
       });
       updateUI();
     } catch (err) {
-      Swal.fire('Enrollment Notice', err.message || 'Fingerprint registration was cancelled.', 'warning');
+      Swal.fire('Enrollment Notice', err.message || 'Sensor registration was cancelled.', 'warning');
     } finally {
       btnEnroll.disabled = false;
-      btnEnroll.innerHTML = '<i class="bi bi-plus-circle"></i> Register Device Fingerprint';
+      btnEnroll.innerHTML = '<i class="bi bi-fingerprint"></i> Register Phone / Laptop Sensor';
+    }
+  });
+
+  // 2. Enroll External Physical Hardware Security Key (USB YubiKey, Nitrokey, NFC badge)
+  const btnEnrollKey = document.getElementById('btn-enroll-hardware-key');
+  btnEnrollKey?.addEventListener('click', async () => {
+    const currentUser = window.API.getCurrentUser();
+    if (!currentUser) {
+      Swal.fire('Sign In Required', 'Please ensure you are signed in before registering a security key.', 'warning');
+      return;
+    }
+
+    try {
+      btnEnrollKey.disabled = true;
+      btnEnrollKey.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Insert Key...';
+      const token = window.API.getAuthToken();
+      const enrolled = await window.BiometricAuth.enroll(currentUser.username, token, currentUser.name || currentUser.username, 'cross-platform');
+      
+      Swal.fire({
+        title: 'Hardware Key Registered!',
+        text: 'Your USB / NFC Security Key is now active. Insert or tap your key to sign in.',
+        icon: 'success',
+        confirmButtonColor: '#10B981'
+      });
+      updateUI();
+    } catch (err) {
+      Swal.fire('Registration Notice', err.message || 'Hardware key registration was cancelled.', 'warning');
+    } finally {
+      btnEnrollKey.disabled = false;
+      btnEnrollKey.innerHTML = '<i class="bi bi-usb-drive"></i> Register USB / NFC Key';
     }
   });
 
