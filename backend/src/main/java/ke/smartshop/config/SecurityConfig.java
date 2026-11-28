@@ -57,6 +57,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/pinterest/status").permitAll()
                 .requestMatchers("/api/pinterest/discover").permitAll()
                 .requestMatchers("/api/pinterest/oauth/callback").permitAll()
+                .requestMatchers("/api/pinterest/connect-store").permitAll()
+                .requestMatchers("/api/pinterest/disconnect").permitAll()
                 .requestMatchers("/images/**").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()

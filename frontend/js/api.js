@@ -1133,16 +1133,24 @@ class ApiService {
   }
 
   async connectPinterestStore(storeHandleOrEmail) {
+    const headers = this._authHeaders();
+    headers['Content-Type'] = 'application/json';
+
     const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/connect-store`, {
       method: 'POST',
-      headers: this._authHeaders(),
-      body: JSON.stringify({ storeHandle: storeHandleOrEmail })
+      headers: headers,
+      body: JSON.stringify({
+        storeHandle: storeHandleOrEmail,
+        email: storeHandleOrEmail
+      })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.message || err.error || 'Failed to connect Pinterest account.');
     }
-    return await res.json();
+    const data = await res.json();
+    this._setLocal('smart_duka_pinterest_status', data);
+    return data;
   }
 
   async getPinterestAuthorizeUrl() {
