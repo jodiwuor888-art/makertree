@@ -43,7 +43,32 @@ public class FashionInventoryService {
     // =========================================================================
 
     public List<FashionCategory> getActiveCategories() {
-        return categoryRepository.findByIsActiveTrueOrderByNameAsc();
+        List<FashionCategory> list = categoryRepository.findByIsActiveTrueOrderByNameAsc();
+        if (list.isEmpty()) {
+            initDefaultFashionCategories();
+            list = categoryRepository.findByIsActiveTrueOrderByNameAsc();
+        }
+        return list;
+    }
+
+    private void initDefaultFashionCategories() {
+        List<FashionCategory> defaults = List.of(
+            new FashionCategory("Men's Clothing", "MEN", "Shirts, trousers, suits, t-shirts, polo shirts", "bi-person"),
+            new FashionCategory("Women's Clothing", "WOMEN", "Dresses, skirts, blouses, tops, trousers", "bi-person-heart"),
+            new FashionCategory("Children's Clothing", "KIDS", "Babywear, boys & girls clothes, toddler sets", "bi-emoji-smile"),
+            new FashionCategory("Shoes & Sneakers", "UNISEX", "Sneakers, running shoes, official shoes, boots", "bi-boot"),
+            new FashionCategory("Sandals & Slippers", "UNISEX", "Casual sandals, slides, flip-flops, home slippers", "bi-water"),
+            new FashionCategory("School Shoes", "KIDS", "Black leather school shoes, toughies, parade shoes", "bi-mortarboard"),
+            new FashionCategory("Sportswear", "UNISEX", "Jerseys, gym shorts, tracksuits, athletic tights", "bi-bicycle"),
+            new FashionCategory("Jackets & Coats", "UNISEX", "Winter jackets, trench coats, windbreakers, hoodies", "bi-shield-shaded"),
+            new FashionCategory("Handbags & Backpacks", "UNISEX", "Ladies handbags, school backpacks, travel luggage, wallets", "bi-bag"),
+            new FashionCategory("Belts & Fashion Accessories", "UNISEX", "Leather belts, caps, socks, scarves, sunglasses", "bi-watch")
+        );
+        for (FashionCategory c : defaults) {
+            if (categoryRepository.findByNameIgnoreCase(c.getName()).isEmpty()) {
+                categoryRepository.save(c);
+            }
+        }
     }
 
     public FashionCategory saveCategory(FashionCategory category) {
