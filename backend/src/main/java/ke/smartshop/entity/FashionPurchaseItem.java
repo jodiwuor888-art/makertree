@@ -35,7 +35,7 @@ public class FashionPurchaseItem {
     @Column(length = 50)
     private String size;
 
-    @Column(length = 50)
+    @Column(name = "color", length = 50)
     private String colour;
 
     @NotNull

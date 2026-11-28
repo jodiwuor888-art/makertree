@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @Table(name = "fashion_variants", indexes = {
     @Index(name = "idx_variant_product", columnList = "product_id"),
     @Index(name = "idx_variant_sku", columnList = "sku"),
-    @Index(name = "idx_variant_size_colour", columnList = "product_id, size, colour")
+    @Index(name = "idx_variant_size_colour", columnList = "product_id, size, color")
 })
 public class FashionVariant {
 
@@ -35,7 +35,7 @@ public class FashionVariant {
     private String size; // e.g. S, M, L, XL, XXL, 38, 40, 42, 44
 
     @NotBlank
-    @Column(nullable = false, length = 50)
+    @Column(name = "color", nullable = false, length = 50)
     private String colour; // e.g. Black, White, Navy Blue, Red, Maroon
 
     @Column(length = 100)
