@@ -64,15 +64,17 @@ const BiometricAuth = {
       throw new Error('WebAuthn Passkeys are not supported on this browser or platform.');
     }
 
-    const baseUrl = (window.API && window.API.BASE_URL) || '/api';
+    const baseUrl = (window.API && (window.API.BASE_URL || API_CONFIG?.BASE_URL)) || (typeof API_CONFIG !== 'undefined' ? API_CONFIG.BASE_URL : '/api');
     
     // Step 1: Request cryptographic registration challenge from backend
     const reqHeaders = { 'Content-Type': 'application/json' };
-    if (userToken) {
-      reqHeaders['Authorization'] = `Bearer ${userToken}`;
+    const effectiveToken = userToken || (window.API && window.API.getAuthToken ? window.API.getAuthToken() : null);
+    if (effectiveToken) {
+      reqHeaders['Authorization'] = `Bearer ${effectiveToken}`;
     }
 
-    const challengeRes = await fetch(`${baseUrl}/auth/passkey/register-challenge?username=${encodeURIComponent(username)}`, {
+    const challengeUrl = `${baseUrl}/auth/passkey/register-challenge?username=${encodeURIComponent(username)}`;
+    const challengeRes = await fetch(challengeUrl, {
       method: 'POST',
       headers: reqHeaders,
       body: JSON.stringify({ username: username })
@@ -80,7 +82,8 @@ const BiometricAuth = {
 
     if (!challengeRes.ok) {
       const errData = await challengeRes.json().catch(() => ({}));
-      throw new Error(errData.error || errData.message || 'Could not obtain WebAuthn registration challenge from server.');
+      console.error('Registration challenge failed:', challengeRes.status, errData);
+      throw new Error(errData.error || errData.message || `Could not obtain WebAuthn registration challenge from server (HTTP ${challengeRes.status}).`);
     }
 
     const challengeData = await challengeRes.json();
@@ -190,7 +193,7 @@ const BiometricAuth = {
       throw new Error('WebAuthn is not supported on this browser or platform.');
     }
 
-    const baseUrl = (window.API && window.API.BASE_URL) || '/api';
+    const baseUrl = (window.API && (window.API.BASE_URL || API_CONFIG?.BASE_URL)) || (typeof API_CONFIG !== 'undefined' ? API_CONFIG.BASE_URL : '/api');
     const enrolled = this.getEnrolledUser();
 
     // Step 1: Request authentication challenge
@@ -198,9 +201,14 @@ const BiometricAuth = {
       ? `${baseUrl}/auth/passkey/auth-challenge?username=${encodeURIComponent(enrolled.username)}`
       : `${baseUrl}/auth/passkey/auth-challenge`;
 
-    const challengeRes = await fetch(challengeUrl);
+    const challengeRes = await fetch(challengeUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: enrolled?.username || '' })
+    });
     if (!challengeRes.ok) {
-      throw new Error('Unable to obtain biometric authentication challenge.');
+      const errData = await challengeRes.json().catch(() => ({}));
+      throw new Error(errData.error || errData.message || 'Unable to obtain biometric authentication challenge.');
     }
 
     const challengeData = await challengeRes.json();

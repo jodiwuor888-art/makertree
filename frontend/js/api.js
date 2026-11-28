@@ -36,6 +36,7 @@ const API_CONFIG = {
 
 class ApiService {
   constructor() {
+    this.BASE_URL = API_CONFIG.BASE_URL;
     this.isBackendOnline = false;
     this.cleanupLegacyUser();
     this.checkHealth();
