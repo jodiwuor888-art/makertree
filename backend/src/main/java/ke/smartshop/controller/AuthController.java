@@ -257,17 +257,27 @@ public class AuthController {
     // PASSWORD RESET & CURRENT USER
     // =========================================================================
 
-    /** POST /api/auth/reset-password — allows password reset */
+    /** POST /api/auth/reset-password — allows password reset with strict rate limiting and audit trail */
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String identifier = body.get("identifier");
         String newPassword = body.get("newPassword");
+        String clientIp = getClientIp(request);
 
-        if (identifier == null || identifier.isBlank() || newPassword == null || newPassword.length() < 8) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Username/email and new password (min 8 characters) are required"));
+        if (identifier == null || identifier.isBlank() || newPassword == null || newPassword.length() < 8 || newPassword.length() > 128) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username/email and new password (8-128 characters) are required"));
         }
 
         String query = identifier.trim();
+
+        // Rate limiting check to prevent automated password reset flooding
+        if (rateLimiterService.isLocked(query, clientIp)) {
+            long remaining = rateLimiterService.getRemainingLockoutSeconds(query, clientIp);
+            return ResponseEntity.status(429).body(Map.of(
+                "error", "Too many password reset requests. Please wait " + (remaining / 60 + 1) + " minutes before trying again."
+            ));
+        }
+
         User user = userRepository.findByUsernameIgnoreCase(query)
                 .or(() -> userRepository.findByEmailIgnoreCase(query))
                 .or(() -> {
@@ -279,14 +289,25 @@ public class AuthController {
                 .orElse(null);
 
         if (user == null) {
-            // Generic security response
+            rateLimiterService.recordFailure(query, clientIp);
+            // Generic security response: don't reveal user existence
             return ResponseEntity.ok(Map.of(
                 "message", "If an account matches that identifier, password has been reset successfully."
             ));
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setFailedLoginAttempts(0);
         userRepository.save(user);
+
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("PASSWORD_RESET_SUCCESS");
+            audit.setPerformedBy(user);
+            audit.setPerformedByUsername(user.getUsername());
+            audit.setDetails("Password was updated via reset endpoint from IP: " + clientIp);
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
 
         return ResponseEntity.ok(Map.of(
             "message", "Password reset successfully. You can now sign in with your new password.",
