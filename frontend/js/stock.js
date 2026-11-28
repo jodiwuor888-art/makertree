@@ -561,8 +561,15 @@ async function confirmDelete(id, name) {
   });
 
   if (result.isConfirmed) {
-    await window.API.deleteProduct(id);
-    showToast(`${displayName} was deleted successfully.`);
-    await loadStockData();
+    try {
+      await window.API.deleteProduct(id);
+      showToast(`${displayName} was deleted successfully.`);
+      await loadStockData();
+      if (typeof updateSidebarBadges === 'function') {
+        updateSidebarBadges();
+      }
+    } catch (err) {
+      Swal.fire('Delete Failed', err.message || 'Could not delete product.', 'error');
+    }
   }
 }

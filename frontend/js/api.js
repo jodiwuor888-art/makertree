@@ -509,10 +509,15 @@ class ApiService {
           const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
           const filtered = localProds.filter(p => String(p.id) !== String(id));
           this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, filtered);
+          window.dispatchEvent(new CustomEvent('shop:stock-updated', { detail: { deletedId: id } }));
           return true;
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || errData.message || 'Failed to delete product from server');
         }
       } catch (err) {
         console.warn('API delete error:', err);
+        throw err;
       }
     }
 
@@ -532,6 +537,7 @@ class ApiService {
         reason: 'Product deleted from system'
       });
     }
+    window.dispatchEvent(new CustomEvent('shop:stock-updated', { detail: { deletedId: id } }));
     return true;
   }
 
