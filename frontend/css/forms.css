@@ -21,40 +21,50 @@
 
 .form-label-custom {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--main-text);
-  margin-bottom: 0.5rem;
+  letter-spacing: 0.02em;
+  color: #0F172A;
+  margin-bottom: 0.45rem;
 }
 
-.form-control-custom {
+.form-control-custom,
+.form-select.form-control-custom {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-color);
+  border: 1.5px solid #CBD5E1;
   background: #FFFFFF;
-  font-size: 0.92rem;
-  color: var(--main-text);
+  font-size: 0.95rem;
+  color: #0F172A !important;
+  font-weight: 500;
   outline: none;
   transition: all var(--transition-fast);
 }
 
-.form-control-custom:focus {
+.form-control-custom::placeholder {
+  color: #64748B !important;
+  opacity: 1;
+}
+
+.form-control-custom:focus,
+.form-select.form-control-custom:focus {
   border-color: var(--emerald-green);
-  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.15);
+  background: #FFFFFF;
+  color: #0F172A !important;
+  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.2);
 }
 
 .form-control-custom.is-invalid {
   border-color: var(--danger-red);
   background-color: #FFF5F5;
+  color: #991B1B !important;
 }
 
 .form-feedback-invalid {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--danger-red);
-  margin-top: 0.35rem;
+  margin-top: 0.4rem;
   font-weight: 600;
 }
 
@@ -234,4 +244,42 @@
 .btn-cancel-secondary:hover {
   background: var(--soft-bg);
   color: var(--main-text);
+}
+
+/* ==========================================================================
+   GLOBAL FORM ACCESSIBILITY & HIGH CONTRAST READABILITY
+   ========================================================================== */
+.swal2-popup input.form-control,
+.swal2-popup select.form-select,
+.swal2-popup textarea.form-control {
+  background: #17223B !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid #334155 !important;
+  font-size: 0.95rem !important;
+}
+
+.swal2-popup input.form-control:focus,
+.swal2-popup select.form-select:focus,
+.swal2-popup textarea.form-control:focus {
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+}
+
+.swal2-popup label.form-label {
+  color: #E2E8F0 !important;
+  font-weight: 600 !important;
+  font-size: 0.88rem !important;
+}
+
+/* Placeholder readability across browsers */
+input::placeholder,
+textarea::placeholder {
+  color: #64748B !important;
+  opacity: 0.9 !important;
+}
+
+/* Select options readability */
+select option {
+  background: #1E293B;
+  color: #FFFFFF;
 }

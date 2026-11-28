@@ -176,6 +176,194 @@ function getColorHex(colourName) {
 // ACTION MODALS
 // =========================================================================
 
+window.openNewCategoryModal = async function() {
+  const { value: formValues } = await Swal.fire({
+    title: 'Create Fashion Category',
+    background: '#0F172A',
+    color: '#F8FAFC',
+    html: `
+      <div class="text-start p-2">
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Category Name</label>
+          <input id="swal-cat-name" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Sports Jackets" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Target Gender / Age</label>
+          <select id="swal-cat-gender" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
+            <option value="UNISEX" selected>Unisex</option>
+            <option value="MEN">Men</option>
+            <option value="WOMEN">Women</option>
+            <option value="KIDS">Kids</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Description</label>
+          <input id="swal-cat-desc" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Athletic and casual sports jackets">
+        </div>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Save Category',
+    confirmButtonColor: '#2563EB',
+    cancelButtonColor: '#64748B',
+    preConfirm: () => {
+      const name = document.getElementById('swal-cat-name').value.trim();
+      const gender = document.getElementById('swal-cat-gender').value;
+      const desc = document.getElementById('swal-cat-desc').value.trim();
+      if (!name) {
+        Swal.showValidationMessage('Category name is required.');
+        return false;
+      }
+      return { name, genderTarget: gender, description: desc };
+    }
+  });
+
+  if (formValues) {
+    try {
+      await window.API.createFashionCategory(formValues);
+      Swal.fire({
+        toast: true,
+        position: 'top',
+        icon: 'success',
+        title: `Category "${formValues.name}" created!`,
+        timer: 2000
+      });
+      await loadCategories();
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  }
+};
+
+window.openNewPOModal = async function() {
+  if (allProductsList.length === 0) {
+    allProductsList = await window.API.getProducts();
+  }
+
+  let suppliers = [];
+  try {
+    suppliers = await window.API.getFashionSuppliers();
+  } catch (err) {}
+
+  let supplierOptions = '';
+  if (suppliers.length > 0) {
+    supplierOptions = suppliers.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+  } else {
+    // If no supplier registered, allow instant auto-creation
+    supplierOptions = '<option value="1">Primary Wholesale Supplier</option>';
+  }
+
+  const productOptions = allProductsList.map(p => 
+    `<option value="${p.id}">${escapeHtml(p.name)}</option>`
+  ).join('');
+
+  const { value: formValues } = await Swal.fire({
+    title: 'Create Supplier Purchase Order',
+    background: '#0F172A',
+    color: '#F8FAFC',
+    html: `
+      <div class="text-start p-2">
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Supplier</label>
+          <select id="swal-po-sup" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
+            ${supplierOptions}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Invoice / Receipt Reference</label>
+          <input id="swal-po-inv" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. INV-2026-001">
+        </div>
+        <hr class="border-secondary my-2">
+        <h6 class="text-info fw-bold mb-2">Order Line Item</h6>
+        <div class="mb-2">
+          <label class="form-label small fw-bold text-white">Product</label>
+          <select id="swal-po-prod" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
+            ${productOptions}
+          </select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-white">Size</label>
+            <input id="swal-po-size" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. 42 or L" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-white">Colour</label>
+            <input id="swal-po-colour" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Black" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-white">Quantity</label>
+            <input id="swal-po-qty" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" value="10" min="1">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-white">Buying Cost per Unit (KSh)</label>
+            <input id="swal-po-cost" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. 800">
+          </div>
+        </div>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Submit Purchase Order',
+    confirmButtonColor: '#2563EB',
+    cancelButtonColor: '#64748B',
+    preConfirm: () => {
+      const supId = document.getElementById('swal-po-sup').value;
+      const inv = document.getElementById('swal-po-inv').value.trim();
+      const prodId = document.getElementById('swal-po-prod').value;
+      const size = document.getElementById('swal-po-size').value.trim();
+      const colour = document.getElementById('swal-po-colour').value.trim();
+      const qty = parseInt(document.getElementById('swal-po-qty').value, 10);
+      const cost = parseFloat(document.getElementById('swal-po-cost').value);
+
+      if (!size || !colour || !qty || isNaN(cost) || cost <= 0) {
+        Swal.showValidationMessage('Please provide size, colour, quantity, and valid buying price.');
+        return false;
+      }
+
+      return {
+        supplierId: supId ? parseInt(supId, 10) : 1,
+        invoiceReference: inv || 'INV-' + Date.now(),
+        notes: `Purchase batch size ${size} ${colour}`,
+        items: [{
+          productId: parseInt(prodId, 10),
+          size,
+          colour,
+          quantity: qty,
+          buyingPrice: cost
+        }]
+      };
+    }
+  });
+
+  if (formValues) {
+    try {
+      // Ensure at least one supplier exists
+      if (suppliers.length === 0) {
+        try {
+          const sup = await window.API.saveFashionSupplier({
+            name: 'Primary Wholesale Supplier',
+            phone: '0700000000',
+            location: 'Nairobi CBD'
+          });
+          formValues.supplierId = sup.id;
+        } catch (e) {}
+      }
+
+      const po = await window.API.createFashionPurchase(formValues);
+      Swal.fire({
+        title: 'Purchase Order Created!',
+        html: `PO: <strong>${po.orderNumber}</strong><br>Total Cost: <strong>${formatCurrency(po.totalCost)}</strong><br><small class="text-muted">Click "Receive Stock" when delivery arrives to update size inventory.</small>`,
+        icon: 'success',
+        confirmButtonColor: '#2563EB'
+      });
+      loadPurchaseOrders();
+    } catch (err) {
+      Swal.fire('PO Failed', err.message, 'error');
+    }
+  }
+};
+
 window.openNewVariantModal = async function() {
   if (allProductsList.length === 0) {
     allProductsList = await window.API.getProducts();
