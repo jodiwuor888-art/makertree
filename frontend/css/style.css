@@ -390,6 +390,9 @@ body.is-resizing-sidebar .app-main {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   transition: margin-left var(--transition-normal);
 }
 
