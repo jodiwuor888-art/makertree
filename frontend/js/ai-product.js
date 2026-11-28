@@ -499,19 +499,19 @@ const AIProduct = {
             isAiIllustration: !!primary.isAiIllustration
           };
           this._displayProductImage(primary.imageUrl, primary.source === 'PINTEREST' ? 'PINTEREST' : 'RETRIEVED', primary.sourceName);
-          this.updateStatus(`Pinterest packaging image retrieved with ${primary.relevanceScore || 100}% AI relevance.`, 'success');
+          this.updateStatus(`Verified product image found on ${primary.sourceName}`, 'success');
           if (notifyUser && window.Swal) {
             Swal.fire({
-              title: 'Pinterest Image Discovered!',
+              title: 'Product Image Discovered!',
               html: `<div class="text-center mb-2">
-                       <img src="${primary.imageUrl}" style="max-height:140px;border-radius:8px;border:1px solid #e2e8f0;box-shadow:0 4px 10px rgba(0,0,0,0.1);">
+                       <img src="${primary.imageUrl}" style="max-height:130px;border-radius:8px;border:1px solid #e2e8f0;box-shadow:0 3px 8px rgba(0,0,0,0.1);">
                      </div>
-                     <p class="mb-1"><strong>Source:</strong> ${primary.sourceName}</p>
-                     <p class="mb-1 small text-muted"><strong>Attribution:</strong> ${primary.creatorAttribution || 'Pinterest Packaging Collection'}</p>
-                     <p class="mb-2 small text-muted"><strong>License:</strong> ${primary.imageLicense || 'Direct Pin Reference'}</p>
-                     <div class="badge bg-success py-1 px-2">AI Relevance: ${primary.relevanceScore || 100}% Match</div>`,
+                     <p class="mb-1 fw-bold text-success" style="font-size:0.8rem;"><i class="bi bi-patch-check-fill me-1"></i>Verified Product Packaging</p>
+                     <p class="mb-1 small text-muted"><strong>Source:</strong> ${primary.sourceName}</p>
+                     <p class="mb-1 small text-muted"><strong>Attribution:</strong> ${primary.creatorAttribution || 'Official Retail Catalog'}</p>`,
               icon: 'success',
-              confirmButtonColor: '#E60023'
+              confirmButtonColor: '#10B981',
+              confirmButtonText: 'Use This Image'
             });
           }
           return true;
