@@ -310,9 +310,10 @@ async function manualGenerateAiIllustration() {
     try {
       await window.AIProduct.generateImage(name, desc);
       window.AIProduct.updateStatus('AI illustration generated.', 'success');
+      showToast('AI illustration generated', 'success');
     } catch (err) {
-      window.AIProduct.updateStatus('AI illustration failed. You can upload a photo.', 'warning');
-      Swal.fire('Generation Notice', err.message, 'info');
+      window.AIProduct.updateStatus('AI illustration unavailable. Upload a photo or search Pinterest.', 'warning');
+      showToast(err.message || 'AI illustration unavailable', 'info');
     }
   }
 }

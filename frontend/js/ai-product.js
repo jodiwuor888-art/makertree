@@ -649,7 +649,11 @@ const AIProduct = {
       }
       throw new Error('No image payload returned');
     } catch (err) {
-      throw new Error(`AI illustration generation unavailable: ${err.message}`);
+      const msg = err.message || '';
+      if (msg.includes('disabled') || msg.includes('GEMINI_API_KEY') || msg.includes('service returned error')) {
+        throw new Error('AI Generation service is not configured on the server. You can upload an image from your device or use Pinterest.');
+      }
+      throw new Error(msg);
     }
   },
 

@@ -70,6 +70,71 @@ body {
   background: #94a3b8;
 }
 
+/* SweetAlert2 Small & Compact Notification Styling */
+.swal2-popup {
+  font-size: 0.85rem !important;
+  padding: 1rem 1.25rem !important;
+  max-width: 380px !important;
+  border-radius: 12px !important;
+}
+
+.swal2-title {
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  margin: 0.5rem 0 0.25rem !important;
+  color: var(--primary-navy, #14213D) !important;
+}
+
+.swal2-html-container {
+  font-size: 0.82rem !important;
+  margin: 0.25rem 0 0.75rem !important;
+  color: #475569 !important;
+  line-height: 1.4 !important;
+}
+
+.swal2-icon {
+  width: 48px !important;
+  height: 48px !important;
+  margin: 0.5rem auto 0.25rem !important;
+  border-width: 2.5px !important;
+}
+
+.swal2-icon .swal2-icon-content {
+  font-size: 1.75rem !important;
+}
+
+.swal2-actions {
+  margin: 0.5rem 0 0 !important;
+  gap: 0.5rem !important;
+}
+
+.swal2-actions button {
+  font-size: 0.82rem !important;
+  padding: 0.4rem 1rem !important;
+  min-height: 36px !important;
+  border-radius: 8px !important;
+}
+
+/* Toast popup compact size */
+.swal2-popup.swal2-toast {
+  font-size: 0.82rem !important;
+  padding: 0.5rem 0.85rem !important;
+  max-width: 320px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15) !important;
+}
+
+.swal2-toast .swal2-title {
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  margin: 0 !important;
+}
+
+.swal2-toast .swal2-icon {
+  width: 24px !important;
+  height: 24px !important;
+  margin: 0 0.5rem 0 0 !important;
+}
+
 /* Modal Dialog Enhancements & Scrolling Fix */
 .modal-dialog-scrollable .modal-content {
   max-height: 90vh;
