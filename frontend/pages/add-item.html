@@ -395,10 +395,19 @@
     <main class="page-container">
       <div class="form-card-wrapper">
 
-        <!-- Duplicate warning alert container -->
+        <!-- Duplicate and Similarity warning alert container -->
         <div class="ai-duplicate-alert" id="ai-duplicate-alert" style="display:none;">
-          <div class="dup-title"><i class="bi bi-exclamation-triangle-fill me-1"></i> Similar Product Detected in Inventory</div>
-          <div id="ai-duplicate-list" class="mt-2"></div>
+          <div class="d-flex justify-content-between align-items-center">
+            <div class="dup-title fs-6">
+              <i class="bi bi-shield-exclamation text-danger me-1.5"></i>
+              <span id="dup-alert-heading">AI Duplicate &amp; Similarity Detection Warning</span>
+            </div>
+            <span class="badge bg-danger text-white font-monospace" id="dup-alert-badge">Potential Duplicate</span>
+          </div>
+          <div class="small text-muted mt-1" id="dup-alert-subtext">
+            The AI engine detected catalogue items with matching or highly similar names, brands, or packaging.
+          </div>
+          <div id="ai-duplicate-list" class="mt-2.5 d-flex flex-column gap-2"></div>
         </div>
 
         <div class="form-layout-grid">

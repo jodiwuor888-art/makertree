@@ -4,6 +4,7 @@ import ke.smartshop.entity.Product;
 import ke.smartshop.repository.ProductRepository;
 import ke.smartshop.service.ExternalProductImageService;
 import ke.smartshop.service.GeminiAIService;
+import ke.smartshop.service.ProductSimilarityService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -17,13 +18,51 @@ public class AIController {
     private final GeminiAIService geminiService;
     private final ExternalProductImageService externalImageService;
     private final ProductRepository productRepository;
+    private final ProductSimilarityService similarityService;
 
     public AIController(GeminiAIService geminiService,
                         ExternalProductImageService externalImageService,
-                        ProductRepository productRepository) {
+                        ProductRepository productRepository,
+                        ProductSimilarityService similarityService) {
         this.geminiService = geminiService;
         this.externalImageService = externalImageService;
         this.productRepository = productRepository;
+        this.similarityService = similarityService;
+    }
+
+    // =========================================================================
+    // POST /api/ai/check-similarity (Comprehensive Product Duplicate & Similarity Detection)
+    // =========================================================================
+    @PostMapping("/check-similarity")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> checkSimilarity(@RequestBody Map<String, String> body) {
+        String name = body.get("name");
+        String brand = body.get("brand");
+        String category = body.get("category");
+        String subcategory = body.get("subcategory");
+        String packagingType = body.get("packagingType");
+        String description = body.get("description");
+
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Product name is required for similarity detection"));
+        }
+
+        List<ProductSimilarityService.SimilarityMatch> matches = similarityService.checkDuplicates(
+                name, brand, category, subcategory, packagingType, description
+        );
+
+        boolean isDuplicate = matches.stream().anyMatch(m -> m.getSimilarityScore() >= 80.0);
+        boolean hasWarning = !matches.isEmpty();
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("queryName", name);
+        response.put("isDuplicate", isDuplicate);
+        response.put("hasSimilarityWarning", hasWarning);
+        response.put("totalMatches", matches.size());
+        response.put("highestScore", matches.isEmpty() ? 0.0 : matches.get(0).getSimilarityScore());
+        response.put("matches", matches.stream().map(ProductSimilarityService.SimilarityMatch::toMap).collect(Collectors.toList()));
+
+        return ResponseEntity.ok(response);
     }
 
     // =========================================================================
@@ -38,17 +77,13 @@ public class AIController {
             return ResponseEntity.badRequest().body(Map.of("error", "productName is required"));
         }
 
-        // 1. Check for duplicates in DB
-        List<Product> similar = productRepository.findSimilarByName(productName.trim());
-        List<Map<String, Object>> duplicateList = similar.stream()
+        // 1. Check for duplicates in DB with similarity scoring
+        List<ProductSimilarityService.SimilarityMatch> simMatches = similarityService.checkDuplicates(
+                productName.trim(), null, null, null, null, null
+        );
+        List<Map<String, Object>> duplicateList = simMatches.stream()
                 .limit(5)
-                .map(p -> Map.<String, Object>of(
-                        "id", p.getId(),
-                        "name", p.getName(),
-                        "category", p.getCategory() != null ? p.getCategory() : "",
-                        "unitPrice", p.getUnitPrice(),
-                        "remainingQuantity", p.getRemainingQuantity()
-                ))
+                .map(ProductSimilarityService.SimilarityMatch::toMap)
                 .collect(Collectors.toList());
 
         // 2. AI Product Analysis (category, subcategory, brand, packagingType, description)

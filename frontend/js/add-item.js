@@ -165,6 +165,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!isValid) return;
 
+    // Check if duplicate or highly similar products were detected before final submit
+    const currentAnalysis = window.AIProduct?.getLastAnalysis();
+    if (currentAnalysis && currentAnalysis.isDuplicate && Array.isArray(currentAnalysis.duplicateProducts) && currentAnalysis.duplicateProducts.length > 0) {
+      const topMatch = currentAnalysis.duplicateProducts[0];
+      const matchScore = Math.round(topMatch.similarityScore || 75);
+      const isExact = matchScore >= 85 || topMatch.riskLevel === 'EXACT_DUPLICATE';
+
+      const dupConfirm = await Swal.fire({
+        title: isExact ? 'Potential Duplicate Detected!' : 'Similar Product in Catalogue!',
+        html: `
+          <div class="text-start p-3 bg-danger-subtle rounded border border-danger-subtle mb-3">
+            <div class="fw-bold text-danger mb-1">
+              <i class="bi bi-shield-exclamation me-1"></i> ${isExact ? 'Duplicate Entry Alert' : 'High Similarity Alert'} (${matchScore}% Match)
+            </div>
+            <div class="small text-dark mb-2">
+              An existing item matches this product's name, brand, or packaging:
+            </div>
+            <div class="p-2 bg-white rounded border">
+              <div class="fw-bold text-navy">${topMatch.name}</div>
+              <div class="small text-secondary">
+                ${topMatch.category || 'General'}${topMatch.brand ? ` • ${topMatch.brand}` : ''}${topMatch.packagingType ? ` • ${topMatch.packagingType}` : ''}
+              </div>
+              <div class="small text-danger fw-semibold mt-1">
+                Current Stock: ${topMatch.remainingQuantity != null ? topMatch.remainingQuantity : 0} units | Price: KSh ${(topMatch.unitPrice || 0).toLocaleString()}
+              </div>
+            </div>
+          </div>
+          <p class="small text-muted mb-0">
+            ${isExact ? 'Creating duplicates can cause inventory discrepancies. Are you sure you want to register this as a separate product?' : 'Do you wish to continue registering this new item anyway?'}
+          </p>
+        `,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#EF4444',
+        cancelButtonColor: '#64748B',
+        confirmButtonText: 'Yes, Register Anyway',
+        cancelButtonText: 'Cancel & Review'
+      });
+
+      if (!dupConfirm.isConfirmed) {
+        return;
+      }
+    }
+
     const payload = {
       name,
       category,

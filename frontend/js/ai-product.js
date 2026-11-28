@@ -41,7 +41,7 @@ const AIProduct = {
     // Check duplicates locally first
     const localProducts = window.API ? (window.API._getLocal('smart_duka_products_v2') || []) : [];
     const nameLower = trimmedName.toLowerCase();
-    const duplicates = localProducts.filter(p =>
+    const localDuplicates = localProducts.filter(p =>
       p.name.toLowerCase().includes(nameLower) || nameLower.includes(p.name.toLowerCase())
     );
 
@@ -79,10 +79,10 @@ const AIProduct = {
         inventoryVelocity: data.inventoryVelocity || 'FAST_MOVING',
         recommendedMinStock: data.recommendedMinStock || 5,
         suggestedBarcode: data.suggestedBarcode || ('616' + Math.floor(100000000 + Math.random() * 900000000)),
-        isDuplicate: (data.isDuplicate || duplicates.length > 0),
+        isDuplicate: (data.isDuplicate || localDuplicates.length > 0),
         duplicateProducts: (data.duplicateProducts && data.duplicateProducts.length > 0)
           ? data.duplicateProducts
-          : duplicates,
+          : localDuplicates,
         source: 'backend_ai'
       };
 
@@ -374,27 +374,88 @@ const AIProduct = {
       this.clearImage();
     }
 
-    // 10. Duplicate Warning
-    const dupAlert = document.getElementById('ai-duplicate-alert');
-    const dupList = document.getElementById('ai-duplicate-list');
-    if (dupAlert && dupList) {
-      if (analysis.isDuplicate && analysis.duplicateProducts && analysis.duplicateProducts.length > 0) {
-        dupAlert.style.display = 'block';
-        dupList.innerHTML = analysis.duplicateProducts.slice(0, 3).map(p => `
-          <div class="ai-duplicate-item d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-exclamation-triangle-fill text-danger me-1"></i> ${p.name} (${p.category || 'General'}) — ${p.remainingQuantity || 0} in stock</span>
-            <span class="badge bg-danger-subtle text-danger">KSh ${(p.unitPrice || 0).toLocaleString()}</span>
-          </div>
-        `).join('');
-      } else {
-        dupAlert.style.display = 'none';
-      }
-    }
+    // 10. Duplicate & Similarity Warning Display
+    this.renderSimilarityWarning(analysis);
 
     // 11. Update Live Review Calculation Card
     if (typeof window.updateLivePreview === 'function') {
       window.updateLivePreview();
     }
+  },
+
+  renderSimilarityWarning(analysis) {
+    const dupAlert = document.getElementById('ai-duplicate-alert');
+    const dupList = document.getElementById('ai-duplicate-list');
+    const heading = document.getElementById('dup-alert-heading');
+    const badge = document.getElementById('dup-alert-badge');
+    const subtext = document.getElementById('dup-alert-subtext');
+
+    if (!dupAlert || !dupList) return;
+
+    const matches = (analysis && analysis.duplicateProducts) ? analysis.duplicateProducts : [];
+    if (!analysis || !analysis.isDuplicate || matches.length === 0) {
+      dupAlert.style.display = 'none';
+      return;
+    }
+
+    dupAlert.style.display = 'block';
+
+    const maxScore = matches.reduce((acc, m) => Math.max(acc, (m.similarityScore || 50)), 0);
+    const isExact = maxScore >= 85 || matches.some(m => m.riskLevel === 'EXACT_DUPLICATE');
+
+    if (heading) {
+      heading.textContent = isExact
+        ? 'Duplicate Product Alert: Item Already Exists in Catalogue'
+        : 'AI Similarity Warning: Comparable Products Found';
+    }
+    if (badge) {
+      badge.textContent = isExact ? `${Math.round(maxScore)}% Match • Duplicate` : `${Math.round(maxScore)}% Match • Review`;
+      badge.className = isExact ? 'badge bg-danger text-white font-monospace' : 'badge bg-warning text-dark font-monospace';
+    }
+    if (subtext) {
+      subtext.textContent = isExact
+        ? 'A registered item with identical or near-identical name/brand/packaging exists. Consider updating existing stock instead of creating a duplicate entry.'
+        : 'Similar names, brands, or packaging styles were detected. Verify this is a distinct item before proceeding.';
+    }
+
+    dupList.innerHTML = matches.slice(0, 4).map(item => {
+      const score = item.similarityScore ? Math.round(item.similarityScore) : 60;
+      const reasons = Array.isArray(item.matchReasons) && item.matchReasons.length > 0
+        ? item.matchReasons.join(' • ')
+        : 'Matching keyword overlap';
+      const brandStr = item.brand ? ` [Brand: ${item.brand}]` : '';
+      const packStr = item.packagingType ? ` [${item.packagingType}]` : '';
+
+      return `
+        <div class="p-2.5 rounded border d-flex justify-content-between align-items-center" style="background: rgba(255,255,255,0.05); border-color: rgba(239,68,68,0.2) !important;">
+          <div class="d-flex align-items-center gap-2.5 overflow-hidden">
+            ${item.imageUrl ? `
+              <img src="${item.imageUrl}" class="rounded border" style="width: 36px; height: 36px; object-fit: contain; background: #fff; flex-shrink: 0;" onerror="this.style.display='none'">
+            ` : `
+              <div class="rounded border d-flex align-items-center justify-content-center text-muted bg-dark" style="width: 36px; height: 36px; flex-shrink: 0;"><i class="bi bi-box-seam"></i></div>
+            `}
+            <div class="overflow-hidden">
+              <div class="fw-semibold text-white text-truncate" style="font-size: 0.85rem;">
+                ${item.name}${brandStr}${packStr}
+              </div>
+              <div class="text-secondary small d-flex align-items-center gap-2 flex-wrap" style="font-size: 0.74rem;">
+                <span><i class="bi bi-tag me-1"></i>${item.category || 'General'}</span>
+                <span><i class="bi bi-layers me-1"></i>${item.remainingQuantity != null ? item.remainingQuantity : 0} in stock</span>
+                <span class="text-warning-emphasis"><i class="bi bi-info-circle me-0.5"></i>${reasons}</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-end flex-shrink-0 ms-2">
+            <span class="badge ${score >= 80 ? 'bg-danger text-white' : 'bg-warning text-dark'} d-block mb-1 font-monospace" style="font-size: 0.72rem;">
+              ${score}% Similarity
+            </span>
+            <span class="text-white fw-bold" style="font-size: 0.8rem;">
+              KSh ${(item.unitPrice || 0).toLocaleString()}
+            </span>
+          </div>
+        </div>
+      `;
+    }).join('');
   },
 
   renderAdvancedInsights(analysis) {
