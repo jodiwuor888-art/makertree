@@ -80,7 +80,7 @@ async function checkAuthGuard() {
   try {
     const setupInfo = await window.API.checkSetupStatus();
     if (setupInfo && setupInfo.setupRequired) {
-      window.location.replace(loginPath + '?tab=setup');
+      window.location.replace(loginPath);
       return;
     }
   } catch (err) {

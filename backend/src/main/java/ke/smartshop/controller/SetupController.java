@@ -59,7 +59,7 @@ public class SetupController {
         userRepository.save(admin);
 
         return ResponseEntity.ok(Map.of(
-            "message", "Administrator account created successfully. Full system ownership granted. Registration is now locked.",
+            "message", "Administrator account created successfully. Please sign in.",
             "username", admin.getUsername(),
             "role", admin.getRole(),
             "locked", true
