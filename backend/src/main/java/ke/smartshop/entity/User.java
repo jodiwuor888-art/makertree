@@ -54,6 +54,16 @@ public class User {
     @Column(name = "invitation_token", length = 128)
     private String invitationToken;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "tenant_id")
+    private Tenant tenant;
+
+    @Column(name = "permissions", columnDefinition = "TEXT")
+    private String permissions; // Comma-separated or JSON string of assigned permissions
+
+    @Column(name = "is_suspended", nullable = false)
+    private Boolean isSuspended = false;
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
@@ -89,6 +99,9 @@ public class User {
         private String fullName;
         private String role = "CASHIER";
         private Boolean isActive = true;
+        private Tenant tenant;
+        private String permissions;
+        private Boolean isSuspended = false;
 
         public UserBuilder id(Long id) { this.id = id; return this; }
         public UserBuilder username(String username) { this.username = username; return this; }
@@ -97,6 +110,9 @@ public class User {
         public UserBuilder fullName(String fullName) { this.fullName = fullName; return this; }
         public UserBuilder role(String role) { this.role = role; return this; }
         public UserBuilder isActive(Boolean isActive) { this.isActive = isActive; return this; }
+        public UserBuilder tenant(Tenant tenant) { this.tenant = tenant; return this; }
+        public UserBuilder permissions(String permissions) { this.permissions = permissions; return this; }
+        public UserBuilder isSuspended(Boolean isSuspended) { this.isSuspended = isSuspended; return this; }
 
         public User build() {
             User u = new User();
@@ -107,6 +123,9 @@ public class User {
             u.setFullName(this.fullName);
             u.setRole(this.role);
             u.setIsActive(this.isActive);
+            u.setTenant(this.tenant);
+            u.setPermissions(this.permissions);
+            u.setIsSuspended(this.isSuspended != null ? this.isSuspended : false);
             return u;
         }
     }
@@ -143,6 +162,33 @@ public class User {
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+
+    public Tenant getTenant() { return tenant; }
+    public void setTenant(Tenant tenant) { this.tenant = tenant; }
+
+    public String getPermissions() { return permissions; }
+    public void setPermissions(String permissions) { this.permissions = permissions; }
+
+    public Boolean getIsSuspended() { return isSuspended != null ? isSuspended : false; }
+    public void setIsSuspended(Boolean isSuspended) { this.isSuspended = isSuspended; }
+
+    public boolean hasPermission(String requiredPermission) {
+        if ("SUPER_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role)) {
+            return true;
+        }
+        if (permissions == null || permissions.isBlank()) {
+            return false;
+        }
+        if (permissions.contains("ALL") || permissions.contains("*")) {
+            return true;
+        }
+        for (String p : permissions.split(",")) {
+            if (p.trim().equalsIgnoreCase(requiredPermission.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public boolean isSuperAdmin() {
         return "SUPER_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role);

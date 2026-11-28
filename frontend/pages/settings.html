@@ -301,10 +301,15 @@
 
         <!-- Staff Accounts Management Card (Admin Only) -->
         <div class="app-card mb-4">
-          <div class="app-card-header d-flex justify-content-between align-items-center">
+          <div class="app-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-              <h3 class="app-card-title"><i class="bi bi-people-fill text-emerald"></i> Staff &amp; Cashier Accounts</h3>
-              <p class="app-card-subtitle">Register and manage staff access (Administrators can register new Cashiers)</p>
+              <h3 class="app-card-title"><i class="bi bi-people-fill text-emerald"></i> Staff &amp; Administrator Management</h3>
+              <p class="app-card-subtitle">Manage store staff, Junior Administrators, and granular section permissions</p>
+            </div>
+            <div id="seat-usage-badge-box">
+              <span class="badge bg-primary bg-opacity-25 text-primary fs-6 px-3 py-2" id="seat-usage-badge">
+                <i class="bi bi-person-badge me-1"></i> Admin Seats: Loading...
+              </span>
             </div>
           </div>
 
@@ -322,31 +327,54 @@
                     <label class="form-label-custom">Username</label>
                     <input type="text" id="user-username" class="form-control form-control-custom" placeholder="e.g. dennis" required>
                   </div>
-                  <div class="col-md-2">
+                  <div class="col-md-3">
                     <label class="form-label-custom">Role</label>
-                    <select id="user-role" class="form-select form-control-custom">
+                    <select id="user-role" class="form-select form-control-custom" onchange="togglePermissionsSelector(this.value)">
                       <option value="CASHIER" selected>Cashier</option>
-                      <option value="ADMIN">Administrator</option>
+                      <option value="JUNIOR_ADMIN">Junior Administrator</option>
+                      <option value="ADMIN">Shop Administrator</option>
                     </select>
                   </div>
-                  <div class="col-md-2">
+                  <div class="col-md-3">
                     <label class="form-label-custom">Password (min 6)</label>
                     <input type="password" id="user-password" class="form-control form-control-custom" placeholder="Password" minlength="6" required>
                   </div>
-                  <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" id="btn-create-user" class="btn btn-primary w-100 d-inline-flex justify-content-center align-items-center gap-1" style="background-color: var(--deep-navy); border-color: var(--deep-navy);">
-                      <i class="bi bi-plus-lg"></i> Add Staff
-                    </button>
+                  <div class="col-md-6">
+                    <label class="form-label-custom">Email Address (optional)</label>
+                    <input type="email" id="user-email" class="form-control form-control-custom" placeholder="dennis@example.com">
                   </div>
-                  <div class="col-12 mt-1">
-                    <input type="email" id="user-email" class="form-control form-control-custom" placeholder="Email Address (optional)">
+                  <div class="col-md-6">
+                    <label class="form-label-custom">Phone Number (optional)</label>
+                    <input type="text" id="user-phone" class="form-control form-control-custom" placeholder="0712345678">
+                  </div>
+
+                  <!-- Granular Permissions Selection for Junior Admins -->
+                  <div class="col-12" id="permissions-selector-box" style="display: none;">
+                    <div class="p-3 rounded-3 bg-white border">
+                      <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label-custom fw-bold text-navy mb-0"><i class="bi bi-shield-check text-success me-1"></i> Granular Module Permissions</label>
+                        <div>
+                          <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 me-2" onclick="selectAllPermissions(true)">Select All</button>
+                          <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 text-muted" onclick="selectAllPermissions(false)">Clear</button>
+                        </div>
+                      </div>
+                      <div class="row g-2" id="permissions-checkboxes-container">
+                        <!-- Populated dynamically via /api/users/permissions-list -->
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="col-12 d-flex justify-content-end">
+                    <button type="submit" id="btn-create-user" class="btn btn-primary d-inline-flex align-items-center gap-1" style="background-color: var(--deep-navy); border-color: var(--deep-navy);">
+                      <i class="bi bi-plus-lg"></i> Add Staff Member
+                    </button>
                   </div>
                 </div>
               </form>
             </div>
 
             <!-- Staff List Table -->
-            <h5 class="fs-6 fw-bold text-navy mb-2"><i class="bi bi-list-check text-emerald me-1"></i> Active Staff Roster</h5>
+            <h5 class="fs-6 fw-bold text-navy mb-2"><i class="bi bi-list-check text-emerald me-1"></i> Active Staff Roster &amp; Permissions</h5>
             <div class="table-responsive">
               <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
@@ -354,9 +382,9 @@
                     <th>Staff Name</th>
                     <th>Username</th>
                     <th>Role</th>
-                    <th>Email</th>
+                    <th>Permissions</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th class="text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="staff-table-body">
@@ -553,6 +581,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Load staff members if user is admin
   if (window.API.isAdmin()) {
     loadStaffMembers();
+    loadSeatUsage();
+    loadPermissionsList();
 
     // Handle OAuth callback feedback
     const urlParams = new URLSearchParams(window.location.search);
@@ -571,25 +601,29 @@ document.addEventListener('DOMContentLoaded', async () => {
       const role = document.getElementById('user-role').value;
       const password = document.getElementById('user-password').value;
       const email = document.getElementById('user-email').value.trim();
+      const phone = document.getElementById('user-phone')?.value?.trim() || '';
+      const permissions = role === 'JUNIOR_ADMIN' ? getSelectedPermissions().join(',') : '';
       const btn = document.getElementById('btn-create-user');
 
       try {
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Adding...';
-        await window.API.createUser({ fullName, username, role, password, email });
+        await window.API.createUser({ fullName, username, role, password, email, phoneNumber: phone, permissions });
         Swal.fire({
           title: 'Account Created!',
-          text: `${role} account for "${username}" registered successfully in MySQL database.`,
+          text: `${role} account for "${username}" registered successfully.`,
           icon: 'success',
           confirmButtonColor: '#10B981'
         });
         document.getElementById('create-user-form').reset();
+        document.getElementById('permissions-selector-box').style.display = 'none';
         await loadStaffMembers();
+        await loadSeatUsage();
       } catch (err) {
         Swal.fire('Registration Failed', err.message || 'Could not register user account.', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="bi bi-plus-lg"></i> Add Staff';
+        btn.innerHTML = '<i class="bi bi-plus-lg"></i> Add Staff Member';
       }
     });
   }
@@ -606,30 +640,105 @@ async function loadStaffMembers() {
       return;
     }
 
-    tbody.innerHTML = users.map(u => `
-      <tr>
-        <td class="fw-bold text-navy">${escapeHtml(u.fullName || u.username)}</td>
-        <td><code>${escapeHtml(u.username)}</code></td>
-        <td>
-          <span class="badge ${u.role === 'ADMIN' ? 'bg-primary' : 'bg-success'}">
-            ${u.role === 'ADMIN' ? 'Administrator' : 'Cashier'}
-          </span>
-        </td>
-        <td>${u.email ? escapeHtml(u.email) : '<span class="text-muted">—</span>'}</td>
-        <td>
-          <span class="badge ${u.isActive ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
-            ${u.isActive ? 'Active' : 'Disabled'}
-          </span>
-        </td>
-        <td>
-          <button class="btn btn-sm ${u.isActive ? 'btn-outline-danger' : 'btn-outline-success'} py-0 px-2" onclick="toggleStaffStatus(${u.id}, ${u.isActive})">
-            ${u.isActive ? 'Deactivate' : 'Activate'}
-          </button>
-        </td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = users.map(u => {
+      const roleBadgeClass = u.role === 'ADMIN' ? 'bg-primary' : u.role === 'JUNIOR_ADMIN' ? 'bg-warning text-dark' : 'bg-success';
+      const roleLabel = u.role === 'ADMIN' ? 'Administrator' : u.role === 'JUNIOR_ADMIN' ? 'Junior Admin' : 'Cashier';
+      const isSuspended = u.isSuspended;
+      const statusClass = isSuspended ? 'bg-danger-subtle text-danger' : (u.isActive ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary');
+      const statusLabel = isSuspended ? '🔒 Suspended' : (u.isActive ? 'Active' : 'Disabled');
+
+      const permCount = u.permissions ? u.permissions.split(',').filter(p => p.trim()).length : 0;
+
+      return `
+        <tr>
+          <td class="fw-bold text-navy">${escapeHtml(u.fullName || u.username)}</td>
+          <td><code>${escapeHtml(u.username)}</code></td>
+          <td>
+            <span class="badge ${roleBadgeClass}">${roleLabel}</span>
+          </td>
+          <td>
+            ${u.role === 'JUNIOR_ADMIN'
+              ? `<button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="openPermissionsModal(${u.id}, '${escapeHtml(u.fullName || u.username)}', '${escapeHtml(u.permissions || '')}')" title="Edit Permissions">
+                   <i class="bi bi-shield-check me-1"></i>${permCount} perms
+                 </button>`
+              : `<span class="text-muted small">—</span>`
+            }
+          </td>
+          <td>
+            <span class="badge ${statusClass}">${statusLabel}</span>
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-sm ${isSuspended ? 'btn-outline-success' : 'btn-outline-warning'} py-0 px-2"
+                onclick="toggleSuspendUser(${u.id})" title="${isSuspended ? 'Unsuspend' : 'Suspend'}">
+                <i class="bi bi-${isSuspended ? 'play-circle' : 'pause-circle'}"></i>
+                ${isSuspended ? 'Unsuspend' : 'Suspend'}
+              </button>
+              <button class="btn btn-sm ${u.isActive ? 'btn-outline-danger' : 'btn-outline-success'} py-0 px-2"
+                onclick="toggleStaffStatus(${u.id}, ${u.isActive})">
+                ${u.isActive ? 'Deactivate' : 'Activate'}
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3"><i class="bi bi-exclamation-circle me-1"></i> ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function toggleSuspendUser(userId) {
+  try {
+    const result = await window.API.toggleUserSuspend(userId);
+    showToast(result.message || 'User suspension toggled.');
+    await loadStaffMembers();
+  } catch (err) {
+    Swal.fire('Action Failed', err.message, 'error');
+  }
+}
+
+async function openPermissionsModal(userId, userName, currentPermsStr) {
+  const currentPerms = currentPermsStr ? currentPermsStr.split(',').filter(p => p.trim()) : [];
+
+  if (!availablePermissions || availablePermissions.length === 0) {
+    await loadPermissionsList();
+  }
+
+  const checkboxHtml = availablePermissions.map(group => `
+    <div class="mb-3">
+      <div class="fw-bold text-dark small mb-1">${escapeHtml(group.groupName)}</div>
+      <div class="d-flex flex-wrap gap-2">
+        ${(group.permissions || []).map(p => `
+          <div class="form-check form-check-inline">
+            <input class="form-check-input modal-perm-checkbox" type="checkbox" value="${escapeHtml(p.code)}"
+              id="modal-perm-${escapeHtml(p.code)}" ${currentPerms.includes(p.code) ? 'checked' : ''}>
+            <label class="form-check-label small" for="modal-perm-${escapeHtml(p.code)}">${escapeHtml(p.name)}</label>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  const { isConfirmed } = await Swal.fire({
+    title: `Edit Permissions: ${userName}`,
+    background: '#fff',
+    width: '700px',
+    html: `<div class="text-start" style="max-height:60vh;overflow-y:auto;">${checkboxHtml}</div>`,
+    showCancelButton: true,
+    confirmButtonText: 'Save Permissions',
+    confirmButtonColor: '#2563EB'
+  });
+
+  if (isConfirmed) {
+    const selected = Array.from(document.querySelectorAll('.modal-perm-checkbox:checked')).map(c => c.value);
+    try {
+      await window.API.updateUserPermissions(userId, selected.join(','));
+      showToast('Permissions updated successfully!');
+      await loadStaffMembers();
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
   }
 }
 
@@ -845,7 +954,74 @@ async function disconnectPinterestAccount() {
   }
 }
 
-async function loadMySubscriptionCard() {
+let availablePermissions = [];
+
+async function loadPermissionsList() {
+  try {
+    const list = await window.API.getPermissionsList();
+    availablePermissions = list || [];
+    renderPermissionsCheckboxes();
+  } catch (err) {
+    console.warn('Could not load permissions list:', err);
+  }
+}
+
+function renderPermissionsCheckboxes(selectedCodes = []) {
+  const container = document.getElementById('permissions-checkboxes-container');
+  if (!container) return;
+
+  if (!availablePermissions || availablePermissions.length === 0) {
+    container.innerHTML = '<div class="text-muted small">No permissions available.</div>';
+    return;
+  }
+
+  container.innerHTML = availablePermissions.map(group => `
+    <div class="col-12 col-sm-6 col-md-4 mb-2">
+      <div class="p-2 rounded border bg-light">
+        <div class="fw-bold text-navy small mb-1">${escapeHtml(group.groupName)}</div>
+        ${(group.permissions || []).map(p => `
+          <div class="form-check form-check-sm">
+            <input class="form-check-input perm-checkbox" type="checkbox" value="${escapeHtml(p.code)}"
+              id="perm-${escapeHtml(p.code)}" ${selectedCodes.includes(p.code) ? 'checked' : ''}>
+            <label class="form-check-label small" for="perm-${escapeHtml(p.code)}">
+              ${escapeHtml(p.name)}
+            </label>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function getSelectedPermissions() {
+  const checked = document.querySelectorAll('.perm-checkbox:checked');
+  return Array.from(checked).map(c => c.value);
+}
+
+function selectAllPermissions(select) {
+  document.querySelectorAll('.perm-checkbox').forEach(cb => cb.checked = select);
+}
+
+function togglePermissionsSelector(role) {
+  const box = document.getElementById('permissions-selector-box');
+  if (box) {
+    box.style.display = (role === 'JUNIOR_ADMIN') ? 'block' : 'none';
+  }
+}
+
+async function loadSeatUsage() {
+  try {
+    const usage = await window.API.getSeatUsage();
+    const badge = document.getElementById('seat-usage-badge');
+    if (badge && usage) {
+      const color = usage.canAddMore ? 'bg-primary bg-opacity-25 text-primary' : 'bg-danger bg-opacity-25 text-danger';
+      badge.className = `badge ${color} fs-6 px-3 py-2`;
+      badge.innerHTML = `<i class="bi bi-person-badge me-1"></i> Admin Seats: ${usage.usedSeats} / ${usage.maxSeats}`;
+    }
+  } catch (err) {
+    console.warn('Could not load seat usage:', err);
+  }
+}
   const card = document.getElementById('junior-admin-subscription-card');
   if (!card) return;
   try {

@@ -1,6 +1,7 @@
 package ke.smartshop.repository;
 
 import ke.smartshop.entity.AdminSubscription;
+import ke.smartshop.entity.Tenant;
 import ke.smartshop.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +18,10 @@ public interface AdminSubscriptionRepository extends JpaRepository<AdminSubscrip
 
     Optional<AdminSubscription> findByUser(User user);
 
+    Optional<AdminSubscription> findByTenant(Tenant tenant);
+
+    Optional<AdminSubscription> findByTenantId(Long tenantId);
+
     List<AdminSubscription> findByStatus(AdminSubscription.Status status);
 
     @Query("SELECT COUNT(s) FROM AdminSubscription s WHERE s.status = 'ACTIVE'")
@@ -28,7 +33,7 @@ public interface AdminSubscriptionRepository extends JpaRepository<AdminSubscrip
     @Query("SELECT COUNT(s) FROM AdminSubscription s WHERE s.status = 'PENDING_PAYMENT'")
     long countPendingSubscriptions();
 
-    @Query("SELECT COALESCE(SUM(s.monthlyFee), 0) FROM AdminSubscription s WHERE s.status = 'ACTIVE'")
+    @Query("SELECT COALESCE(SUM(s.monthlyFee + (s.extraAdminSeats * s.seatPriceKes)), 0) FROM AdminSubscription s WHERE s.status = 'ACTIVE'")
     BigDecimal getTotalActiveMonthlyRevenue();
 
     List<AdminSubscription> findByExpiryDateBefore(LocalDate date);

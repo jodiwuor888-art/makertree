@@ -1,6 +1,7 @@
 package ke.smartshop.repository;
 
 import ke.smartshop.entity.Debtor;
+import ke.smartshop.entity.Tenant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,4 +20,12 @@ public interface DebtorRepository extends JpaRepository<Debtor, Long> {
     Optional<Debtor> findByPhone(String phone);
 
     boolean existsByPhone(String phone);
+
+    // ---- Multi-Tenant Isolated Queries ----
+    List<Debtor> findByTenantAndIsActiveTrueOrderByFullNameAsc(Tenant tenant);
+
+    List<Debtor> findByTenantIdAndIsActiveTrueOrderByFullNameAsc(Long tenantId);
+
+    @Query("SELECT d FROM Debtor d WHERE (:tenantId IS NULL OR d.tenant.id = :tenantId) AND (LOWER(d.fullName) LIKE LOWER(CONCAT('%', :query, '%')) OR d.phone LIKE CONCAT('%', :query, '%'))")
+    List<Debtor> searchDebtorsByTenant(@Param("query") String query, @Param("tenantId") Long tenantId);
 }

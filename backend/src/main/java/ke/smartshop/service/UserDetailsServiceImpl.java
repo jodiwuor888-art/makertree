@@ -33,14 +33,22 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 })
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
-        if (!user.getIsActive()) {
-            throw new UsernameNotFoundException("User account is disabled: " + username);
+        if (!user.getIsActive() || user.getIsSuspended()) {
+            throw new UsernameNotFoundException("User account is inactive or suspended: " + username);
         }
 
         List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
         authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole()));
         if ("SUPER_ADMIN".equalsIgnoreCase(user.getRole())) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        if (user.getPermissions() != null && !user.getPermissions().isBlank()) {
+            for (String p : user.getPermissions().split(",")) {
+                String trimmed = p.trim().toUpperCase();
+                if (!trimmed.isEmpty()) {
+                    authorities.add(new SimpleGrantedAuthority("PERM_" + trimmed));
+                }
+            }
         }
 
         return new org.springframework.security.core.userdetails.User(

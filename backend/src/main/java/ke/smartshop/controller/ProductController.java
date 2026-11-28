@@ -27,6 +27,7 @@ public class ProductController {
     private final ImageStorageService imageStorageService;
     private final ke.smartshop.repository.AuditLogRepository auditLogRepository;
     private final ProductLanguageNormalizerService languageNormalizer;
+    private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public ProductController(ProductRepository productRepository,
                              StockMovementRepository movementRepository,
@@ -38,7 +39,8 @@ public class ProductController {
                              UserRepository userRepository,
                              ImageStorageService imageStorageService,
                              ke.smartshop.repository.AuditLogRepository auditLogRepository,
-                             ProductLanguageNormalizerService languageNormalizer) {
+                             ProductLanguageNormalizerService languageNormalizer,
+                             ke.smartshop.service.TenantResolverService tenantResolver) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.conditionLogRepository = conditionLogRepository;
@@ -50,15 +52,18 @@ public class ProductController {
         this.imageStorageService = imageStorageService;
         this.auditLogRepository = auditLogRepository;
         this.languageNormalizer = languageNormalizer;
+        this.tenantResolver = tenantResolver;
     }
 
     // ---- GET all products ----
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllProducts(
             @RequestParam(required = false) String search,
-            @RequestParam(required = false) String category) {
+            @RequestParam(required = false) String category,
+            Authentication auth) {
 
         List<Product> products;
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
 
         if (search != null && !search.isBlank()) {
             String trimmed = search.trim();
@@ -66,7 +71,10 @@ public class ProductController {
                     ? languageNormalizer.getSearchKeywords(trimmed)
                     : Set.of(trimmed.toLowerCase());
 
-            List<Product> all = productRepository.findAll();
+            List<Product> all = (callerTenantId != null && !tenantResolver.isSuperAdmin(auth))
+                    ? productRepository.findByTenantId(callerTenantId)
+                    : productRepository.findAll();
+
             products = all.stream().filter(p -> {
                 String n = p.getName() != null ? p.getName().toLowerCase() : "";
                 String c = p.getCategory() != null ? p.getCategory().toLowerCase() : "";
@@ -89,9 +97,18 @@ public class ProductController {
             }).collect(Collectors.toList());
 
         } else if (category != null && !category.isBlank()) {
-            products = productRepository.findByCategoryIgnoreCase(category.trim());
+            List<Product> catProducts = productRepository.findByCategoryIgnoreCase(category.trim());
+            if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+                products = catProducts.stream().filter(p -> p.getTenant() == null || p.getTenant().getId().equals(callerTenantId)).collect(Collectors.toList());
+            } else {
+                products = catProducts;
+            }
         } else {
-            products = productRepository.findAll();
+            if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+                products = productRepository.findByTenantId(callerTenantId);
+            } else {
+                products = productRepository.findAll();
+            }
         }
 
         return ResponseEntity.ok(products.stream()
@@ -123,9 +140,9 @@ public class ProductController {
                 .collect(Collectors.toList()));
     }
 
-    // ---- POST create product (Admin only) ----
+    // ---- POST create product (Admin or Junior Admin with permission) ----
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_REGISTER_PRODUCTS')")
     public ResponseEntity<?> createProduct(
             @RequestBody Map<String, Object> body,
             Authentication auth) {
@@ -169,6 +186,7 @@ public class ProductController {
         product.setRemainingQuantity(initialQuantity);
         product.setMinStockThreshold(minStockThreshold);
         product.setCreatedBy(creator);
+        product.setTenant(tenantResolver.getCallerTenant(auth).orElse(null));
 
         // Expiry date
         String expiryStr = getString(body, "expiryDate");
@@ -438,6 +456,8 @@ public class ProductController {
         m.put("imageType", p.getImageType());
         m.put("imageApproved", p.getImageApproved());
         m.put("aiAnalyzed", p.getAiAnalyzed());
+        m.put("tenantId", p.getTenant() != null ? p.getTenant().getId() : null);
+        m.put("shopName", p.getTenant() != null ? p.getTenant().getName() : "—");
         m.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
         m.put("updatedAt", p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : null);
         return m;

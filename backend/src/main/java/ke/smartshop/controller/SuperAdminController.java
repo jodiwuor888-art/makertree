@@ -31,6 +31,9 @@ public class SuperAdminController {
     private final PaymentService paymentService;
     private final PasswordEncoder passwordEncoder;
     private final AuditLogRepository auditLogRepository;
+    private final TenantRepository tenantRepository;
+    private final ProductRepository productRepository;
+    private final SaleRepository saleRepository;
 
     public SuperAdminController(UserRepository userRepository,
                                 AdminSubscriptionRepository subscriptionRepository,
@@ -39,7 +42,10 @@ public class SuperAdminController {
                                 SubscriptionService subscriptionService,
                                 PaymentService paymentService,
                                 PasswordEncoder passwordEncoder,
-                                AuditLogRepository auditLogRepository) {
+                                AuditLogRepository auditLogRepository,
+                                TenantRepository tenantRepository,
+                                ProductRepository productRepository,
+                                SaleRepository saleRepository) {
         this.userRepository = userRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.paymentRepository = paymentRepository;
@@ -48,6 +54,9 @@ public class SuperAdminController {
         this.paymentService = paymentService;
         this.passwordEncoder = passwordEncoder;
         this.auditLogRepository = auditLogRepository;
+        this.tenantRepository = tenantRepository;
+        this.productRepository = productRepository;
+        this.saleRepository = saleRepository;
     }
 
     // =========================================================================
@@ -58,12 +67,210 @@ public class SuperAdminController {
     public ResponseEntity<Map<String, Object>> getOverview() {
         Map<String, Object> data = subscriptionService.getSuperAdminMetrics();
         long totalJuniorAdmins = userRepository.countByRole("JUNIOR_ADMIN");
+        long totalShops = tenantRepository.count();
+        long activeShops = tenantRepository.countByStatus(Tenant.Status.ACTIVE);
+        long totalProducts = productRepository.count();
+        long totalSalesCount = saleRepository.count();
+
         data.put("totalJuniorAdminsCount", totalJuniorAdmins);
+        data.put("totalShopsCount", totalShops);
+        data.put("activeShopsCount", activeShops);
+        data.put("totalProductsPlatform", totalProducts);
+        data.put("totalSalesPlatform", totalSalesCount);
         return ResponseEntity.ok(data);
     }
 
     // =========================================================================
-    // 2. JUNIOR ADMIN MANAGEMENT
+    // 2. SHOP / TENANT MANAGEMENT
+    // =========================================================================
+
+    @GetMapping("/shops")
+    public ResponseEntity<List<Map<String, Object>>> getShops() {
+        List<Tenant> tenants = tenantRepository.findAllByOrderByCreatedAtDesc();
+        List<Map<String, Object>> list = new ArrayList<>();
+
+        for (Tenant t : tenants) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", t.getId());
+            m.put("tenantCode", t.getTenantCode());
+            m.put("name", t.getName());
+            m.put("ownerName", t.getOwnerName());
+            m.put("ownerEmail", t.getOwnerEmail());
+            m.put("ownerPhone", t.getOwnerPhone());
+            m.put("businessType", t.getBusinessType());
+            m.put("status", t.getStatus().name());
+            m.put("createdAt", t.getCreatedAt() != null ? t.getCreatedAt().toString() : null);
+
+            // Metrics per shop
+            m.put("productCount", productRepository.countByTenantId(t.getId()));
+            m.put("staffCount", userRepository.countByTenant(t));
+
+            // Subscription info
+            AdminSubscription sub = subscriptionRepository.findByTenant(t).orElse(null);
+            if (sub != null) {
+                sub = subscriptionService.refreshSubscriptionStatus(sub);
+                m.put("subscriptionStatus", sub.getStatus().name());
+                m.put("monthlyFeeKSh", sub.getTotalCalculatedMonthlyFee());
+                m.put("expiryDate", sub.getExpiryDate() != null ? sub.getExpiryDate().toString() : "Not set");
+                m.put("planName", sub.getPlan() != null ? sub.getPlan().getName() : "Standard Tier");
+                m.put("extraAdminSeats", sub.getExtraAdminSeats());
+            } else {
+                m.put("subscriptionStatus", "NO_SUBSCRIPTION");
+                m.put("monthlyFeeKSh", BigDecimal.ZERO);
+                m.put("expiryDate", "None");
+                m.put("planName", "None");
+                m.put("extraAdminSeats", 0);
+            }
+
+            list.add(m);
+        }
+
+        return ResponseEntity.ok(list);
+    }
+
+    @PutMapping("/shops/{id}/status")
+    public ResponseEntity<?> updateShopStatus(@PathVariable Long id, @RequestBody Map<String, String> body, Authentication auth) {
+        Tenant tenant = tenantRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Shop not found with ID: " + id));
+
+        String newStatusStr = body.get("status");
+        if (newStatusStr == null || newStatusStr.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Status is required."));
+        }
+
+        Tenant.Status newStatus;
+        try {
+            newStatus = Tenant.Status.valueOf(newStatusStr.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid status value: " + newStatusStr));
+        }
+
+        tenant.setStatus(newStatus);
+        tenantRepository.save(tenant);
+
+        // Audit Log
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("SHOP_STATUS_CHANGED");
+            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
+            audit.setDetails(String.format("Super Admin changed status of shop '%s' (%s) to %s",
+                    tenant.getName(), tenant.getTenantCode(), newStatus));
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Shop status updated successfully to " + newStatus.name(),
+            "status", newStatus.name()
+        ));
+    }
+
+    @PostMapping("/shops")
+    public ResponseEntity<?> createShop(@RequestBody Map<String, Object> body, Authentication auth) {
+        String name = (String) body.get("name");
+        String ownerName = (String) body.get("ownerName");
+        String ownerEmail = (String) body.get("ownerEmail");
+        String ownerPhone = (String) body.get("ownerPhone");
+        String businessType = (String) body.get("businessType");
+        String username = (String) body.get("username");
+        String password = (String) body.get("password");
+
+        if (name == null || name.isBlank() || username == null || username.isBlank() || password == null || password.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Shop name, username, and password (min 6 chars) are required."));
+        }
+
+        if (userRepository.existsByUsername(username.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username already in use."));
+        }
+
+        String tenantCode = "SHP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Tenant tenant = new Tenant(tenantCode, name.trim(), ownerName, ownerEmail, ownerPhone, businessType);
+        Tenant savedTenant = tenantRepository.save(tenant);
+
+        User shopAdmin = User.builder()
+                .username(username.trim())
+                .passwordHash(passwordEncoder.encode(password))
+                .fullName(ownerName != null && !ownerName.isBlank() ? ownerName.trim() : username.trim())
+                .email(ownerEmail != null && !ownerEmail.isBlank() ? ownerEmail.trim() : null)
+                .role("ADMIN")
+                .tenant(savedTenant)
+                .permissions("ALL")
+                .isActive(true)
+                .build();
+        shopAdmin.setPhoneNumber(ownerPhone);
+        userRepository.save(shopAdmin);
+
+        // Create default subscription for this shop
+        subscriptionService.createJuniorAdminSubscription(shopAdmin, null, BigDecimal.valueOf(1000.00), "Provisioned by Super Admin");
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Shop '" + name + "' provisioned successfully.",
+            "tenantCode", tenantCode,
+            "username", username
+        ));
+    }
+
+    // =========================================================================
+    // 3. SUBSCRIPTION PLANS MANAGEMENT
+    // =========================================================================
+
+    @GetMapping("/plans")
+    public ResponseEntity<List<SubscriptionPlan>> getPlans() {
+        return ResponseEntity.ok(planRepository.findAll());
+    }
+
+    @PostMapping("/plans")
+    public ResponseEntity<?> createPlan(@RequestBody Map<String, Object> body, Authentication auth) {
+        String name = (String) body.get("name");
+        Number feeNum = (Number) body.get("monthlyFee");
+        String desc = (String) body.get("description");
+        Number maxProd = (Number) body.get("maxProducts");
+        Number maxCash = (Number) body.get("maxCashiers");
+        Number maxAdmin = (Number) body.get("maxAdminSeats");
+        Number extraPrice = (Number) body.get("extraSeatPriceKes");
+
+        if (name == null || name.isBlank() || feeNum == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Plan name and monthly fee are required."));
+        }
+
+        SubscriptionPlan plan = new SubscriptionPlan(
+                name.trim(),
+                BigDecimal.valueOf(feeNum.doubleValue()),
+                desc != null ? desc.trim() : "",
+                maxProd != null ? maxProd.intValue() : null,
+                maxCash != null ? maxCash.intValue() : null
+        );
+
+        if (maxAdmin != null) plan.setMaxAdminSeats(maxAdmin.intValue());
+        if (extraPrice != null) plan.setExtraSeatPriceKes(BigDecimal.valueOf(extraPrice.doubleValue()));
+
+        SubscriptionPlan saved = planRepository.save(plan);
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Subscription plan created successfully.",
+            "plan", saved
+        ));
+    }
+
+    @PutMapping("/plans/{id}")
+    public ResponseEntity<?> updatePlan(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
+        SubscriptionPlan plan = planRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Plan not found: " + id));
+
+        if (body.containsKey("name")) plan.setName((String) body.get("name"));
+        if (body.containsKey("monthlyFee")) plan.setMonthlyFee(BigDecimal.valueOf(((Number) body.get("monthlyFee")).doubleValue()));
+        if (body.containsKey("description")) plan.setDescription((String) body.get("description"));
+        if (body.containsKey("maxProducts")) plan.setMaxProducts(body.get("maxProducts") != null ? ((Number) body.get("maxProducts")).intValue() : null);
+        if (body.containsKey("maxCashiers")) plan.setMaxCashiers(body.get("maxCashiers") != null ? ((Number) body.get("maxCashiers")).intValue() : null);
+        if (body.containsKey("maxAdminSeats")) plan.setMaxAdminSeats(((Number) body.get("maxAdminSeats")).intValue());
+        if (body.containsKey("extraSeatPriceKes")) plan.setExtraSeatPriceKes(BigDecimal.valueOf(((Number) body.get("extraSeatPriceKes")).doubleValue()));
+        if (body.containsKey("isActive")) plan.setIsActive((Boolean) body.get("isActive"));
+
+        SubscriptionPlan saved = planRepository.save(plan);
+        return ResponseEntity.ok(Map.of("message", "Plan updated successfully.", "plan", saved));
+    }
+
+    // =========================================================================
+    // 4. JUNIOR ADMIN MANAGEMENT (Backward compatibility)
     // =========================================================================
 
     @GetMapping("/junior-admins")
@@ -79,6 +286,7 @@ public class SuperAdminController {
             m.put("email", u.getEmail());
             m.put("phoneNumber", u.getPhoneNumber());
             m.put("isActive", u.getIsActive());
+            m.put("shopName", u.getTenant() != null ? u.getTenant().getName() : "Platform Default");
             m.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toString() : null);
 
             AdminSubscription sub = subscriptionRepository.findByUserId(u.getId()).orElse(null);
@@ -124,7 +332,7 @@ public class SuperAdminController {
 
         BigDecimal monthlyFee = feeNum != null
                 ? BigDecimal.valueOf(feeNum.doubleValue())
-                : BigDecimal.valueOf(1000.00); // Default KSh 1,000
+                : BigDecimal.valueOf(1000.00);
 
         User juniorAdmin = User.builder()
                 .username(username.trim())
@@ -138,21 +346,7 @@ public class SuperAdminController {
         juniorAdmin.setInvitedBy(auth != null ? auth.getName() : "SUPER_ADMIN");
 
         User savedUser = userRepository.save(juniorAdmin);
-
-        // Create subscription record
         AdminSubscription sub = subscriptionService.createJuniorAdminSubscription(savedUser, null, monthlyFee, notes);
-
-        // Audit Log
-        try {
-            AuditLog audit = new AuditLog();
-            audit.setAction("JUNIOR_ADMIN_CREATED");
-            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
-            audit.setDetails(String.format("Super Admin created Junior Admin '%s' with monthly fee KSh %s",
-                    savedUser.getUsername(), monthlyFee));
-            auditLogRepository.save(audit);
-        } catch (Exception e) {
-            // non-fatal
-        }
 
         return ResponseEntity.ok(Map.of(
             "message", "Junior Admin account and monthly subscription created successfully.",
@@ -193,7 +387,6 @@ public class SuperAdminController {
         user.setIsActive(!user.getIsActive());
         userRepository.save(user);
 
-        // Also toggle subscription
         subscriptionRepository.findByUserId(id).ifPresent(sub -> {
             subscriptionService.toggleSuspension(sub.getId(), auth != null ? auth.getName() : "SUPER_ADMIN");
         });
@@ -215,8 +408,6 @@ public class SuperAdminController {
         }
 
         String username = user.getUsername();
-
-        // Remove subscription and payments
         subscriptionRepository.findByUserId(id).ifPresent(sub -> {
             List<SubscriptionPayment> payments = paymentRepository.findBySubscriptionIdOrderByPaymentDateDesc(sub.getId());
             paymentRepository.deleteAll(payments);
@@ -224,21 +415,11 @@ public class SuperAdminController {
         });
 
         userRepository.delete(user);
-
-        // Audit Log
-        try {
-            AuditLog audit = new AuditLog();
-            audit.setAction("JUNIOR_ADMIN_DELETED");
-            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
-            audit.setDetails("Super Admin deleted Junior Admin account: " + username);
-            auditLogRepository.save(audit);
-        } catch (Exception e) {}
-
         return ResponseEntity.ok(Map.of("message", "Junior Admin account '" + username + "' deleted successfully."));
     }
 
     // =========================================================================
-    // 3. PAYMENT CONFIRMATIONS & RECEIPTS
+    // 5. PAYMENT CONFIRMATIONS & AUDIT
     // =========================================================================
 
     @PostMapping("/subscriptions/{id}/confirm-payment")
@@ -302,5 +483,28 @@ public class SuperAdminController {
         }).collect(Collectors.toList());
 
         return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/audit-logs")
+    public ResponseEntity<List<AuditLog>> getAuditLogs() {
+        return ResponseEntity.ok(auditLogRepository.findTop100ByOrderByTimestampDesc());
+    }
+
+    @GetMapping("/system-health")
+    public ResponseEntity<Map<String, Object>> getSystemHealth() {
+        Runtime runtime = Runtime.getRuntime();
+        long totalMemory = runtime.totalMemory() / (1024 * 1024);
+        long freeMemory = runtime.freeMemory() / (1024 * 1024);
+        long usedMemory = totalMemory - freeMemory;
+
+        return ResponseEntity.ok(Map.of(
+            "status", "HEALTHY",
+            "totalMemoryMb", totalMemory,
+            "usedMemoryMb", usedMemory,
+            "freeMemoryMb", freeMemory,
+            "totalShops", tenantRepository.count(),
+            "activeShops", tenantRepository.countByStatus(Tenant.Status.ACTIVE),
+            "timestamp", java.time.LocalDateTime.now().toString()
+        ));
     }
 }

@@ -46,6 +46,10 @@ public class Sale {
     private BigDecimal costPrice;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id")
+    private Tenant tenant;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cashier_id")
     private User cashier;
 
@@ -172,4 +176,7 @@ public class Sale {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public Tenant getTenant() { return tenant; }
+    public void setTenant(Tenant tenant) { this.tenant = tenant; }
 }

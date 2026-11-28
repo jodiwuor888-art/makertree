@@ -17,20 +17,23 @@ public class StockController {
     private final ReplenishmentRepository replenishmentRepository;
     private final StockMovementRepository movementRepository;
     private final UserRepository userRepository;
+    private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public StockController(ProductRepository productRepository,
                            ReplenishmentRepository replenishmentRepository,
                            StockMovementRepository movementRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository,
+                           ke.smartshop.service.TenantResolverService tenantResolver) {
         this.productRepository = productRepository;
         this.replenishmentRepository = replenishmentRepository;
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
+        this.tenantResolver = tenantResolver;
     }
 
-    // ---- POST replenish stock (Admin only) ----
+    // ---- POST replenish stock (Admin or Junior Admin with permission) ----
     @PostMapping("/{productId}/replenish")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_ADD_STOCK')")
     public ResponseEntity<?> replenish(
             @PathVariable Long productId,
             @RequestBody Map<String, Object> body,
@@ -63,7 +66,7 @@ public class StockController {
         replenishmentRepository.save(replenishment);
 
         // Record REPLENISHMENT movement
-        movementRepository.save(StockMovement.builder()
+        StockMovement m = StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.REPLENISHMENT)
                 .quantityChange(qtyAdded)
@@ -72,7 +75,9 @@ public class StockController {
                 .referenceId(replenishment.getId())
                 .reason(notes != null ? notes : "Stock replenishment")
                 .performedBy(performer)
-                .build());
+                .build();
+        m.setTenant(product.getTenant());
+        movementRepository.save(m);
 
         return ResponseEntity.ok(Map.of(
             "productId", product.getId(),
@@ -127,7 +132,8 @@ public class StockController {
         productRepository.save(product);
 
         // Record ADJUSTMENT movement
-        movementRepository.save(StockMovement.builder()
+        // Record ADJUSTMENT movement
+        StockMovement adjMove = StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.ADJUSTMENT)
                 .quantityChange(qtyChange)
@@ -135,7 +141,9 @@ public class StockController {
                 .newQty(newQty)
                 .reason(reason)
                 .performedBy(admin)
-                .build());
+                .build();
+        adjMove.setTenant(product.getTenant());
+        movementRepository.save(adjMove);
 
         return ResponseEntity.ok(Map.of(
             "productId", product.getId(),
@@ -169,7 +177,7 @@ public class StockController {
         productRepository.save(product);
 
         // Record CUSTOMER_RETURN movement
-        movementRepository.save(StockMovement.builder()
+        StockMovement retMove = StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.CUSTOMER_RETURN)
                 .quantityChange(qtyReturned)
@@ -177,7 +185,9 @@ public class StockController {
                 .newQty(newQty)
                 .reason(reason != null && !reason.isBlank() ? "Customer Return: " + reason.trim() : "Customer Return")
                 .performedBy(user)
-                .build());
+                .build();
+        retMove.setTenant(product.getTenant());
+        movementRepository.save(retMove);
 
         return ResponseEntity.ok(Map.of(
             "productId", product.getId(),
@@ -192,9 +202,11 @@ public class StockController {
     @GetMapping("/movements")
     public ResponseEntity<List<Map<String, Object>>> getMovements(
             @RequestParam(required = false) Long productId,
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            Authentication auth) {
 
         List<StockMovement> movements;
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
 
         if (productId != null) {
             movements = movementRepository.findByProductIdOrderByCreatedAtDesc(productId);
@@ -206,7 +218,17 @@ public class StockController {
                 return ResponseEntity.badRequest().build();
             }
         } else {
-            movements = movementRepository.findAllOrderByCreatedAtDesc();
+            if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+                movements = movementRepository.findByTenantIdOrderByCreatedAtDesc(callerTenantId);
+            } else {
+                movements = movementRepository.findAllOrderByCreatedAtDesc();
+            }
+        }
+
+        if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            movements = movements.stream()
+                    .filter(m -> m.getTenant() == null || m.getTenant().getId().equals(callerTenantId))
+                    .collect(Collectors.toList());
         }
 
         return ResponseEntity.ok(movements.stream()

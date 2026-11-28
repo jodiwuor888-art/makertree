@@ -57,6 +57,9 @@ public class DebtService {
         debtor.setNotes(notes != null && !notes.isBlank() ? notes.trim() : null);
         debtor.setIsActive(true);
         debtor.setCreatedBy(creator);
+        if (creator != null && creator.getTenant() != null) {
+            debtor.setTenant(creator.getTenant());
+        }
 
         Debtor saved = debtorRepository.save(debtor);
 

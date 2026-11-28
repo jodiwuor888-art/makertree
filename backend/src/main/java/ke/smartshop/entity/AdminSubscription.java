@@ -32,6 +32,10 @@ public class AdminSubscription {
     private User user;
 
     @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "tenant_id")
+    private Tenant tenant;
+
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "plan_id")
     private SubscriptionPlan plan;
 
@@ -39,6 +43,12 @@ public class AdminSubscription {
     @DecimalMin(value = "0.0", message = "Fee cannot be negative")
     @Column(name = "monthly_fee", nullable = false, precision = 12, scale = 2)
     private BigDecimal monthlyFee;
+
+    @Column(name = "extra_admin_seats", nullable = false)
+    private Integer extraAdminSeats = 0;
+
+    @Column(name = "seat_price_kes", nullable = false, precision = 12, scale = 2)
+    private BigDecimal seatPriceKes = BigDecimal.valueOf(100.00);
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
@@ -131,11 +141,32 @@ public class AdminSubscription {
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
 
+    public Tenant getTenant() { return tenant; }
+    public void setTenant(Tenant tenant) { this.tenant = tenant; }
+
     public SubscriptionPlan getPlan() { return plan; }
     public void setPlan(SubscriptionPlan plan) { this.plan = plan; }
 
     public BigDecimal getMonthlyFee() { return monthlyFee; }
     public void setMonthlyFee(BigDecimal monthlyFee) { this.monthlyFee = monthlyFee; }
+
+    public Integer getExtraAdminSeats() { return extraAdminSeats != null ? extraAdminSeats : 0; }
+    public void setExtraAdminSeats(Integer extraAdminSeats) { this.extraAdminSeats = extraAdminSeats; }
+
+    public BigDecimal getSeatPriceKes() { return seatPriceKes != null ? seatPriceKes : BigDecimal.valueOf(100.00); }
+    public void setSeatPriceKes(BigDecimal seatPriceKes) { this.seatPriceKes = seatPriceKes; }
+
+    public BigDecimal getTotalCalculatedMonthlyFee() {
+        BigDecimal base = monthlyFee != null ? monthlyFee : BigDecimal.ZERO;
+        int seats = getExtraAdminSeats();
+        BigDecimal seatTotal = getSeatPriceKes().multiply(BigDecimal.valueOf(seats));
+        return base.add(seatTotal);
+    }
+
+    public int getMaxAllowedAdminSeats() {
+        int baseSeats = (plan != null && plan.getMaxAdminSeats() != null) ? plan.getMaxAdminSeats() : 2;
+        return baseSeats + getExtraAdminSeats();
+    }
 
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }

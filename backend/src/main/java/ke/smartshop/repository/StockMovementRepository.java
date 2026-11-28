@@ -1,6 +1,7 @@
 package ke.smartshop.repository;
 
 import ke.smartshop.entity.StockMovement;
+import ke.smartshop.entity.Tenant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,4 +25,12 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     @org.springframework.data.jpa.repository.Modifying
     @Query("DELETE FROM StockMovement sm WHERE sm.product.id = :productId")
     void deleteByProductId(@Param("productId") Long productId);
+
+    // ---- Multi-Tenant Isolated Queries ----
+    List<StockMovement> findByTenant(Tenant tenant);
+
+    List<StockMovement> findByTenantIdOrderByCreatedAtDesc(Long tenantId);
+
+    @Query("SELECT sm FROM StockMovement sm WHERE (:tenantId IS NULL OR sm.tenant.id = :tenantId) AND sm.createdAt BETWEEN :start AND :end ORDER BY sm.createdAt DESC")
+    List<StockMovement> findByDateRangeAndTenant(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("tenantId") Long tenantId);
 }

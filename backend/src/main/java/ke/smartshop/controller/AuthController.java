@@ -13,6 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -30,6 +31,8 @@ public class AuthController {
     private final AdminSubscriptionRepository subscriptionRepository;
     private final SubscriptionService subscriptionService;
     private final AuditLogRepository auditLogRepository;
+    private final ke.smartshop.repository.TenantRepository tenantRepository;
+    private final ke.smartshop.repository.SubscriptionPlanRepository planRepository;
 
     public AuthController(AuthenticationManager authenticationManager,
                           UserDetailsServiceImpl userDetailsService,
@@ -40,7 +43,9 @@ public class AuthController {
                           PasskeyService passkeyService,
                           AdminSubscriptionRepository subscriptionRepository,
                           SubscriptionService subscriptionService,
-                          AuditLogRepository auditLogRepository) {
+                          AuditLogRepository auditLogRepository,
+                          ke.smartshop.repository.TenantRepository tenantRepository,
+                          ke.smartshop.repository.SubscriptionPlanRepository planRepository) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
@@ -51,6 +56,8 @@ public class AuthController {
         this.subscriptionRepository = subscriptionRepository;
         this.subscriptionService = subscriptionService;
         this.auditLogRepository = auditLogRepository;
+        this.tenantRepository = tenantRepository;
+        this.planRepository = planRepository;
     }
 
     /** POST /api/auth/login — Secure Password Authentication with Rate Limiting */
@@ -342,6 +349,108 @@ public class AuthController {
         return ResponseEntity.ok(buildUserResponse(user));
     }
 
+    /** POST /api/auth/register-shop — Public Shop Onboarding Workflow */
+    @PostMapping("/register-shop")
+    public ResponseEntity<?> registerShop(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        String shopName = (String) body.get("shopName");
+        String ownerName = (String) body.get("ownerName");
+        String username = (String) body.get("username");
+        String password = (String) body.get("password");
+        String email = (String) body.get("email");
+        String phone = (String) body.get("phoneNumber");
+        String businessType = (String) body.get("businessType");
+        Number planIdNum = (Number) body.get("planId");
+
+        if (shopName == null || shopName.isBlank() || username == null || username.isBlank() || password == null || password.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Shop name, username, and password (min 6 characters) are required."));
+        }
+
+        if (userRepository.existsByUsername(username.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Username is already registered. Please choose another username."));
+        }
+
+        if (email != null && !email.isBlank() && userRepository.existsByEmail(email.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Email is already registered. Please sign in or use another email."));
+        }
+
+        // 1. Create Tenant
+        String tenantCode = "SHP-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Tenant tenant = new Tenant(
+                tenantCode,
+                shopName.trim(),
+                ownerName != null ? ownerName.trim() : username.trim(),
+                email != null ? email.trim() : null,
+                phone != null ? phone.trim() : null,
+                businessType != null ? businessType.trim() : "Retail Store"
+        );
+        Tenant savedTenant = tenantRepository.save(tenant);
+
+        // 2. Create Shop Owner Account (ADMIN)
+        User owner = User.builder()
+                .username(username.trim())
+                .passwordHash(passwordEncoder.encode(password))
+                .fullName(ownerName != null && !ownerName.isBlank() ? ownerName.trim() : username.trim())
+                .email(email != null && !email.isBlank() ? email.trim() : null)
+                .role("ADMIN")
+                .tenant(savedTenant)
+                .permissions("ALL")
+                .isActive(true)
+                .build();
+        if (phone != null && !phone.isBlank()) owner.setPhoneNumber(phone.trim());
+        User savedOwner = userRepository.save(owner);
+
+        // 3. Resolve Subscription Plan
+        SubscriptionPlan plan = null;
+        if (planIdNum != null) {
+            plan = planRepository.findById(planIdNum.longValue()).orElse(null);
+        }
+        if (plan == null) {
+            plan = planRepository.findAll().stream().filter(SubscriptionPlan::getIsActive).findFirst().orElse(null);
+        }
+
+        BigDecimal fee = plan != null ? plan.getMonthlyFee() : BigDecimal.valueOf(1000.00);
+
+        // 4. Create Active 14-day onboarding / trial subscription
+        AdminSubscription sub = new AdminSubscription(savedOwner, plan, fee);
+        sub.setTenant(savedTenant);
+        sub.setStatus(AdminSubscription.Status.ACTIVE);
+        sub.setStartDate(java.time.LocalDate.now());
+        sub.setExpiryDate(java.time.LocalDate.now().plusDays(14)); // 14-day starter access
+        sub.setNextBillingDate(sub.getExpiryDate());
+        sub.setNotes("Self-service SaaS shop registration");
+        subscriptionRepository.save(sub);
+
+        // 5. Generate JWT token
+        UserDetails userDetails = userDetailsService.loadUserByUsername(savedOwner.getUsername());
+        String token = jwtService.generateToken(userDetails);
+
+        // 6. Security Audit Log
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("SHOP_REGISTERED");
+            audit.setPerformedBy(savedOwner);
+            audit.setPerformedByUsername(savedOwner.getUsername());
+            audit.setDetails(String.format("New shop '%s' (%s) onboarded by owner '%s' from IP %s",
+                    savedTenant.getName(), savedTenant.getTenantCode(), savedOwner.getUsername(), getClientIp(request)));
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        Map<String, Object> userData = buildUserResponse(savedOwner);
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Shop '" + savedTenant.getName() + "' created successfully! Welcome to your Smart Shop platform.",
+            "token", token,
+            "user", userData,
+            "tenantCode", tenantCode
+        ));
+    }
+
+    /** GET /api/auth/plans — Public active plans for self-service registration */
+    @GetMapping("/plans")
+    public ResponseEntity<?> getPublicPlans() {
+        return ResponseEntity.ok(planRepository.findByIsActiveTrue());
+    }
+
     private Map<String, Object> buildUserResponse(User user) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", user.getId());
@@ -350,19 +459,47 @@ public class AuthController {
         map.put("role", user.getRole());
         map.put("email", user.getEmail() != null ? user.getEmail() : "");
         map.put("phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "");
+        map.put("permissions", user.getPermissions() != null ? user.getPermissions() : "");
+        map.put("isSuspended", user.getIsSuspended() != null ? user.getIsSuspended() : false);
 
-        // Attach subscription status for Junior Admins
-        if ("JUNIOR_ADMIN".equalsIgnoreCase(user.getRole())) {
-            subscriptionRepository.findByUserId(user.getId()).ifPresent(sub -> {
-                AdminSubscription refreshed = subscriptionService.refreshSubscriptionStatus(sub);
-                map.put("subscriptionStatus", refreshed.getStatus().name());
-                map.put("subscriptionExpiryDate", refreshed.getExpiryDate() != null ? refreshed.getExpiryDate().toString() : null);
-                map.put("isSubscriptionAllowed", refreshed.isAccessAllowed());
-                map.put("monthlyFeeKSh", refreshed.getMonthlyFee());
-            });
+        if (user.getTenant() != null) {
+            map.put("tenantId", user.getTenant().getId());
+            map.put("tenantCode", user.getTenant().getTenantCode());
+            map.put("shopName", user.getTenant().getName());
+            map.put("businessType", user.getTenant().getBusinessType());
+            map.put("shopStatus", user.getTenant().getStatus().name());
+        } else {
+            map.put("tenantId", null);
+            map.put("tenantCode", "SYSTEM_ROOT");
+            map.put("shopName", "Platform Administration");
+            map.put("businessType", "Platform");
+            map.put("shopStatus", "ACTIVE");
+        }
+
+        // Attach subscription status
+        AdminSubscription sub = null;
+        if (user.getTenant() != null) {
+            sub = subscriptionRepository.findByTenant(user.getTenant()).orElse(null);
+        }
+        if (sub == null) {
+            sub = subscriptionRepository.findByUserId(user.getId()).orElse(null);
+        }
+
+        if (sub != null) {
+            AdminSubscription refreshed = subscriptionService.refreshSubscriptionStatus(sub);
+            map.put("subscriptionStatus", refreshed.getStatus().name());
+            map.put("subscriptionExpiryDate", refreshed.getExpiryDate() != null ? refreshed.getExpiryDate().toString() : null);
+            map.put("isSubscriptionAllowed", refreshed.isAccessAllowed());
+            map.put("monthlyFeeKSh", refreshed.getTotalCalculatedMonthlyFee());
+            map.put("maxAdminSeats", refreshed.getMaxAllowedAdminSeats());
+            map.put("extraAdminSeats", refreshed.getExtraAdminSeats());
+            map.put("planName", refreshed.getPlan() != null ? refreshed.getPlan().getName() : "Standard Tier");
         } else {
             map.put("isSubscriptionAllowed", true);
             map.put("subscriptionStatus", "EXEMPT_OR_OWNER");
+            map.put("maxAdminSeats", 10);
+            map.put("extraAdminSeats", 0);
+            map.put("planName", "Master System Owner");
         }
 
         return map;

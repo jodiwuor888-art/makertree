@@ -242,4 +242,71 @@ document.addEventListener('DOMContentLoaded', async () => {
       await checkBiometricSupport();
     }
   });
+
+  // =========================================================================
+  // REGISTER NEW SHOP FORM
+  // =========================================================================
+  const registerShopForm = document.getElementById('register-shop-form');
+  if (registerShopForm) {
+    registerShopForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const name = document.getElementById('reg-shop-name').value.trim();
+      const ownerName = document.getElementById('reg-owner-name').value.trim();
+      const ownerEmail = document.getElementById('reg-owner-email').value.trim();
+      const ownerPhone = document.getElementById('reg-owner-phone').value.trim();
+      const username = document.getElementById('reg-username').value.trim();
+      const password = document.getElementById('reg-password').value;
+
+      const errorEl = document.getElementById('register-inline-error');
+      const errorText = document.getElementById('register-inline-error-text');
+      const submitBtn = document.getElementById('btn-register-submit');
+
+      if (errorEl) errorEl.style.display = 'none';
+
+      if (!name || !ownerName || !ownerEmail || !ownerPhone || !username || !password) {
+        if (errorEl && errorText) {
+          errorText.textContent = 'Please fill in all required fields.';
+          errorEl.style.display = 'block';
+        }
+        return;
+      }
+
+      try {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Creating Account...';
+
+        await window.API.registerShop({
+          name,
+          ownerName,
+          ownerEmail,
+          ownerPhone,
+          username,
+          password,
+          businessType: 'Retail Store'
+        });
+
+        if (window.Swal) {
+          await Swal.fire({
+            title: 'Shop Account Created!',
+            html: `Welcome, <strong>${ownerName}</strong>! Your shop <em>${name}</em> has been successfully registered. You are now signed in.`,
+            icon: 'success',
+            confirmButtonColor: '#10B981',
+            confirmButtonText: 'Go to My Dashboard'
+          });
+        }
+
+        window.location.replace('../index.html');
+
+      } catch (err) {
+        if (errorEl && errorText) {
+          errorText.textContent = err.message || 'Shop registration failed. Please try again.';
+          errorEl.style.display = 'block';
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="bi bi-shop-window fs-5"></i> <span>Create My Shop Account</span>';
+      }
+    });
+  }
 });

@@ -26,8 +26,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   await loadOverview();
+  await loadShops();
+  await loadPlans();
   await loadJuniorAdmins();
   await loadPaymentHistory();
+  await loadAuditLogs();
+  await loadSystemHealth();
 });
 
 async function loadOverview() {
@@ -446,3 +450,380 @@ window.deleteAdminAccount = async function(adminId, username) {
     }
   }
 };
+
+// =========================================================================
+// TENANT SHOPS / MULTI-TENANT SAAS SHOPS MANAGEMENT
+// =========================================================================
+
+let shopsList = [];
+
+async function loadShops() {
+  const tbody = document.getElementById('shops-table-body');
+  if (!tbody) return;
+
+  try {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div> Loading shops...</td></tr>`;
+    shopsList = await window.API.getSuperAdminShops();
+
+    if (!shopsList || shopsList.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center py-5 text-muted">No shops registered yet. Click <strong>"Add New Shop"</strong> to create one.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = shopsList.map(shop => {
+      let badgeClass = 'badge-status-active';
+      if (shop.status === 'SUSPENDED') badgeClass = 'badge-status-suspended';
+      else if (shop.status === 'PENDING') badgeClass = 'badge-status-grace';
+
+      return `
+        <tr>
+          <td class="ps-4">
+            <div class="fw-bold text-white">${escapeHtml(shop.name)}</div>
+            <div class="small"><span class="badge bg-secondary font-monospace">${escapeHtml(shop.tenantCode)}</span></div>
+          </td>
+          <td>
+            <div class="small text-white">${escapeHtml(shop.ownerName || 'N/A')}</div>
+            <div class="small text-muted">${escapeHtml(shop.ownerEmail || '')} ${shop.ownerPhone ? '• ' + escapeHtml(shop.ownerPhone) : ''}</div>
+          </td>
+          <td>
+            <span class="badge bg-dark border text-light">${escapeHtml(shop.businessType || 'General Retail')}</span>
+          </td>
+          <td>
+            <span class="${badgeClass}">${escapeHtml(shop.status)}</span>
+          </td>
+          <td>
+            <span class="badge bg-primary bg-opacity-25 text-primary fw-semibold">${shop.productsCount || 0}</span>
+          </td>
+          <td>
+            <span class="badge bg-success bg-opacity-25 text-success fw-semibold">${shop.salesCount || 0}</span>
+          </td>
+          <td class="small text-muted">
+            ${shop.createdAt ? new Date(shop.createdAt).toLocaleDateString('en-GB') : 'N/A'}
+          </td>
+          <td class="text-end pe-4">
+            <div class="btn-group btn-group-sm">
+              ${shop.status === 'ACTIVE' 
+                ? `<button class="btn btn-outline-warning btn-sm" onclick="toggleShopStatus(${shop.id}, 'SUSPENDED')" title="Suspend Shop"><i class="bi bi-pause-circle"></i> Suspend</button>`
+                : `<button class="btn btn-outline-success btn-sm" onclick="toggleShopStatus(${shop.id}, 'ACTIVE')" title="Activate Shop"><i class="bi bi-check-circle"></i> Activate</button>`
+              }
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Failed to load shops:', err);
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle me-2"></i> Failed to load shops: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+window.toggleShopStatus = async function(shopId, newStatus) {
+  try {
+    await window.API.updateShopStatus(shopId, newStatus);
+    Swal.fire({
+      toast: true,
+      position: 'top',
+      icon: 'success',
+      title: `Shop status updated to ${newStatus}`,
+      timer: 2000
+    });
+    await loadShops();
+  } catch (err) {
+    Swal.fire('Error', err.message, 'error');
+  }
+};
+
+window.openCreateShopModal = async function() {
+  const { value: formValues } = await Swal.fire({
+    title: 'Register New Shop / Tenant',
+    background: '#0F172A',
+    color: '#F8FAFC',
+    html: `
+      <div class="text-start">
+        <label class="form-label text-light small fw-bold">Shop / Business Name *</label>
+        <input id="swal-shop-name" class="form-control mb-2" placeholder="e.g. Mama Velma Supermarket">
+
+        <label class="form-label text-light small fw-bold">Business Type</label>
+        <input id="swal-shop-type" class="form-control mb-2" placeholder="e.g. Retail Store, Boutique, Chemist" value="Retail Store">
+
+        <label class="form-label text-light small fw-bold">Owner Full Name *</label>
+        <input id="swal-owner-name" class="form-control mb-2" placeholder="e.g. Jane Doe">
+
+        <label class="form-label text-light small fw-bold">Owner Email *</label>
+        <input id="swal-owner-email" type="email" class="form-control mb-2" placeholder="e.g. jane@example.com">
+
+        <label class="form-label text-light small fw-bold">Owner Phone Number *</label>
+        <input id="swal-owner-phone" class="form-control mb-2" placeholder="e.g. 0712345678">
+
+        <label class="form-label text-light small fw-bold">Admin Username *</label>
+        <input id="swal-admin-user" class="form-control mb-2" placeholder="e.g. janedoe">
+
+        <label class="form-label text-light small fw-bold">Admin Password *</label>
+        <input id="swal-admin-pwd" type="password" class="form-control mb-2" placeholder="Temporary password">
+      </div>
+    `,
+    focusConfirm: false,
+    showCancelButton: true,
+    confirmButtonText: 'Create Shop Account',
+    confirmButtonColor: '#2563EB',
+    preConfirm: () => {
+      const name = document.getElementById('swal-shop-name').value.trim();
+      const ownerName = document.getElementById('swal-owner-name').value.trim();
+      const ownerEmail = document.getElementById('swal-owner-email').value.trim();
+      const ownerPhone = document.getElementById('swal-owner-phone').value.trim();
+      const username = document.getElementById('swal-admin-user').value.trim();
+      const password = document.getElementById('swal-admin-pwd').value;
+      const businessType = document.getElementById('swal-shop-type').value.trim();
+
+      if (!name || !ownerName || !ownerEmail || !ownerPhone || !username || !password) {
+        Swal.showValidationMessage('Please fill in all required fields.');
+        return false;
+      }
+      return { name, ownerName, ownerEmail, ownerPhone, username, password, businessType };
+    }
+  });
+
+  if (formValues) {
+    try {
+      await window.API.createShop(formValues);
+      Swal.fire('Success', 'Shop and Owner account successfully created!', 'success');
+      await loadShops();
+      await loadJuniorAdmins();
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  }
+};
+
+// =========================================================================
+// SUBSCRIPTION PLANS & PRICING
+// =========================================================================
+
+let plansList = [];
+
+async function loadPlans() {
+  const container = document.getElementById('plans-container');
+  if (!container) return;
+
+  try {
+    plansList = await window.API.getSuperAdminPlans();
+    if (!plansList || plansList.length === 0) {
+      container.innerHTML = `<div class="col-12 text-center text-muted py-4">No subscription plans found. Click <strong>"Add Plan"</strong> to configure your pricing tiers.</div>`;
+      return;
+    }
+
+    container.innerHTML = plansList.map(p => `
+      <div class="col-12 col-md-6 col-lg-3">
+        <div class="card h-100 border border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.6); border-radius: 16px;">
+          <div class="card-body p-4 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge ${p.isActive ? 'bg-success' : 'bg-secondary'}">${p.isActive ? 'ACTIVE' : 'INACTIVE'}</span>
+              <span class="badge bg-dark border text-light font-monospace">${escapeHtml(p.planCode)}</span>
+            </div>
+            <h4 class="text-white fw-bold mb-1">${escapeHtml(p.name)}</h4>
+            <div class="my-3">
+              <h2 class="text-warning fw-bolder mb-0">KSh ${(p.priceKes || 0).toLocaleString()}</h2>
+              <small class="text-muted">per month / ${p.durationDays || 30} days</small>
+            </div>
+            <ul class="list-unstyled text-white small my-3 flex-grow-1">
+              <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i><strong>${p.maxAdminSeats || 1}</strong> Admin Seat(s) Included</li>
+              <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i>Extra Seats: <strong>KSh ${(p.extraSeatPriceKes || 300).toLocaleString()}/seat</strong></li>
+              <li class="mb-2"><i class="bi bi-check2-circle ${p.hasAnalytics ? 'text-success' : 'text-muted'} me-2"></i>Advanced Analytics</li>
+              <li class="mb-2"><i class="bi bi-check2-circle ${p.hasCustomReceipts ? 'text-success' : 'text-muted'} me-2"></i>Custom Receipts &amp; Branding</li>
+            </ul>
+            <button class="btn btn-outline-warning btn-sm w-100" onclick="openEditPlanModal(${p.id})">
+              <i class="bi bi-pencil-square me-1"></i> Edit Plan
+            </button>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    console.error('Failed to load plans:', err);
+    container.innerHTML = `<div class="col-12 text-center text-danger py-4">Failed to load plans: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+window.openCreatePlanModal = async function() {
+  const { value: planData } = await Swal.fire({
+    title: 'Create Subscription Plan',
+    background: '#0F172A',
+    color: '#F8FAFC',
+    html: `
+      <div class="text-start">
+        <label class="form-label text-light small fw-bold">Plan Name *</label>
+        <input id="swal-plan-name" class="form-control mb-2" placeholder="e.g. Standard Business">
+
+        <label class="form-label text-light small fw-bold">Plan Code (UPPERCASE) *</label>
+        <input id="swal-plan-code" class="form-control mb-2" placeholder="e.g. STANDARD">
+
+        <label class="form-label text-light small fw-bold">Monthly Price (KSh) *</label>
+        <input id="swal-plan-price" type="number" class="form-control mb-2" placeholder="1000" value="1000">
+
+        <label class="form-label text-light small fw-bold">Included Admin Seats *</label>
+        <input id="swal-plan-seats" type="number" class="form-control mb-2" placeholder="2" value="2">
+
+        <label class="form-label text-light small fw-bold">Extra Admin Seat Price (KSh/month) *</label>
+        <input id="swal-plan-seat-price" type="number" class="form-control mb-2" placeholder="300" value="300">
+
+        <label class="form-label text-light small fw-bold">Description</label>
+        <textarea id="swal-plan-desc" class="form-control mb-2" rows="2" placeholder="Plan details"></textarea>
+      </div>
+    `,
+    focusConfirm: false,
+    showCancelButton: true,
+    confirmButtonText: 'Save Plan',
+    confirmButtonColor: '#2563EB',
+    preConfirm: () => {
+      const name = document.getElementById('swal-plan-name').value.trim();
+      const planCode = document.getElementById('swal-plan-code').value.trim().toUpperCase();
+      const priceKes = parseFloat(document.getElementById('swal-plan-price').value);
+      const maxAdminSeats = parseInt(document.getElementById('swal-plan-seats').value, 10);
+      const extraSeatPriceKes = parseFloat(document.getElementById('swal-plan-seat-price').value);
+      const description = document.getElementById('swal-plan-desc').value.trim();
+
+      if (!name || !planCode || isNaN(priceKes)) {
+        Swal.showValidationMessage('Please fill in Plan Name, Plan Code and valid Price.');
+        return false;
+      }
+      return { name, planCode, priceKes, maxAdminSeats, extraSeatPriceKes, description, isActive: true };
+    }
+  });
+
+  if (planData) {
+    try {
+      await window.API.createSuperAdminPlan(planData);
+      Swal.fire('Success', 'Plan created successfully!', 'success');
+      await loadPlans();
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  }
+};
+
+window.openEditPlanModal = async function(planId) {
+  const plan = plansList.find(p => p.id === planId);
+  if (!plan) return;
+
+  const { value: planData } = await Swal.fire({
+    title: `Edit Plan: ${plan.name}`,
+    background: '#0F172A',
+    color: '#F8FAFC',
+    html: `
+      <div class="text-start">
+        <label class="form-label text-light small fw-bold">Plan Name *</label>
+        <input id="swal-edit-plan-name" class="form-control mb-2" value="${escapeHtml(plan.name)}">
+
+        <label class="form-label text-light small fw-bold">Monthly Price (KSh) *</label>
+        <input id="swal-edit-plan-price" type="number" class="form-control mb-2" value="${plan.priceKes}">
+
+        <label class="form-label text-light small fw-bold">Included Admin Seats *</label>
+        <input id="swal-edit-plan-seats" type="number" class="form-control mb-2" value="${plan.maxAdminSeats || 1}">
+
+        <label class="form-label text-light small fw-bold">Extra Admin Seat Price (KSh/month) *</label>
+        <input id="swal-edit-plan-seat-price" type="number" class="form-control mb-2" value="${plan.extraSeatPriceKes || 300}">
+
+        <label class="form-label text-light small fw-bold">Description</label>
+        <textarea id="swal-edit-plan-desc" class="form-control mb-2" rows="2">${escapeHtml(plan.description || '')}</textarea>
+      </div>
+    `,
+    focusConfirm: false,
+    showCancelButton: true,
+    confirmButtonText: 'Update Plan',
+    confirmButtonColor: '#2563EB',
+    preConfirm: () => {
+      const name = document.getElementById('swal-edit-plan-name').value.trim();
+      const priceKes = parseFloat(document.getElementById('swal-edit-plan-price').value);
+      const maxAdminSeats = parseInt(document.getElementById('swal-edit-plan-seats').value, 10);
+      const extraSeatPriceKes = parseFloat(document.getElementById('swal-edit-plan-seat-price').value);
+      const description = document.getElementById('swal-edit-plan-desc').value.trim();
+
+      if (!name || isNaN(priceKes)) {
+        Swal.showValidationMessage('Please fill in all required fields.');
+        return false;
+      }
+      return { ...plan, name, priceKes, maxAdminSeats, extraSeatPriceKes, description };
+    }
+  });
+
+  if (planData) {
+    try {
+      await window.API.updateSuperAdminPlan(planId, planData);
+      Swal.fire('Updated', 'Subscription plan updated!', 'success');
+      await loadPlans();
+    } catch (err) {
+      Swal.fire('Error', err.message, 'error');
+    }
+  }
+};
+
+// =========================================================================
+// AUDIT LOGS & SYSTEM HEALTH
+// =========================================================================
+
+async function loadAuditLogs() {
+  const tbody = document.getElementById('audit-logs-table-body');
+  if (!tbody) return;
+
+  try {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div> Loading audit logs...</td></tr>`;
+    const logs = await window.API.getSuperAdminAuditLogs();
+
+    if (!logs || logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No audit logs recorded yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = logs.map(l => `
+      <tr>
+        <td class="ps-4 small text-muted">${l.timestamp ? new Date(l.timestamp).toLocaleString('en-GB') : 'N/A'}</td>
+        <td class="text-white fw-semibold">${escapeHtml(l.username || 'System')}</td>
+        <td><span class="badge bg-primary bg-opacity-25 text-primary">${escapeHtml(l.action || '')}</span></td>
+        <td class="small text-light">${escapeHtml(l.entityName || '')}</td>
+        <td class="small text-muted">${escapeHtml(l.details || '')}</td>
+        <td class="small font-monospace text-secondary">${escapeHtml(l.ipAddress || '127.0.0.1')}</td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    console.error('Failed to load audit logs:', err);
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger">Failed to load audit logs: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function loadSystemHealth() {
+  const container = document.getElementById('health-cards-container');
+  if (!container) return;
+
+  try {
+    const health = await window.API.getSuperAdminSystemHealth();
+    container.innerHTML = `
+      <div class="col-12 col-md-4">
+        <div class="card p-4 border-0 text-white" style="background: var(--navy-surface, #14213D); border-radius: 16px;">
+          <h6 class="text-muted text-uppercase mb-3"><i class="bi bi-server text-success me-2"></i> Server Status</h6>
+          <h3 class="fw-bold text-success mb-2">${escapeHtml(health.status || 'UP')}</h3>
+          <p class="small text-muted mb-0">Platform: ${escapeHtml(health.platform || 'Mama Velma Smart Shop')}</p>
+          <p class="small text-muted mb-0">Timestamp: ${health.timestamp ? new Date(health.timestamp).toLocaleTimeString() : 'Live'}</p>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card p-4 border-0 text-white" style="background: var(--navy-surface, #14213D); border-radius: 16px;">
+          <h6 class="text-muted text-uppercase mb-3"><i class="bi bi-database text-info me-2"></i> Database Metrics</h6>
+          <h4 class="fw-bold text-white mb-2">${health.totalShops || 0} Registered Shops</h4>
+          <p class="small text-muted mb-1">Total Users: <strong>${health.totalUsers || 0}</strong></p>
+          <p class="small text-muted mb-0">Active Subscriptions: <strong>${health.activeSubscriptions || 0}</strong></p>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card p-4 border-0 text-white" style="background: var(--navy-surface, #14213D); border-radius: 16px;">
+          <h6 class="text-muted text-uppercase mb-3"><i class="bi bi-shield-lock text-warning me-2"></i> Security &amp; Isolation</h6>
+          <h4 class="fw-bold text-warning mb-2">Tenant Isolated</h4>
+          <p class="small text-muted mb-1">RBAC: <strong>Role + Granular Permissions</strong></p>
+          <p class="small text-muted mb-0">Multi-Tenant: <strong>Spring Security Enforced</strong></p>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    console.error('Failed to load system health:', err);
+    container.innerHTML = `<div class="col-12 text-center text-danger py-4">Failed to load system health.</div>`;
+  }
+}

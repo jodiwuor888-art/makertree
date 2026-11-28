@@ -1,6 +1,7 @@
 package ke.smartshop.repository;
 
 import ke.smartshop.entity.Product;
+import ke.smartshop.entity.Tenant;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -28,4 +29,19 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     /** Duplicate name detection (similar names) */
     @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))")
     List<Product> findSimilarByName(@Param("name") String name);
+
+    // ---- Multi-Tenant Isolated Queries ----
+    List<Product> findByTenant(Tenant tenant);
+
+    List<Product> findByTenantId(Long tenantId);
+
+    List<Product> findByTenantIdOrderByNameAsc(Long tenantId);
+
+    long countByTenantId(Long tenantId);
+
+    @Query("SELECT p FROM Product p WHERE (:tenantId IS NULL OR p.tenant.id = :tenantId) AND p.remainingQuantity > 0 AND p.remainingQuantity <= p.minStockThreshold")
+    List<Product> findLowStockProductsByTenant(@Param("tenantId") Long tenantId);
+
+    @Query("SELECT p FROM Product p WHERE (:tenantId IS NULL OR p.tenant.id = :tenantId) AND p.expiryDate IS NOT NULL ORDER BY p.expiryDate ASC")
+    List<Product> findAllWithExpiryDateByTenant(@Param("tenantId") Long tenantId);
 }

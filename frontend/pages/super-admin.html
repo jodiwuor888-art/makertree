@@ -260,73 +260,221 @@
         </div>
       </div>
 
-      <!-- Junior Admins Table Card -->
-      <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-        <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
-          <div>
-            <h5 class="mb-0 text-white fw-bold"><i class="bi bi-person-badge text-info me-2"></i> Junior Admin Accounts &amp; Subscription Tariffs</h5>
-            <small class="text-muted">Set individual monthly prices (e.g. KSh 500, KSh 1,000, KSh 1,500) and verify payments</small>
-          </div>
-          <button class="btn btn-outline-light btn-sm" onclick="loadJuniorAdmins()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
-        </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-white">
-              <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                <tr>
-                  <th class="ps-4">Admin Name / Username</th>
-                  <th>Contact Info</th>
-                  <th>Assigned Monthly Fee</th>
-                  <th>Status</th>
-                  <th>Expiry Date</th>
-                  <th>Days Left</th>
-                  <th class="text-end pe-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="junior-admins-table-body">
-                <tr>
-                  <td colspan="7" class="text-center py-4 text-muted">
-                    <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading Junior Admins...
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      <!-- Tab Navigation -->
+      <ul class="nav nav-pills mb-4 gap-2" id="superAdminTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active rounded-pill px-4" id="tab-shops-btn" data-bs-toggle="pill" data-bs-target="#tab-shops" type="button" role="tab">
+            <i class="bi bi-shop me-2"></i> Registered Shops
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link rounded-pill px-4" id="tab-plans-btn" data-bs-toggle="pill" data-bs-target="#tab-plans" type="button" role="tab">
+            <i class="bi bi-tag-fill me-2"></i> Subscription Plans &amp; Pricing
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link rounded-pill px-4" id="tab-junior-admins-btn" data-bs-toggle="pill" data-bs-target="#tab-junior-admins" type="button" role="tab">
+            <i class="bi bi-person-badge me-2"></i> Junior Admins &amp; Tariffs
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link rounded-pill px-4" id="tab-payments-btn" data-bs-toggle="pill" data-bs-target="#tab-payments" type="button" role="tab">
+            <i class="bi bi-receipt-cutoff me-2"></i> Payment History
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link rounded-pill px-4" id="tab-audit-btn" data-bs-toggle="pill" data-bs-target="#tab-audit" type="button" role="tab">
+            <i class="bi bi-journal-text me-2"></i> Audit Logs
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link rounded-pill px-4" id="tab-health-btn" data-bs-toggle="pill" data-bs-target="#tab-health" type="button" role="tab">
+            <i class="bi bi-activity me-2"></i> System Health
+          </button>
+        </li>
+      </ul>
 
-      <!-- Payment History & Generated Receipts -->
-      <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-        <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
-          <div>
-            <h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-success me-2"></i> Subscription Payment Ledger &amp; Receipts</h5>
-            <small class="text-muted">Complete audit trail of monthly payments, M-Pesa STK push and manual confirmations</small>
+      <div class="tab-content" id="superAdminTabsContent">
+        <!-- Tab 1: Registered Shops -->
+        <div class="tab-pane fade show active" id="tab-shops" role="tabpanel">
+          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-shop text-primary me-2"></i> Tenant Shops Management</h5>
+                <small class="text-muted">Multi-tenant client stores, owner contact details, and account status</small>
+              </div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-light btn-sm" onclick="loadShops()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+                <button class="btn btn-primary btn-sm" onclick="openCreateShopModal()"><i class="bi bi-plus-circle me-1"></i> Add New Shop</button>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-white">
+                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                    <tr>
+                      <th class="ps-4">Shop Name &amp; Code</th>
+                      <th>Owner / Contact</th>
+                      <th>Business Type</th>
+                      <th>Status</th>
+                      <th>Products</th>
+                      <th>Sales</th>
+                      <th>Created</th>
+                      <th class="text-end pe-4">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shops-table-body">
+                    <tr>
+                      <td colspan="8" class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading shops...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-          <button class="btn btn-outline-light btn-sm" onclick="loadPaymentHistory()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
         </div>
-        <div class="card-body p-0">
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-white">
-              <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                <tr>
-                  <th class="ps-4">Receipt #</th>
-                  <th>Junior Admin</th>
-                  <th>Amount Paid</th>
-                  <th>Payment Method</th>
-                  <th>Reference / M-Pesa</th>
-                  <th>Confirmed By</th>
-                  <th>Date &amp; Time</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="payments-table-body">
-                <tr>
-                  <td colspan="8" class="text-center py-4 text-muted">Loading payment records...</td>
-                </tr>
-              </tbody>
-            </table>
+
+        <!-- Tab 2: Subscription Plans -->
+        <div class="tab-pane fade" id="tab-plans" role="tabpanel">
+          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-tag-fill text-warning me-2"></i> Platform Subscription Plans</h5>
+                <small class="text-muted">Configure pricing (KSh), included admin seats, and extra seat rates</small>
+              </div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-outline-light btn-sm" onclick="loadPlans()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+                <button class="btn btn-warning btn-sm" onclick="openCreatePlanModal()"><i class="bi bi-plus-circle me-1"></i> Add Plan</button>
+              </div>
+            </div>
+            <div class="card-body p-4">
+              <div class="row g-4" id="plans-container">
+                <div class="col-12 text-center text-muted py-4">
+                  <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading plans...
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+
+        <!-- Tab 3: Junior Admins Table Card -->
+        <div class="tab-pane fade" id="tab-junior-admins" role="tabpanel">
+          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-person-badge text-info me-2"></i> Junior Admin Accounts &amp; Subscription Tariffs</h5>
+                <small class="text-muted">Set individual monthly prices (e.g. KSh 500, KSh 1,000, KSh 1,500) and verify payments</small>
+              </div>
+              <button class="btn btn-outline-light btn-sm" onclick="loadJuniorAdmins()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-white">
+                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                    <tr>
+                      <th class="ps-4">Admin Name / Username</th>
+                      <th>Contact Info</th>
+                      <th>Assigned Monthly Fee</th>
+                      <th>Status</th>
+                      <th>Expiry Date</th>
+                      <th>Days Left</th>
+                      <th class="text-end pe-4">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="junior-admins-table-body">
+                    <tr>
+                      <td colspan="7" class="text-center py-4 text-muted">
+                        <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading Junior Admins...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Payment History & Generated Receipts -->
+        <div class="tab-pane fade" id="tab-payments" role="tabpanel">
+          <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-success me-2"></i> Subscription Payment Ledger &amp; Receipts</h5>
+                <small class="text-muted">Complete audit trail of monthly payments, M-Pesa STK push and manual confirmations</small>
+              </div>
+              <button class="btn btn-outline-light btn-sm" onclick="loadPaymentHistory()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-white">
+                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                    <tr>
+                      <th class="ps-4">Receipt #</th>
+                      <th>Shop / Admin</th>
+                      <th>Amount Paid</th>
+                      <th>Payment Method</th>
+                      <th>Reference / M-Pesa</th>
+                      <th>Confirmed By</th>
+                      <th>Date &amp; Time</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="payments-table-body">
+                    <tr>
+                      <td colspan="8" class="text-center py-4 text-muted">Loading payment records...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Audit Logs -->
+        <div class="tab-pane fade" id="tab-audit" role="tabpanel">
+          <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-journal-text text-info me-2"></i> System Security &amp; Activity Audit Logs</h5>
+                <small class="text-muted">Chronological trail of administrative actions and security events</small>
+              </div>
+              <button class="btn btn-outline-light btn-sm" onclick="loadAuditLogs()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-white">
+                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                    <tr>
+                      <th class="ps-4">Timestamp</th>
+                      <th>User</th>
+                      <th>Action</th>
+                      <th>Entity</th>
+                      <th>Details</th>
+                      <th>IP Address</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-logs-table-body">
+                    <tr>
+                      <td colspan="6" class="text-center py-4 text-muted">Loading audit logs...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 6: System Health -->
+        <div class="tab-pane fade" id="tab-health" role="tabpanel">
+          <div class="row g-4" id="health-cards-container">
+            <div class="col-12 text-center text-muted py-4">
+              <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading system health...
+            </div>
+          </div>
+        </div>
+
       </div>
 
     </div>

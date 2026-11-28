@@ -1603,6 +1603,139 @@ class ApiService {
   }
 
   // =========================================================================
+  // MULTI-TENANT & SAAS SUBSCRIPTION APIS
+  // =========================================================================
+
+  async registerShop(shopData) {
+    const res = await this._fetch('/auth/register-shop', {
+      method: 'POST',
+      body: JSON.stringify(shopData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to register shop.');
+    }
+    const data = await res.json();
+    if (data.token) {
+      this.setAuthToken(data.token);
+      this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, data.user);
+    }
+    return data;
+  }
+
+  async getPublicPlans() {
+    const res = await this._fetch('/auth/plans');
+    if (!res.ok) throw new Error('Failed to load subscription plans.');
+    return await res.json();
+  }
+
+  async getSeatUsage() {
+    const res = await this._fetch('/users/seat-usage');
+    if (!res.ok) throw new Error('Failed to load seat usage.');
+    return await res.json();
+  }
+
+  async getPermissionsList() {
+    const res = await this._fetch('/users/permissions-list');
+    if (!res.ok) throw new Error('Failed to load permissions list.');
+    return await res.json();
+  }
+
+  async updateUserPermissions(userId, permissions) {
+    const res = await this._fetch(`/users/${userId}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ permissions })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update user permissions.');
+    }
+    return await res.json();
+  }
+
+  async toggleUserSuspend(userId) {
+    const res = await this._fetch(`/users/${userId}/toggle-suspend`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to toggle user suspension.');
+    }
+    return await res.json();
+  }
+
+  async getSuperAdminShops() {
+    const res = await this._fetch('/super-admin/shops');
+    if (!res.ok) throw new Error('Failed to load registered shops.');
+    return await res.json();
+  }
+
+  async updateShopStatus(shopId, status) {
+    const res = await this._fetch(`/super-admin/shops/${shopId}/status?status=${encodeURIComponent(status)}`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update shop status.');
+    }
+    return await res.json();
+  }
+
+  async createShop(shopData) {
+    const res = await this._fetch('/super-admin/shops', {
+      method: 'POST',
+      body: JSON.stringify(shopData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to create shop.');
+    }
+    return await res.json();
+  }
+
+  async getSuperAdminPlans() {
+    const res = await this._fetch('/super-admin/plans');
+    if (!res.ok) throw new Error('Failed to load plans.');
+    return await res.json();
+  }
+
+  async createSuperAdminPlan(planData) {
+    const res = await this._fetch('/super-admin/plans', {
+      method: 'POST',
+      body: JSON.stringify(planData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to save subscription plan.');
+    }
+    return await res.json();
+  }
+
+  async updateSuperAdminPlan(planId, planData) {
+    const res = await this._fetch(`/super-admin/plans/${planId}`, {
+      method: 'PUT',
+      body: JSON.stringify(planData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update plan.');
+    }
+    return await res.json();
+  }
+
+  async getSuperAdminAuditLogs() {
+    const res = await this._fetch('/super-admin/audit-logs');
+    if (!res.ok) throw new Error('Failed to load audit logs.');
+    return await res.json();
+  }
+
+  async getSuperAdminSystemHealth() {
+    const res = await this._fetch('/super-admin/system-health');
+    if (!res.ok) throw new Error('Failed to load system health.');
+    return await res.json();
+  }
+
+  // =========================================================================
   // INTERNAL STORAGE HELPERS
   // =========================================================================
 

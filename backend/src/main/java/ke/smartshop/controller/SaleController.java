@@ -19,30 +19,49 @@ public class SaleController {
     private final ProductRepository productRepository;
     private final StockMovementRepository movementRepository;
     private final UserRepository userRepository;
+    private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public SaleController(SaleRepository saleRepository,
                           ProductRepository productRepository,
                           StockMovementRepository movementRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          ke.smartshop.service.TenantResolverService tenantResolver) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
+        this.tenantResolver = tenantResolver;
     }
 
     // ---- GET all sales ----
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getAllSales() {
-        return ResponseEntity.ok(saleRepository.findAll().stream()
-                .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())
+    public ResponseEntity<List<Map<String, Object>>> getAllSales(Authentication auth) {
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+
+        List<Sale> sales;
+        if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            sales = saleRepository.findByTenantIdAndIsReversedFalseOrderByCreatedAtDesc(callerTenantId);
+        } else {
+            sales = saleRepository.findAll().stream()
+                    .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())
+                    .collect(Collectors.toList());
+        }
+
+        return ResponseEntity.ok(sales.stream()
                 .map(this::toMap)
                 .collect(Collectors.toList()));
     }
 
     // ---- GET today's sales total ----
     @GetMapping("/today-total")
-    public ResponseEntity<Map<String, Object>> todayTotal() {
-        BigDecimal total = saleRepository.getTodayTotalSales();
+    public ResponseEntity<Map<String, Object>> todayTotal(Authentication auth) {
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        BigDecimal total = saleRepository.getSalesTotalBetweenAndTenant(
+                today.atStartOfDay(),
+                today.atTime(java.time.LocalTime.MAX),
+                tenantResolver.isSuperAdmin(auth) ? null : callerTenantId
+        );
         return ResponseEntity.ok(Map.of("todayTotal", total != null ? total : BigDecimal.ZERO));
     }
 
@@ -80,6 +99,7 @@ public class SaleController {
         }
 
         User cashier = auth != null ? userRepository.findByUsername(auth.getName()).orElse(null) : null;
+        Tenant tenant = tenantResolver.getCallerTenant(auth).orElse(product.getTenant());
 
         // Generate receipt number
         String receiptNo = generateReceiptNo();
@@ -95,6 +115,7 @@ public class SaleController {
                 .isReversed(false)
                 .notes(notes)
                 .build();
+        sale.setTenant(tenant);
 
         int previousQty = product.getRemainingQuantity();
         product.setRemainingQuantity(previousQty - qty);
@@ -103,7 +124,7 @@ public class SaleController {
         Sale saved = saleRepository.save(sale);
 
         // Record SALE movement
-        movementRepository.save(StockMovement.builder()
+        StockMovement movement = StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.SALE)
                 .quantityChange(-qty)
@@ -112,7 +133,9 @@ public class SaleController {
                 .referenceId(saved.getId())
                 .reason("Sale — Receipt: " + receiptNo)
                 .performedBy(cashier)
-                .build());
+                .build();
+        movement.setTenant(tenant);
+        movementRepository.save(movement);
 
         return ResponseEntity.ok(toMap(saved));
     }

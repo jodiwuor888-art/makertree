@@ -22,17 +22,20 @@ public class DebtController {
     private final DebtorRepository debtorRepository;
     private final DebtPaymentRepository paymentRepository;
     private final UserRepository userRepository;
+    private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public DebtController(DebtService debtService,
                           DebtRepository debtRepository,
                           DebtorRepository debtorRepository,
                           DebtPaymentRepository paymentRepository,
-                          UserRepository userRepository) {
+                          UserRepository userRepository,
+                          ke.smartshop.service.TenantResolverService tenantResolver) {
         this.debtService = debtService;
         this.debtRepository = debtRepository;
         this.debtorRepository = debtorRepository;
         this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
+        this.tenantResolver = tenantResolver;
     }
 
     // =========================================================================
@@ -50,13 +53,23 @@ public class DebtController {
 
     @GetMapping("/debtors")
     public ResponseEntity<List<Map<String, Object>>> getDebtors(
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            Authentication auth) {
 
+        Long tenantId = tenantResolver.resolveTenantId(auth);
         List<Debtor> debtors;
-        if (search != null && !search.isBlank()) {
-            debtors = debtorRepository.searchDebtors(search.trim());
+        if (tenantId != null) {
+            if (search != null && !search.isBlank()) {
+                debtors = debtorRepository.searchDebtorsByTenant(search.trim(), tenantId);
+            } else {
+                debtors = debtorRepository.findByTenantIdAndIsActiveTrueOrderByFullNameAsc(tenantId);
+            }
         } else {
-            debtors = debtorRepository.findByIsActiveTrueOrderByFullNameAsc();
+            if (search != null && !search.isBlank()) {
+                debtors = debtorRepository.searchDebtors(search.trim());
+            } else {
+                debtors = debtorRepository.findByIsActiveTrueOrderByFullNameAsc();
+            }
         }
 
         List<Map<String, Object>> list = debtors.stream().map(d -> {
