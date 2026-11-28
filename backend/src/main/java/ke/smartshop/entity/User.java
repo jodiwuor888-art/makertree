@@ -33,8 +33,26 @@ public class User {
     private String fullName;
 
     @NotNull
-    @Column(nullable = false, length = 20)
-    private String role = "CASHIER";  // 'ADMIN' | 'CASHIER'
+    @Column(nullable = false, length = 30)
+    private String role = "CASHIER";  // 'SUPER_ADMIN' | 'ADMIN' | 'JUNIOR_ADMIN' | 'CASHIER'
+
+    @Column(name = "phone_number", length = 30)
+    private String phoneNumber;
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    private Integer failedLoginAttempts = 0;
+
+    @Column(name = "lockout_until")
+    private LocalDateTime lockoutUntil;
+
+    @Column(name = "last_login_at")
+    private LocalDateTime lastLoginAt;
+
+    @Column(name = "invited_by", length = 100)
+    private String invitedBy;
+
+    @Column(name = "invitation_token", length = 128)
+    private String invitationToken;
 
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
@@ -125,6 +143,37 @@ public class User {
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+
+    public boolean isSuperAdmin() {
+        return "SUPER_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role);
+    }
+
+    public boolean isJuniorAdmin() {
+        return "JUNIOR_ADMIN".equalsIgnoreCase(role);
+    }
+
+    public boolean isAccountNonLocked() {
+        if (lockoutUntil == null) return true;
+        return LocalDateTime.now().isAfter(lockoutUntil);
+    }
+
+    public Integer getFailedLoginAttempts() { return failedLoginAttempts != null ? failedLoginAttempts : 0; }
+    public void setFailedLoginAttempts(Integer failedLoginAttempts) { this.failedLoginAttempts = failedLoginAttempts; }
+
+    public LocalDateTime getLockoutUntil() { return lockoutUntil; }
+    public void setLockoutUntil(LocalDateTime lockoutUntil) { this.lockoutUntil = lockoutUntil; }
+
+    public LocalDateTime getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(LocalDateTime lastLoginAt) { this.lastLoginAt = lastLoginAt; }
+
+    public String getPhoneNumber() { return phoneNumber; }
+    public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+
+    public String getInvitedBy() { return invitedBy; }
+    public void setInvitedBy(String invitedBy) { this.invitedBy = invitedBy; }
+
+    public String getInvitationToken() { return invitationToken; }
+    public void setInvitationToken(String invitationToken) { this.invitationToken = invitationToken; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

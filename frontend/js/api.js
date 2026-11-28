@@ -1486,6 +1486,114 @@ class ApiService {
   }
 
   // =========================================================================
+  // SUPER ADMIN & SUBSCRIPTION MANAGEMENT API (PARTS 4, 5, 6, 7)
+  // =========================================================================
+
+  async getSuperAdminOverview() {
+    const res = await this._fetch('/super-admin/overview');
+    if (!res.ok) throw new Error('Failed to load Super Admin overview.');
+    return await res.json();
+  }
+
+  async getJuniorAdmins() {
+    const res = await this._fetch('/super-admin/junior-admins');
+    if (!res.ok) throw new Error('Failed to load Junior Admins list.');
+    return await res.json();
+  }
+
+  async createJuniorAdmin(data) {
+    const res = await this._fetch('/super-admin/junior-admins', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to create Junior Admin.');
+    }
+    return await res.json();
+  }
+
+  async updateJuniorAdminFee(adminId, monthlyFee) {
+    const res = await this._fetch(`/super-admin/junior-admins/${adminId}/fee?monthlyFee=${encodeURIComponent(monthlyFee)}`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update subscription fee.');
+    }
+    return await res.json();
+  }
+
+  async toggleJuniorAdminStatus(adminId) {
+    const res = await this._fetch(`/super-admin/junior-admins/${adminId}/toggle-status`, {
+      method: 'PUT'
+    });
+    if (!res.ok) throw new Error('Failed to toggle Junior Admin status.');
+    return await res.json();
+  }
+
+  async deleteJuniorAdmin(adminId) {
+    const res = await this._fetch(`/super-admin/junior-admins/${adminId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete Junior Admin.');
+    }
+    return await res.json();
+  }
+
+  async confirmSubscriptionPayment(subscriptionId, data) {
+    const res = await this._fetch(`/super-admin/subscriptions/${subscriptionId}/confirm-payment`, {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to confirm payment.');
+    }
+    return await res.json();
+  }
+
+  async extendSubscription(subscriptionId, days = 30) {
+    const res = await this._fetch(`/super-admin/subscriptions/${subscriptionId}/extend?days=${days}`, {
+      method: 'POST'
+    });
+    if (!res.ok) throw new Error('Failed to extend subscription.');
+    return await res.json();
+  }
+
+  async getSubscriptionPayments() {
+    const res = await this._fetch('/super-admin/payments');
+    if (!res.ok) throw new Error('Failed to load subscription payments.');
+    return await res.json();
+  }
+
+  async getMySubscription() {
+    const res = await this._fetch('/junior-admin/subscription');
+    if (!res.ok) throw new Error('Failed to fetch subscription profile.');
+    return await res.json();
+  }
+
+  // =========================================================================
+  // WEBAUTHN / PASSKEY HARDWARE DEVICES API (PART 3)
+  // =========================================================================
+
+  async getRegisteredPasskeys() {
+    const res = await this._fetch('/auth/passkey/devices');
+    if (!res.ok) throw new Error('Failed to load registered passkeys.');
+    return await res.json();
+  }
+
+  async deleteRegisteredPasskey(credentialDbId) {
+    const res = await this._fetch(`/auth/passkey/devices/${credentialDbId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) throw new Error('Failed to delete passkey.');
+    return await res.json();
+  }
+
+  // =========================================================================
   // INTERNAL STORAGE HELPERS
   // =========================================================================
 

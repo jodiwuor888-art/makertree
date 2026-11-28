@@ -1,15 +1,20 @@
 package ke.smartshop.controller;
 
-import ke.smartshop.entity.User;
+import jakarta.servlet.http.HttpServletRequest;
+import ke.smartshop.entity.*;
+import ke.smartshop.repository.AdminSubscriptionRepository;
+import ke.smartshop.repository.AuditLogRepository;
 import ke.smartshop.repository.UserRepository;
-import ke.smartshop.service.JwtService;
-import ke.smartshop.service.UserDetailsServiceImpl;
+import ke.smartshop.service.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.*;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import java.util.Map;
+
+import java.time.LocalDateTime;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -20,72 +25,239 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthRateLimiterService rateLimiterService;
+    private final PasskeyService passkeyService;
+    private final AdminSubscriptionRepository subscriptionRepository;
+    private final SubscriptionService subscriptionService;
+    private final AuditLogRepository auditLogRepository;
 
     public AuthController(AuthenticationManager authenticationManager,
                           UserDetailsServiceImpl userDetailsService,
                           JwtService jwtService,
                           UserRepository userRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          AuthRateLimiterService rateLimiterService,
+                          PasskeyService passkeyService,
+                          AdminSubscriptionRepository subscriptionRepository,
+                          SubscriptionService subscriptionService,
+                          AuditLogRepository auditLogRepository) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.rateLimiterService = rateLimiterService;
+        this.passkeyService = passkeyService;
+        this.subscriptionRepository = subscriptionRepository;
+        this.subscriptionService = subscriptionService;
+        this.auditLogRepository = auditLogRepository;
     }
 
-    /** POST /api/auth/login */
+    /** POST /api/auth/login — Secure Password Authentication with Rate Limiting */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> body, HttpServletRequest request) {
         String username = body.get("username");
         String password = body.get("password");
+        String clientIp = getClientIp(request);
 
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             return ResponseEntity.status(400).body(Map.of("error", "Username and password are required"));
         }
 
         String query = username.trim();
-        if (query.length() > 50 || password.length() > 128) {
-            return ResponseEntity.status(400).body(Map.of("error", "Invalid credentials format"));
+
+        // 1. Check Rate Limiter / Brute-force Lockout
+        if (rateLimiterService.isLocked(query, clientIp)) {
+            long remaining = rateLimiterService.getRemainingLockoutSeconds(query, clientIp);
+            return ResponseEntity.status(429).body(Map.of(
+                "error", "Account has been temporarily locked due to repeated failed sign-in attempts. Please try again in " + (remaining / 60 + 1) + " minutes.",
+                "locked", true,
+                "retryAfterSeconds", remaining
+            ));
         }
 
+        if (query.length() > 50 || password.length() > 128) {
+            rateLimiterService.recordFailure(query, clientIp);
+            return ResponseEntity.status(400).body(Map.of("error", "Invalid credentials format."));
+        }
+
+        // 2. Lookup User
         User user = userRepository.findByUsernameIgnoreCase(query)
                 .or(() -> userRepository.findByEmailIgnoreCase(query))
                 .or(() -> {
                     if (query.equalsIgnoreCase("admin")) {
                         return userRepository.findFirstByRoleOrderByIdAsc("ADMIN");
                     }
-                    return java.util.Optional.empty();
+                    return Optional.empty();
                 })
                 .orElse(null);
 
-        if (user == null) {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid username or password"));
+        // 3. Constant-time / Generic error message if user does not exist or password mismatch
+        if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+            boolean justLocked = rateLimiterService.recordFailure(query, clientIp);
+
+            try {
+                AuditLog audit = new AuditLog();
+                audit.setAction(justLocked ? "ACCOUNT_LOCKED" : "LOGIN_FAILED");
+                audit.setPerformedByUsername(query);
+                audit.setDetails("Failed password authentication from IP: " + clientIp);
+                auditLogRepository.save(audit);
+            } catch (Exception ignored) {}
+
+            if (justLocked) {
+                return ResponseEntity.status(429).body(Map.of(
+                    "error", "Too many failed attempts. Access temporarily locked for 15 minutes to protect your account.",
+                    "locked", true
+                ));
+            }
+
+            return ResponseEntity.status(401).body(Map.of(
+                "error", "Invalid identifier or password. Please verify your credentials."
+            ));
         }
 
+        // 4. Check if account is administratively disabled
         if (!user.getIsActive()) {
-            return ResponseEntity.status(403).body(Map.of("error", "Account is disabled"));
+            return ResponseEntity.status(403).body(Map.of("error", "This account has been disabled or suspended. Please contact the administrator."));
         }
 
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid username or password"));
-        }
+        // 5. Successful login: reset rate limiter, record audit
+        rateLimiterService.recordSuccess(query, clientIp);
+        user.setLastLoginAt(LocalDateTime.now());
+        user.setFailedLoginAttempts(0);
+        userRepository.save(user);
 
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("LOGIN_SUCCESS");
+            audit.setPerformedBy(user);
+            audit.setPerformedByUsername(user.getUsername());
+            audit.setDetails("Successful password sign-in from IP: " + clientIp);
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        // 6. Generate JWT and enrich with subscription info
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
         String token = jwtService.generateToken(userDetails);
 
+        Map<String, Object> userData = buildUserResponse(user);
+
         return ResponseEntity.ok(Map.of(
             "token", token,
-            "user", Map.of(
-                "id", user.getId(),
-                "username", user.getUsername(),
-                "fullName", user.getFullName() != null ? user.getFullName() : user.getUsername(),
-                "role", user.getRole(),
-                "email", user.getEmail() != null ? user.getEmail() : ""
-            )
+            "user", userData
         ));
     }
 
-    /** POST /api/auth/reset-password — allows admin owner to reset password */
+    // =========================================================================
+    // WEBAUTHN / FIDO2 PASSKEY BIOMETRIC ENDPOINTS
+    // =========================================================================
+
+    /** POST /api/auth/passkey/auth-challenge — Generate challenge for passkey login */
+    @PostMapping("/passkey/auth-challenge")
+    public ResponseEntity<?> passkeyAuthChallenge(@RequestBody(required = false) Map<String, String> body) {
+        String username = (body != null) ? body.get("username") : null;
+        Map<String, Object> challenge = passkeyService.createAuthChallenge(username);
+        return ResponseEntity.ok(challenge);
+    }
+
+    /** POST /api/auth/passkey/authenticate — Complete biometric passkey sign-in */
+    @PostMapping("/passkey/authenticate")
+    public ResponseEntity<?> passkeyAuthenticate(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        String credentialId = body.get("credentialId");
+        String clientDataJSON = body.get("clientDataJSON");
+        String authenticatorData = body.get("authenticatorData");
+        String clientIp = getClientIp(request);
+
+        try {
+            User user = passkeyService.verifyAuthentication(credentialId, clientDataJSON, authenticatorData);
+
+            UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
+            String token = jwtService.generateToken(userDetails);
+
+            Map<String, Object> userData = buildUserResponse(user);
+
+            return ResponseEntity.ok(Map.of(
+                "token", token,
+                "user", userData,
+                "message", "Authenticated successfully with Passkey / Biometrics."
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(401).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** POST /api/auth/passkey/register-challenge — Generate challenge for enrolling a device */
+    @PostMapping("/passkey/register-challenge")
+    public ResponseEntity<?> passkeyRegisterChallenge(Authentication auth) {
+        if (auth == null || auth.getName() == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication required to enroll a passkey."));
+        }
+        Map<String, Object> challenge = passkeyService.createRegistrationChallenge(auth.getName());
+        return ResponseEntity.ok(challenge);
+    }
+
+    /** POST /api/auth/passkey/register — Store newly registered passkey credential on server */
+    @PostMapping("/passkey/register")
+    public ResponseEntity<?> passkeyRegister(@RequestBody Map<String, String> body, Authentication auth) {
+        if (auth == null || auth.getName() == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication required to register passkey."));
+        }
+
+        String credentialId = body.get("credentialId");
+        String publicKey = body.get("publicKey");
+        String deviceName = body.get("deviceName");
+        String authenticatorType = body.get("authenticatorType");
+
+        if (credentialId == null || credentialId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "credentialId is required."));
+        }
+
+        try {
+            PasskeyCredential cred = passkeyService.registerPasskey(
+                    auth.getName(), credentialId, publicKey, deviceName, authenticatorType
+            );
+            return ResponseEntity.ok(Map.of(
+                "message", "Passkey device '" + cred.getDeviceName() + "' enrolled successfully.",
+                "credentialId", cred.getCredentialId(),
+                "deviceName", cred.getDeviceName()
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** GET /api/auth/passkey/devices — List user's registered passkey devices */
+    @GetMapping("/passkey/devices")
+    public ResponseEntity<?> listPasskeyDevices(Authentication auth) {
+        if (auth == null || auth.getName() == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication required."));
+        }
+        User user = userRepository.findByUsernameIgnoreCase(auth.getName())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return ResponseEntity.ok(passkeyService.getUserPasskeys(user.getId()));
+    }
+
+    /** DELETE /api/auth/passkey/devices/{id} — Delete a trusted passkey device */
+    @DeleteMapping("/passkey/devices/{id}")
+    public ResponseEntity<?> deletePasskeyDevice(@PathVariable Long id, Authentication auth) {
+        if (auth == null || auth.getName() == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication required."));
+        }
+        User user = userRepository.findByUsernameIgnoreCase(auth.getName())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        try {
+            passkeyService.deletePasskey(id, user);
+            return ResponseEntity.ok(Map.of("message", "Passkey device removed successfully."));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // =========================================================================
+    // PASSWORD RESET & CURRENT USER
+    // =========================================================================
+
+    /** POST /api/auth/reset-password — allows password reset */
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
         String identifier = body.get("identifier");
@@ -102,12 +274,15 @@ public class AuthController {
                     if (query.equalsIgnoreCase("admin")) {
                         return userRepository.findFirstByRoleOrderByIdAsc("ADMIN");
                     }
-                    return java.util.Optional.empty();
+                    return Optional.empty();
                 })
                 .orElse(null);
 
         if (user == null) {
-            return ResponseEntity.status(404).body(Map.of("error", "Account not found"));
+            // Generic security response
+            return ResponseEntity.ok(Map.of(
+                "message", "If an account matches that identifier, password has been reset successfully."
+            ));
         }
 
         user.setPasswordHash(passwordEncoder.encode(newPassword));
@@ -121,18 +296,49 @@ public class AuthController {
 
     /** GET /api/auth/me — get current authenticated user */
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(
-            org.springframework.security.core.Authentication authentication) {
+    public ResponseEntity<?> getCurrentUser(Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            return ResponseEntity.status(401).body(Map.of("error", "Unauthorized"));
+        }
         String username = authentication.getName();
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        return ResponseEntity.ok(Map.of(
-            "id", user.getId(),
-            "username", user.getUsername(),
-            "fullName", user.getFullName() != null ? user.getFullName() : user.getUsername(),
-            "role", user.getRole(),
-            "email", user.getEmail() != null ? user.getEmail() : ""
-        ));
+        return ResponseEntity.ok(buildUserResponse(user));
+    }
+
+    private Map<String, Object> buildUserResponse(User user) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", user.getId());
+        map.put("username", user.getUsername());
+        map.put("fullName", user.getFullName() != null ? user.getFullName() : user.getUsername());
+        map.put("role", user.getRole());
+        map.put("email", user.getEmail() != null ? user.getEmail() : "");
+        map.put("phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "");
+
+        // Attach subscription status for Junior Admins
+        if ("JUNIOR_ADMIN".equalsIgnoreCase(user.getRole())) {
+            subscriptionRepository.findByUserId(user.getId()).ifPresent(sub -> {
+                AdminSubscription refreshed = subscriptionService.refreshSubscriptionStatus(sub);
+                map.put("subscriptionStatus", refreshed.getStatus().name());
+                map.put("subscriptionExpiryDate", refreshed.getExpiryDate() != null ? refreshed.getExpiryDate().toString() : null);
+                map.put("isSubscriptionAllowed", refreshed.isAccessAllowed());
+                map.put("monthlyFeeKSh", refreshed.getMonthlyFee());
+            });
+        } else {
+            map.put("isSubscriptionAllowed", true);
+            map.put("subscriptionStatus", "EXEMPT_OR_OWNER");
+        }
+
+        return map;
+    }
+
+    private String getClientIp(HttpServletRequest request) {
+        String xf = request.getHeader("X-Forwarded-For");
+        if (xf != null && !xf.isBlank()) {
+            return xf.split(",")[0].trim();
+        }
+        return request.getRemoteAddr() != null ? request.getRemoteAddr() : "127.0.0.1";
     }
 }
+

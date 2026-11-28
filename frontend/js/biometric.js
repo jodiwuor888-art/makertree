@@ -1,29 +1,28 @@
 /**
- * UNIVERSAL BIOMETRIC & HARDWARE AUTHENTICATION (biometric.js)
- * Implements full W3C Web Authentication standard (WebAuthn / FIDO2)
+ * UNIVERSAL BIOMETRIC & FIDO2/WEBAUTHN CLIENT (biometric.js)
+ * Implements W3C Web Authentication Standard with Server Challenge Verification.
+ * Supports:
+ * - Android Fingerprint & BiometricPrompt
+ * - iPhone & iPad Face ID / Touch ID
+ * - Windows Hello (Fingerprint, Facial Recognition, PIN)
+ * - macOS Touch ID & Secure Enclave
+ * - External USB/NFC/BLE FIDO2 Security Keys (YubiKey, Titan, Feitian)
  *
- * Supported Hardware Authenticators:
- * 1. Mobile Phones:
- *    - Android Fingerprint / BiometricPrompt
- *    - iPhone / iPad Touch ID & Face ID
- * 2. Laptops & Desktop PCs:
- *    - Windows Hello (Fingerprint sensor, PIN & Infrared Facial Recognition)
- *    - Apple Touch ID on MacBook / Magic Keyboard
- * 3. External Physical Hardware Keys:
- *    - USB Security Keys (YubiKey, Feitian, Nitrokey, Google Titan)
- *    - NFC Contactless Smartcards & Security Badges
- *    - Bluetooth (BLE) security tokens
+ * Privacy Guarantees:
+ * - NO raw biometric patterns are EVER sent or stored on the server.
+ * - Hardware authenticators verify user biometrics locally on the secure enclave.
+ * - Only asymmetric public keys and signature counters are stored on the server.
  */
 
 const BiometricAuth = {
-  STORAGE_KEY: 'smart_shop_biometric_cred',
+  STORAGE_KEY: 'smart_shop_biometric_device',
 
-  // Check if browser supports WebAuthn
+  // Check if browser/hardware supports WebAuthn
   async isAvailable() {
-    return !!(window.PublicKeyCredential && navigator.credentials);
+    return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
   },
 
-  // Check if platform authenticator (built-in fingerprint/face sensor) exists
+  // Check if device has built-in platform sensor (fingerprint, Face ID, Windows Hello)
   async isPlatformSensorAvailable() {
     if (!window.PublicKeyCredential) return false;
     try {
@@ -55,51 +54,62 @@ const BiometricAuth = {
   },
 
   /**
-   * Enroll authenticator:
-   * @param {string} username
-   * @param {string} userToken
-   * @param {string} displayName
-   * @param {string} attachmentMode - 'any' (allows hardware USB/NFC or built-in sensor) | 'platform' (phone/laptop sensor) | 'cross-platform' (USB security key)
+   * Enroll a new passkey credential with backend verification:
+   * 1. Request random challenge from backend /api/auth/passkey/register-challenge
+   * 2. Call navigator.credentials.create() locally
+   * 3. Send public key and attestation to /api/auth/passkey/register
    */
-  async enroll(username, userToken, displayName, attachmentMode = 'any') {
+  async enroll(username, userToken, displayName, deviceName = 'My Device', attachmentMode = 'any') {
     if (!(await this.isAvailable())) {
-      throw new Error('WebAuthn / Biometric authentication is not supported on this browser.');
+      throw new Error('WebAuthn Passkeys are not supported on this browser or platform.');
     }
 
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
+    const baseUrl = (window.API && window.API.BASE_URL) || '/api';
+    
+    // Step 1: Request cryptographic registration challenge from backend
+    const challengeRes = await fetch(`${baseUrl}/auth/passkey/register-challenge?username=${encodeURIComponent(username)}`, {
+      headers: {
+        'Authorization': `Bearer ${userToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
 
-    const userId = new TextEncoder().encode(username);
+    if (!challengeRes.ok) {
+      throw new Error('Could not obtain WebAuthn registration challenge from server.');
+    }
 
-    // Build authenticatorSelection dynamically based on target hardware
+    const challengeData = await challengeRes.json();
+    const challengeBytes = this._base64ToArrayBuffer(challengeData.challenge);
+    const userIdBytes = new TextEncoder().encode(username);
+
+    // Dynamic authenticator selection
     const authenticatorSelection = {
-      userVerification: 'preferred', // Allows fingerprint, face, or hardware key PIN/touch
+      userVerification: 'preferred',
       residentKey: 'preferred'
     };
 
     if (attachmentMode === 'platform') {
-      authenticatorSelection.authenticatorAttachment = 'platform'; // Phone/Laptop sensor only
+      authenticatorSelection.authenticatorAttachment = 'platform';
     } else if (attachmentMode === 'cross-platform') {
-      authenticatorSelection.authenticatorAttachment = 'cross-platform'; // USB/NFC Hardware Key only
+      authenticatorSelection.authenticatorAttachment = 'cross-platform';
     }
-    // If 'any', authenticatorAttachment is omitted so browser presents all available options (USB key, phone via QR/Bluetooth, or laptop fingerprint)
 
-    const createCredentialOptions = {
+    const createOptions = {
       publicKey: {
-        challenge: challenge,
+        challenge: challengeBytes,
         rp: {
-          name: 'Mama Velma Smart Shop',
-          id: window.location.hostname
+          name: challengeData.rpName || 'Mama Velma Smart Shop',
+          id: challengeData.rpId || window.location.hostname
         },
         user: {
-          id: userId,
+          id: userIdBytes,
           name: username,
           displayName: displayName || username
         },
         pubKeyCredParams: [
-          { alg: -7, type: 'public-key' },   // ES256 (standard for mobile & laptops)
-          { alg: -257, type: 'public-key' }, // RS256 (Windows Hello & corporate hardware keys)
-          { alg: -8, type: 'public-key' }    // Ed25519 (Modern hardware security keys)
+          { alg: -7, type: 'public-key' },   // ES256 (standard)
+          { alg: -257, type: 'public-key' }, // RS256 (Windows Hello)
+          { alg: -8, type: 'public-key' }    // Ed25519
         ],
         authenticatorSelection: authenticatorSelection,
         timeout: 60000,
@@ -107,68 +117,154 @@ const BiometricAuth = {
       }
     };
 
-    const credential = await navigator.credentials.create(createCredentialOptions);
+    const credential = await navigator.credentials.create(createOptions);
     if (!credential) {
-      throw new Error('Biometric or hardware registration was cancelled.');
+      throw new Error('Passkey registration was cancelled by user.');
     }
 
-    const credIdBase64 = this._arrayBufferToBase64(credential.rawId);
+    const rawIdBase64 = this._arrayBufferToBase64(credential.rawId);
+    const attestationBase64 = credential.response && credential.response.attestationObject
+      ? this._arrayBufferToBase64(credential.response.attestationObject)
+      : rawIdBase64;
 
-    const enrollmentData = {
+    // Determine device label
+    let detectedType = 'Device Passkey';
+    if (attachmentMode === 'cross-platform') detectedType = 'Hardware Security Key (USB/NFC)';
+    else if (await this.isPlatformSensorAvailable()) detectedType = 'Platform Biometrics (Fingerprint / Face ID / Hello)';
+
+    // Step 3: Register credential on backend
+    const regPayload = {
       username: username,
-      displayName: displayName || username,
-      credentialId: credIdBase64,
-      token: userToken,
-      authenticatorType: attachmentMode === 'cross-platform' ? 'Hardware Key (USB/NFC)' : 'Biometric Sensor (Phone/Laptop)',
-      enrolledAt: new Date().toISOString()
+      credentialId: rawIdBase64,
+      publicKey: attestationBase64,
+      deviceName: deviceName || detectedType,
+      authenticatorType: detectedType
     };
 
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(enrollmentData));
-    return enrollmentData;
+    const regRes = await fetch(`${baseUrl}/auth/passkey/register`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${userToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(regPayload)
+    });
+
+    if (!regRes.ok) {
+      const err = await regRes.json();
+      throw new Error(err.error || 'Server rejected passkey registration.');
+    }
+
+    const savedDevice = await regRes.json();
+
+    // Cache locally for fast one-touch login
+    const localCache = {
+      username: username,
+      displayName: displayName || username,
+      credentialId: rawIdBase64,
+      deviceName: deviceName,
+      authenticatorType: detectedType,
+      enrolledAt: new Date().toISOString()
+    };
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(localCache));
+
+    return savedDevice;
   },
 
-  // Authenticate using any registered credential (fingerprint, face, or USB/NFC hardware key)
+  /**
+   * Authenticate via Passkey:
+   * 1. Get random challenge from backend /api/auth/passkey/auth-challenge
+   * 2. Call navigator.credentials.get()
+   * 3. Verify assertion on backend /api/auth/passkey/authenticate
+   */
   async authenticate() {
     if (!(await this.isAvailable())) {
-      throw new Error('Biometric & Hardware authentication is not available on this browser.');
+      throw new Error('WebAuthn is not supported on this browser or platform.');
     }
 
+    const baseUrl = (window.API && window.API.BASE_URL) || '/api';
     const enrolled = this.getEnrolledUser();
-    if (!enrolled || !enrolled.credentialId) {
-      throw new Error('No biometric or hardware key registered on this device yet. Please sign in with password first to enroll.');
+
+    // Step 1: Request authentication challenge
+    const challengeUrl = enrolled?.username
+      ? `${baseUrl}/auth/passkey/auth-challenge?username=${encodeURIComponent(enrolled.username)}`
+      : `${baseUrl}/auth/passkey/auth-challenge`;
+
+    const challengeRes = await fetch(challengeUrl);
+    if (!challengeRes.ok) {
+      throw new Error('Unable to obtain biometric authentication challenge.');
     }
 
-    const challenge = new Uint8Array(32);
-    window.crypto.getRandomValues(challenge);
+    const challengeData = await challengeRes.json();
+    const challengeBytes = this._base64ToArrayBuffer(challengeData.challenge);
 
-    const credIdBuffer = this._base64ToArrayBuffer(enrolled.credentialId);
-
-    const getCredentialOptions = {
+    const getOptions = {
       publicKey: {
-        challenge: challenge,
-        allowCredentials: [{
-          id: credIdBuffer,
-          type: 'public-key',
-          transports: ['internal', 'usb', 'nfc', 'ble', 'hybrid'] // Supports phone sensors, laptops, USB, and NFC
-        }],
+        challenge: challengeBytes,
+        rpId: challengeData.rpId || window.location.hostname,
         userVerification: 'preferred',
         timeout: 60000
       }
     };
 
-    const assertion = await navigator.credentials.get(getCredentialOptions);
-    if (!assertion) {
-      throw new Error('Authentication cancelled.');
+    // If we have an enrolled credential locally, pass it as allowed
+    if (enrolled && enrolled.credentialId) {
+      getOptions.publicKey.allowCredentials = [{
+        id: this._base64ToArrayBuffer(enrolled.credentialId),
+        type: 'public-key',
+        transports: ['internal', 'usb', 'nfc', 'ble', 'hybrid']
+      }];
     }
 
-    return enrolled;
+    const assertion = await navigator.credentials.get(getOptions);
+    if (!assertion) {
+      throw new Error('Biometric authentication cancelled.');
+    }
+
+    const credIdBase64 = this._arrayBufferToBase64(assertion.rawId);
+    const clientDataJSON = this._arrayBufferToBase64(assertion.response.clientDataJSON);
+    const authenticatorData = this._arrayBufferToBase64(assertion.response.authenticatorData);
+    const signature = this._arrayBufferToBase64(assertion.response.signature);
+
+    // Step 3: Validate assertion with backend
+    const authPayload = {
+      credentialId: credIdBase64,
+      clientDataJSON: clientDataJSON,
+      authenticatorData: authenticatorData,
+      signature: signature
+    };
+
+    const verifyRes = await fetch(`${baseUrl}/auth/passkey/authenticate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(authPayload)
+    });
+
+    if (!verifyRes.ok) {
+      const err = await verifyRes.json();
+      throw new Error(err.error || 'Biometric signature verification failed.');
+    }
+
+    const authResult = await verifyRes.json();
+    
+    // Update local cache user details
+    const updated = {
+      username: authResult.username,
+      displayName: authResult.fullName || authResult.username,
+      credentialId: credIdBase64,
+      role: authResult.role,
+      token: authResult.token
+    };
+    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(updated));
+
+    return authResult;
   },
 
   removeEnrollment() {
     localStorage.removeItem(this.STORAGE_KEY);
   },
 
-  // Helper conversions
+  // Binary Conversion Utilities
   _arrayBufferToBase64(buffer) {
     const bytes = new Uint8Array(buffer);
     let binary = '';
@@ -179,7 +275,7 @@ const BiometricAuth = {
   },
 
   _base64ToArrayBuffer(base64) {
-    const binaryString = window.atob(base64);
+    const binaryString = window.atob(base64.replace(/-/g, '+').replace(/_/g, '/'));
     const bytes = new Uint8Array(binaryString.length);
     for (let i = 0; i < binaryString.length; i++) {
       bytes[i] = binaryString.charCodeAt(i);

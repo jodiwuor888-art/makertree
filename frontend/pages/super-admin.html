@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Super Admin • Subscription &amp; Access Control | MAMA VELMA SMART SHOP</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    .super-admin-stat-card {
+      background: var(--navy-surface, #14213D);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .super-admin-stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.25);
+    }
+    .stat-icon-wrapper {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+    }
+    .stat-revenue {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10B981;
+    }
+    .stat-admins {
+      background: rgba(37, 99, 235, 0.15);
+      color: #38BDF8;
+    }
+    .stat-active {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60A5FA;
+    }
+    .stat-expired {
+      background: rgba(239, 68, 68, 0.15);
+      color: #EF4444;
+    }
+    .badge-status-active {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10B981;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 0.76rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 20px;
+    }
+    .badge-status-grace {
+      background: rgba(245, 158, 11, 0.15);
+      color: #F59E0B;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 0.76rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 20px;
+    }
+    .badge-status-expired, .badge-status-suspended {
+      background: rgba(239, 68, 68, 0.15);
+      color: #EF4444;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      font-size: 0.76rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 20px;
+    }
+    .receipt-code {
+      font-family: monospace;
+      font-weight: 700;
+      color: #38BDF8;
+      background: rgba(56, 189, 248, 0.1);
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-person-lines-fill"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="super-admin.html" class="sidebar-link active" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-shield-shaded text-info"></i>
+                <span>Super Admin Portal</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear-fill"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">Master Admin</p>
+          <span class="user-role" id="sidebar-user-role">SUPER_ADMIN</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Super Admin Dashboard</h1>
+          <p>Monthly Junior Admin subscriptions, fee tariffs (KSh), and payment confirmations</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary btn-sm d-flex align-items-center gap-2" onclick="openCreateJuniorAdminModal()">
+          <i class="bi bi-person-plus-fill"></i>
+          <span>Add Junior Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="content-body p-4">
+      <!-- 4 Overview Metric Cards -->
+      <div class="row g-4 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="super-admin-stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small text-uppercase fw-bold">Monthly Revenue</span>
+              <div class="stat-icon-wrapper stat-revenue"><i class="bi bi-cash-stack"></i></div>
+            </div>
+            <h3 class="fw-bold mb-0 text-white" id="stat-revenue-value">KSh 0.00</h3>
+            <small class="text-success"><i class="bi bi-check-circle-fill me-1"></i> Active subscriptions</small>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="super-admin-stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small text-uppercase fw-bold">Junior Admins</span>
+              <div class="stat-icon-wrapper stat-admins"><i class="bi bi-people-fill"></i></div>
+            </div>
+            <h3 class="fw-bold mb-0 text-white" id="stat-junior-admins-value">0</h3>
+            <small class="text-muted">Total managed client accounts</small>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="super-admin-stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small text-uppercase fw-bold">Active Licenses</span>
+              <div class="stat-icon-wrapper stat-active"><i class="bi bi-shield-check"></i></div>
+            </div>
+            <h3 class="fw-bold mb-0 text-white" id="stat-active-subs-value">0</h3>
+            <small class="text-info">Fully paid &amp; operational</small>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="super-admin-stat-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small text-uppercase fw-bold">Expired / Overdue</span>
+              <div class="stat-icon-wrapper stat-expired"><i class="bi bi-exclamation-octagon-fill"></i></div>
+            </div>
+            <h3 class="fw-bold mb-0 text-white" id="stat-expired-subs-value">0</h3>
+            <small class="text-danger">Action required</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Junior Admins Table Card -->
+      <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+        <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-0 text-white fw-bold"><i class="bi bi-person-badge text-info me-2"></i> Junior Admin Accounts &amp; Subscription Tariffs</h5>
+            <small class="text-muted">Set individual monthly prices (e.g. KSh 500, KSh 1,000, KSh 1,500) and verify payments</small>
+          </div>
+          <button class="btn btn-outline-light btn-sm" onclick="loadJuniorAdmins()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-white">
+              <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-4">Admin Name / Username</th>
+                  <th>Contact Info</th>
+                  <th>Assigned Monthly Fee</th>
+                  <th>Status</th>
+                  <th>Expiry Date</th>
+                  <th>Days Left</th>
+                  <th class="text-end pe-4">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="junior-admins-table-body">
+                <tr>
+                  <td colspan="7" class="text-center py-4 text-muted">
+                    <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading Junior Admins...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment History & Generated Receipts -->
+      <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
+        <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-success me-2"></i> Subscription Payment Ledger &amp; Receipts</h5>
+            <small class="text-muted">Complete audit trail of monthly payments, M-Pesa STK push and manual confirmations</small>
+          </div>
+          <button class="btn btn-outline-light btn-sm" onclick="loadPaymentHistory()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-white">
+              <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
+                <tr>
+                  <th class="ps-4">Receipt #</th>
+                  <th>Junior Admin</th>
+                  <th>Amount Paid</th>
+                  <th>Payment Method</th>
+                  <th>Reference / M-Pesa</th>
+                  <th>Confirmed By</th>
+                  <th>Date &amp; Time</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="payments-table-body">
+                <tr>
+                  <td colspan="8" class="text-center py-4 text-muted">Loading payment records...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/super-admin.js"></script>
+
+</body>
+</html>
