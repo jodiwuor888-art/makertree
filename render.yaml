@@ -1,0 +1,39 @@
+services:
+  # ── Spring Boot Backend on Render ──────────────────────────────
+  - type: web
+    name: mama-velma-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/setup/status
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SPRING_DATASOURCE_URL
+        sync: false          # paste your Aiven JDBC URL in Render dashboard
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false          # avnadmin
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false          # your Aiven password
+      - key: SPRING_JPA_HIBERNATE_DDL_AUTO
+        value: update
+      - key: FLYWAY_ENABLED
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true  # Render generates a random secret automatically
+      - key: JWT_EXPIRATION_MS
+        value: "86400000"
+      - key: AI_ENABLED
+        value: "false"
+      - key: GEMINI_API_KEY
+        value: ""
+      - key: IMAGE_STORAGE_PATH
+        value: /app/uploaded-images
+      - key: IMAGE_BASE_URL
+        sync: false          # set to your Render backend URL + /images
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false          # set to your Vercel frontend URL
