@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Shop Stock Management | Dashboard</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <!-- Custom Modular CSS -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <!-- Mobile Sidebar Overlay -->
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <!-- Brand Logo / Shop Identity -->
+      <div class="sidebar-header">
+        <a href="index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Navigation Links -->
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="index.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2-fill"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="pages/settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="pages/login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Bottom Profile -->
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTAINER -->
+  <div class="app-main">
+    <!-- TOP NAVIGATION BAR -->
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle" aria-label="Toggle navigation">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Retail Dashboard</h1>
+          <p id="topbar-shop-name">Smart Duka Retail • Stock & Valuation Overview</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Role Mode Badge -->
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+
+        <!-- Backend Status Indicator Badge -->
+        <span id="backend-status-badge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1">
+          <span class="spinner-grow spinner-grow-sm" style="width: 0.5rem; height: 0.5rem;" role="status"></span>
+          Checking API...
+        </span>
+
+        <!-- Current Date -->
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Loading date...
+        </div>
+
+        <div class="topbar-actions">
+          <a href="pages/record-sale.html" class="btn-header-action">
+            <i class="bi bi-cart-plus"></i>
+            <span>Record Sale</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- DASHBOARD MAIN CONTENT -->
+    <main class="page-container">
+      <!-- Welcome Hero Banner -->
+      <section class="dashboard-hero">
+        <span class="hero-pill">
+          <i class="bi bi-lightning-charge-fill"></i> Real-Time Automated POS Valuation
+        </span>
+        <h2 class="hero-title">Welcome to Smart Shop Stock System</h2>
+        <p class="hero-description">
+          Monitor your inventory levels, unit selling prices, and remaining quantities in Kenyan Shillings (KSh). Every sale automatically deducts from your physical stock.
+        </p>
+        <div class="hero-actions">
+          <a href="pages/record-sale.html" class="hero-btn-primary">
+            <i class="bi bi-cart-check-fill"></i> Record Customer Sale
+          </a>
+          <a href="pages/add-item.html" class="hero-btn-secondary" data-role-require="ADMIN">
+            <i class="bi bi-plus-lg"></i> Register New Item
+          </a>
+          <a href="pages/movements.html" class="hero-btn-secondary">
+            <i class="bi bi-clock-history"></i> Movement Ledger
+          </a>
+        </div>
+      </section>
+
+      <!-- Expiry Warning Banner (Conditional) -->
+      <div id="expiry-dashboard-alert" class="alert alert-warning border-warning-subtle d-flex align-items-center justify-content-between p-3 rounded-4 shadow-sm mb-4 d-none">
+        <div class="d-flex align-items-center gap-3">
+          <div class="fs-3 text-warning">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+          </div>
+          <div>
+            <div class="fw-bold text-navy" id="expiry-alert-title">Stock Expiry Notification</div>
+            <div class="small text-muted" id="expiry-alert-subtitle">Certain items are expired or approaching expiry within 30 days.</div>
+          </div>
+        </div>
+        <a href="pages/expiry.html" class="btn btn-sm btn-warning text-dark fw-bold">View Expiry Ledger</a>
+      </div>
+
+      <!-- 5.1 SUMMARY CARDS (6 Key Cards) -->
+      <section class="metrics-grid">
+        <!-- 1. Total Products -->
+        <div class="metric-card">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-navy">
+              <i class="bi bi-boxes"></i>
+            </div>
+            <span class="metric-tag">Catalog</span>
+          </div>
+          <div>
+            <div class="metric-label">Total Products</div>
+            <div class="metric-value" id="metric-total-products">0</div>
+            <div class="metric-subtitle">Distinct registered items</div>
+          </div>
+        </div>
+
+        <!-- 2. Total Remaining Stock -->
+        <div class="metric-card">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-navy">
+              <i class="bi bi-layers"></i>
+            </div>
+            <span class="metric-tag">Shelves</span>
+          </div>
+          <div>
+            <div class="metric-label">Total Remaining Stock</div>
+            <div class="metric-value" id="metric-remaining-stock">0</div>
+            <div class="metric-subtitle">Physical units available</div>
+          </div>
+        </div>
+
+        <!-- 3. Total Stock Value -->
+        <div class="metric-card card-emerald">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-emerald">
+              <i class="bi bi-cash-stack"></i>
+            </div>
+            <span class="metric-tag text-success">Valuation</span>
+          </div>
+          <div>
+            <div class="metric-label">Total Stock Value</div>
+            <div class="metric-value text-success currency-ksh" id="metric-stock-value">KSh 0.00</div>
+            <div class="metric-subtitle">Σ (Unit Price × Remaining Qty)</div>
+          </div>
+        </div>
+
+        <!-- 4. Today's Sales -->
+        <div class="metric-card card-emerald">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-emerald">
+              <i class="bi bi-graph-up-arrow"></i>
+            </div>
+            <span class="metric-tag text-success">Today</span>
+          </div>
+          <div>
+            <div class="metric-label">Today's Sales Amount</div>
+            <div class="metric-value text-success currency-ksh" id="metric-today-sales">KSh 0.00</div>
+            <div class="metric-subtitle" id="metric-today-qty">0 units sold today</div>
+          </div>
+        </div>
+
+        <!-- 5. Low Stock Items -->
+        <div class="metric-card card-amber">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-amber">
+              <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <span class="metric-tag text-warning">Warning</span>
+          </div>
+          <div>
+            <div class="metric-label">Low Stock Items</div>
+            <div class="metric-value text-warning" id="metric-low-stock">0</div>
+            <div class="metric-subtitle">
+              <a href="pages/low-stock.html" class="text-decoration-none text-muted">View low-stock list →</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Sold-Out Items -->
+        <div class="metric-card card-danger">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-danger">
+              <i class="bi bi-x-circle"></i>
+            </div>
+            <span class="metric-tag text-danger">Sold Out</span>
+          </div>
+          <div>
+            <div class="metric-label">Sold-Out Items</div>
+            <div class="metric-value text-danger" id="metric-sold-out">0</div>
+            <div class="metric-subtitle">Requires immediate restock</div>
+          </div>
+        </div>
+
+        <!-- 7. Outstanding Debts -->
+        <div class="metric-card card-navy">
+          <div class="metric-card-top">
+            <div class="metric-icon-wrap metric-icon-navy">
+              <i class="bi bi-person-lines-fill"></i>
+            </div>
+            <span class="metric-tag">Lending</span>
+          </div>
+          <div>
+            <div class="metric-label">Total Money Owed</div>
+            <div class="metric-value text-warning currency-ksh" id="metric-outstanding-debt">KSh 0.00</div>
+            <div class="metric-subtitle">
+              <a href="pages/debts.html" class="text-decoration-none text-muted">View debt ledger &rarr;</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5.2 CHARTS SECTION (Weekly / Monthly Sales & Category Distribution) -->
+      <section class="charts-row">
+        <!-- Sales Overview Chart with Weekly / Monthly Toggle -->
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-bar-chart-line text-emerald"></i> Sales Overview</h3>
+              <p class="app-card-subtitle">Real-time revenue performance in Kenyan Shillings</p>
+            </div>
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-outline-secondary active" id="btn-chart-7d" onclick="toggleSalesChartRange(7)">7 Days</button>
+              <button type="button" class="btn btn-outline-secondary" id="btn-chart-30d" onclick="toggleSalesChartRange(30)">30 Days</button>
+            </div>
+          </div>
+          <div class="app-card-body">
+            <div class="chart-container-wrap">
+              <canvas id="salesOverviewChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stock Category Distribution Chart -->
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-pie-chart text-emerald"></i> Stock Distribution</h3>
+              <p class="app-card-subtitle">Inventory breakdown by product category</p>
+            </div>
+          </div>
+          <div class="app-card-body">
+            <div class="chart-container-wrap">
+              <canvas id="stockDistributionChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5.3 DASHBOARD BOTTOM GRID: Recent Sales & Best Sellers -->
+      <section class="dashboard-bottom-grid">
+        <!-- Recent Sales Table -->
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-clock-history text-emerald"></i> Recent Transactions</h3>
+              <p class="app-card-subtitle">Latest items sold with automated calculation</p>
+            </div>
+            <a href="pages/sales-history.html" class="btn btn-sm btn-outline-secondary">View All</a>
+          </div>
+          <div class="app-card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" id="recent-sales-table">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-4">Product Name</th>
+                    <th class="text-center">Qty Sold</th>
+                    <th class="text-end">Unit Price</th>
+                    <th class="text-end">Total Amount</th>
+                    <th class="text-center pe-4">Date & Time</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-sales-tbody">
+                  <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">
+                      <i class="bi bi-inbox fs-3 d-block mb-1 text-secondary"></i>
+                      No sales recorded yet. Use <strong>Record Sale</strong> to start.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Best-Selling Products Ranking & Low-Stock Alerts -->
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-star text-warning"></i> Best-Selling Products</h3>
+              <p class="app-card-subtitle">Fast-moving items by units sold</p>
+            </div>
+          </div>
+          <div class="app-card-body p-0">
+            <div id="best-selling-container" class="divide-y p-3">
+              <div class="text-center py-4 text-muted small">
+                No sales transactions yet.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • </p>
+    </footer>
+  </div>
+</div>
+
+<!-- SweetAlert2 JS -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Custom JS Modules -->
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script src="js/dashboard.js"></script>
+
+</body>
+</html>

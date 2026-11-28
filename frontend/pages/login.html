@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In &amp; System Access | MAMA VELMA SMART SHOP</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    body {
+      background-color: #0d1527;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 1rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: absolute;
+      top: -150px;
+      right: -150px;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    body::after {
+      content: '';
+      position: absolute;
+      bottom: -150px;
+      left: -150px;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(30, 58, 138, 0.25) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .login-container {
+      width: 100%;
+      max-width: 460px;
+      position: relative;
+      z-index: 10;
+    }
+
+    .login-brand-card {
+      text-align: center;
+      margin-bottom: 1.75rem;
+    }
+
+    .login-brand-icon {
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      border-radius: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      color: #FFFFFF;
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.35);
+      margin-bottom: 1rem;
+    }
+
+    .login-brand-title {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.2rem;
+    }
+
+    .login-brand-subtitle {
+      font-size: 0.88rem;
+      color: #94a3b8;
+    }
+
+    .auth-card {
+      background: #14213D;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .auth-nav-tabs {
+      display: flex;
+      background: rgba(0, 0, 0, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .auth-nav-btn {
+      flex: 1;
+      padding: 0.9rem 0.5rem;
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .auth-nav-btn.active {
+      color: #10B981;
+      background: rgba(16, 185, 129, 0.08);
+      border-bottom: 2px solid #10B981;
+    }
+
+    .auth-card-body {
+      padding: 2rem 1.75rem;
+    }
+
+    .auth-tab-pane {
+      display: none;
+    }
+
+    .auth-tab-pane.active {
+      display: block;
+    }
+
+    .form-label-auth {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 0.4rem;
+      display: block;
+    }
+
+    .form-control-auth {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 0.7rem 0.9rem;
+      font-size: 0.9rem;
+      transition: all 0.2s ease;
+    }
+
+    .form-control-auth:focus {
+      background: #1e293b;
+      border-color: #10B981;
+      color: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    .form-control-auth::placeholder {
+      color: #64748b;
+    }
+
+    .btn-auth-primary {
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 0.75rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      width: 100%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-auth-primary:hover {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+    }
+
+    .demo-role-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #FFFFFF;
+      margin-bottom: 0.75rem;
+    }
+
+    .demo-role-btn:hover {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: #10B981;
+      transform: translateY(-1px);
+    }
+
+    .demo-role-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .backend-status-pill {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 1.25rem;
+    }
+    .status-online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10B981;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .status-offline {
+      background: rgba(245, 158, 11, 0.15);
+      color: #F59E0B;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-container">
+  <!-- Brand Header -->
+  <div class="login-brand-card">
+    <div class="login-brand-icon">
+      <i class="bi bi-shop"></i>
+    </div>
+    <h1 class="login-brand-title">MAMA VELMA SMART SHOP</h1>
+    <p class="login-brand-subtitle">POS &amp; Stock Management System</p>
+    <div class="text-center">
+      <span id="backend-status-badge" class="backend-status-pill status-offline">
+        <i class="bi bi-circle-fill" style="font-size: 0.5rem;"></i> Checking system...
+      </span>
+    </div>
+  </div>
+
+  <!-- Auth Card -->
+  <div class="auth-card">
+    <div class="auth-nav-tabs">
+      <button class="auth-nav-btn active" id="tab-login-btn" onclick="showAuthTab('login')">
+        <i class="bi bi-box-arrow-in-right"></i> Staff Sign In
+      </button>
+      <button class="auth-nav-btn" id="tab-setup-btn" onclick="showAuthTab('setup')">
+        <i class="bi bi-shield-plus"></i> Admin Registration
+      </button>
+    </div>
+
+    <div class="auth-card-body">
+      <!-- Setup Notice Banner -->
+      <div id="setup-required-notice" class="alert alert-info py-2 px-3 small d-flex align-items-center mb-3 d-none" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); color: #10B981;">
+        <i class="bi bi-shield-lock-fill fs-5 me-2"></i>
+        <div><strong>First-Time System Access:</strong> No administrator is registered yet. Please create your Administrator account below, then sign in.</div>
+      </div>
+
+      <!-- 1. SIGN IN TAB -->
+      <div class="auth-tab-pane active" id="pane-login">
+        <form id="login-form">
+          <div class="mb-3">
+            <label class="form-label-auth" for="login-username">Username or Email</label>
+            <div class="input-group">
+              <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-person"></i></span>
+              <input type="text" id="login-username" class="form-control form-control-auth" placeholder="Enter username or email" required autofocus>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label-auth mb-0" for="login-password">Password</label>
+              <a href="javascript:void(0)" onclick="openResetPasswordModal()" class="text-emerald text-decoration-none small" style="font-size: 0.76rem;">Forgot Password?</a>
+            </div>
+            <div class="input-group">
+              <span class="input-group-text bg-dark border-secondary text-muted"><i class="bi bi-key"></i></span>
+              <input type="password" id="login-password" class="form-control form-control-auth" placeholder="Enter your password" required>
+            </div>
+          </div>
+
+          <!-- Reduced, compact inline error alert -->
+          <div id="login-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; font-size: 0.82rem; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 8px;">
+            <i class="bi bi-exclamation-circle me-1"></i> <span id="login-inline-error-text">Invalid username or password.</span>
+          </div>
+
+          <button type="submit" class="btn-auth-primary" id="btn-login-submit">
+            <i class="bi bi-box-arrow-in-right fs-5"></i>
+            <span>Sign In to POS</span>
+          </button>
+        </form>
+
+        <div class="mt-4 pt-3 text-center border-top border-secondary border-opacity-25" id="login-setup-link-container">
+          <p class="text-muted small mb-0">
+            First time setting up? Switch to the <a href="javascript:void(0)" onclick="showAuthTab('setup')" class="text-emerald text-decoration-none fw-semibold">Admin Registration</a> tab.
+          </p>
+        </div>
+      </div>
+
+      <!-- 2. FIRST-RUN ADMIN SETUP TAB -->
+      <div class="auth-tab-pane" id="pane-setup">
+        <div class="p-2 mb-3 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2);">
+          <small class="text-emerald d-block">
+            <i class="bi bi-info-circle me-1"></i> <strong>Zero Default Password Policy</strong>: No hardcoded credentials exist. Create your primary Administrator account below, then sign in.
+          </small>
+        </div>
+
+        <form id="setup-admin-form">
+          <div class="mb-2">
+            <label class="form-label-auth" for="setup-fullname">Full Name</label>
+            <input type="text" id="setup-fullname" class="form-control form-control-auth" placeholder="e.g. John Kamau" required>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label-auth" for="setup-email">Email Address <span class="text-muted small">(Optional)</span></label>
+            <input type="email" id="setup-email" class="form-control form-control-auth" placeholder="e.g. admin@smartduka.ke">
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label-auth" for="setup-username">Admin Username</label>
+            <input type="text" id="setup-username" class="form-control form-control-auth" placeholder="e.g. admin" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label-auth" for="setup-password">Admin Password (min. 8 characters)</label>
+            <input type="password" id="setup-password" class="form-control form-control-auth" placeholder="Create a secure password" minlength="8" required>
+          </div>
+
+          <button type="submit" class="btn-auth-primary" id="btn-setup-submit">
+            <i class="bi bi-shield-check fs-5"></i>
+            <span>Register Administrator</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="text-center mt-3">
+    <small class="text-muted">© 2026 MAMA VELMA SMART SHOP • POS &amp; Stock Management System</small>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/login.js"></script>
+
+</body>
+</html>

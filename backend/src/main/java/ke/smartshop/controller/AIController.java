@@ -1,0 +1,214 @@
+package ke.smartshop.controller;
+
+import ke.smartshop.entity.Product;
+import ke.smartshop.repository.ProductRepository;
+import ke.smartshop.service.ExternalProductImageService;
+import ke.smartshop.service.GeminiAIService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/ai")
+public class AIController {
+
+    private final GeminiAIService geminiService;
+    private final ExternalProductImageService externalImageService;
+    private final ProductRepository productRepository;
+
+    public AIController(GeminiAIService geminiService,
+                        ExternalProductImageService externalImageService,
+                        ProductRepository productRepository) {
+        this.geminiService = geminiService;
+        this.externalImageService = externalImageService;
+        this.productRepository = productRepository;
+    }
+
+    // =========================================================================
+    // POST /api/ai/detect-product (Comprehensive Auto-Detection Pipeline)
+    // =========================================================================
+    @PostMapping("/detect-product")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> detectProduct(@RequestBody Map<String, String> body) {
+        String productName = body.get("productName");
+
+        if (productName == null || productName.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "productName is required"));
+        }
+
+        // 1. Check for duplicates in DB
+        List<Product> similar = productRepository.findSimilarByName(productName.trim());
+        List<Map<String, Object>> duplicateList = similar.stream()
+                .limit(5)
+                .map(p -> Map.<String, Object>of(
+                        "id", p.getId(),
+                        "name", p.getName(),
+                        "category", p.getCategory() != null ? p.getCategory() : "",
+                        "unitPrice", p.getUnitPrice(),
+                        "remainingQuantity", p.getRemainingQuantity()
+                ))
+                .collect(Collectors.toList());
+
+        // 2. AI Product Analysis (category, subcategory, brand, packagingType, description)
+        Map<String, Object> aiResult = geminiService.analyzeProduct(productName.trim());
+
+        Map<String, Object> response = new HashMap<>();
+        String brand = null;
+        String category = "General";
+
+        if (aiResult != null) {
+            response.putAll(aiResult);
+            brand = (String) aiResult.get("brand");
+            category = (String) aiResult.getOrDefault("suggestedCategory", "General");
+        } else {
+            response.put("suggestedCategory", "General");
+            response.put("subcategory", "General Merchandise");
+            response.put("description", productName + " — retail shop item.");
+            response.put("productType", "Consumer Product");
+            response.put("brand", null);
+            response.put("packagingType", null);
+            response.put("aiAvailable", false);
+        }
+
+        response.put("isDuplicate", !duplicateList.isEmpty());
+        response.put("duplicateProducts", duplicateList);
+        response.put("aiAvailable", geminiService.isAiEnabled());
+
+        // 3. Search trusted external sources for genuine product packaging photo
+        Map<String, Object> imgResult = externalImageService.searchGenuineImage(productName.trim(), brand, category);
+        if (imgResult != null && Boolean.TRUE.equals(imgResult.get("found"))) {
+            response.put("imageFound", true);
+            response.put("imageUrl", imgResult.get("imageUrl"));
+            response.put("imageSource", imgResult.get("source"));
+            response.put("imageType", imgResult.get("sourceType")); // 'RETRIEVED'
+            response.put("imageSourceName", imgResult.get("sourceName"));
+            response.put("imageSourceUrl", imgResult.get("sourceUrl"));
+            response.put("fallbackToAi", false);
+        } else {
+            response.put("imageFound", false);
+            response.put("fallbackToAi", true);
+            response.put("imageMessage", "No genuine external image found. AI illustration available as fallback.");
+        }
+
+        return ResponseEntity.ok(response);
+    }
+
+    // =========================================================================
+    // POST /api/ai/pinterest-search (Direct Pinterest Image Search)
+    // =========================================================================
+    @PostMapping("/pinterest-search")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> pinterestSearch(@RequestBody Map<String, String> body) {
+        String query = body.get("query");
+        if (query == null || query.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "query is required for Pinterest search"));
+        }
+
+        Map<String, Object> result = externalImageService.searchPinterest(query.trim());
+        if (result != null && Boolean.TRUE.equals(result.get("found"))) {
+            return ResponseEntity.ok(result);
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "found", false,
+            "message", "No matching product images found on Pinterest for: " + query
+        ));
+    }
+
+    // =========================================================================
+    // POST /api/ai/pinterest-pin (Resolve & Cache a Pinterest Pin URL)
+    // =========================================================================
+    @PostMapping("/pinterest-pin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> resolvePinterestPin(@RequestBody Map<String, String> body) {
+        String pinUrl = body.get("pinUrl");
+        if (pinUrl == null || pinUrl.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "pinUrl is required"));
+        }
+
+        Map<String, Object> result = externalImageService.fetchPinterestPin(pinUrl.trim());
+        return ResponseEntity.ok(result);
+    }
+
+    // =========================================================================
+    // POST /api/ai/search-image (External Product Image Lookup)
+    // =========================================================================
+    @PostMapping("/search-image")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> searchImage(@RequestBody Map<String, String> body) {
+        String query = body.get("query");
+        String brand = body.get("brand");
+        String category = body.get("category");
+
+        if (query == null || query.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "query is required"));
+        }
+
+        Map<String, Object> result = externalImageService.searchGenuineImage(query.trim(), brand, category);
+        return ResponseEntity.ok(result);
+    }
+
+    // =========================================================================
+    // POST /api/ai/analyze-product
+    // =========================================================================
+    @PostMapping("/analyze-product")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> analyzeProduct(@RequestBody Map<String, String> body) {
+        return detectProduct(body);
+    }
+
+    // =========================================================================
+    // POST /api/ai/generate-image
+    // =========================================================================
+    @PostMapping("/generate-image")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> generateImage(@RequestBody Map<String, String> body) {
+        String productName = body.get("productName");
+        String description = body.getOrDefault("description", "");
+        String style = body.getOrDefault("style", "professional product illustration");
+
+        if (productName == null || productName.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "productName is required"));
+        }
+
+        if (!geminiService.isAiEnabled()) {
+            return ResponseEntity.status(503).body(Map.of(
+                "error", "AI image generation is not configured. Set GEMINI_API_KEY and AI_ENABLED=true in backend environment.",
+                "aiAvailable", false
+            ));
+        }
+
+        String imageBase64 = geminiService.generateProductImage(productName, description, style);
+
+        if (imageBase64 == null) {
+            return ResponseEntity.status(503).body(Map.of(
+                "error", "Image generation failed. Please try again or upload a photo manually.",
+                "aiAvailable", true
+            ));
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "imageBase64", imageBase64,
+            "imageUrl", "",   // base64 inline; no separate URL
+            "source", "AI_GENERATED",
+            "disclaimer", "This is an AI-generated illustration and may not represent the exact product.",
+            "aiAvailable", true
+        ));
+    }
+
+    // =========================================================================
+    // GET /api/ai/status
+    // =========================================================================
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, Object>> aiStatus() {
+        return ResponseEntity.ok(Map.of(
+            "aiEnabled", geminiService.isAiEnabled(),
+            "features", Map.of(
+                "productAnalysis", geminiService.isAiEnabled(),
+                "imageGeneration", geminiService.isAiEnabled()
+            )
+        ));
+    }
+}

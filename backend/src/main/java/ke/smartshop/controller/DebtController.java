@@ -1,0 +1,350 @@
+package ke.smartshop.controller;
+
+import ke.smartshop.entity.*;
+import ke.smartshop.repository.*;
+import ke.smartshop.service.DebtService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/debts")
+public class DebtController {
+
+    private final DebtService debtService;
+    private final DebtRepository debtRepository;
+    private final DebtorRepository debtorRepository;
+    private final DebtPaymentRepository paymentRepository;
+    private final UserRepository userRepository;
+
+    public DebtController(DebtService debtService,
+                          DebtRepository debtRepository,
+                          DebtorRepository debtorRepository,
+                          DebtPaymentRepository paymentRepository,
+                          UserRepository userRepository) {
+        this.debtService = debtService;
+        this.debtRepository = debtRepository;
+        this.debtorRepository = debtorRepository;
+        this.paymentRepository = paymentRepository;
+        this.userRepository = userRepository;
+    }
+
+    // =========================================================================
+    // DASHBOARD & ANALYTICS
+    // =========================================================================
+
+    @GetMapping("/dashboard")
+    public ResponseEntity<Map<String, Object>> getDashboard() {
+        return ResponseEntity.ok(debtService.getDashboardAnalytics());
+    }
+
+    // =========================================================================
+    // DEBTORS ENDPOINTS
+    // =========================================================================
+
+    @GetMapping("/debtors")
+    public ResponseEntity<List<Map<String, Object>>> getDebtors(
+            @RequestParam(required = false) String search) {
+
+        List<Debtor> debtors;
+        if (search != null && !search.isBlank()) {
+            debtors = debtorRepository.searchDebtors(search.trim());
+        } else {
+            debtors = debtorRepository.findByIsActiveTrueOrderByFullNameAsc();
+        }
+
+        List<Map<String, Object>> list = debtors.stream().map(d -> {
+            Map<String, Object> map = debtService.mapDebtor(d);
+            BigDecimal totalOwed = debtRepository.getTotalOwedByDebtor(d.getId());
+            BigDecimal totalPaid = debtRepository.getTotalPaidByDebtor(d.getId());
+            BigDecimal balance = debtRepository.getRemainingBalanceByDebtor(d.getId());
+            map.put("totalOwed", totalOwed);
+            map.put("totalPaid", totalPaid);
+            map.put("currentBalance", balance);
+            return map;
+        }).collect(Collectors.toList());
+
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/debtors/{id}")
+    public ResponseEntity<?> getDebtor(@PathVariable Long id) {
+        return debtorRepository.findById(id)
+                .map(d -> ResponseEntity.ok(debtService.mapDebtor(d)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/debtors")
+    public ResponseEntity<?> createDebtor(@RequestBody Map<String, String> body, Authentication auth) {
+        User creator = resolveUser(auth);
+        String fullName = body.get("fullName");
+        String phone = body.get("phone");
+        String email = body.get("email");
+        String idNumber = body.get("idNumber");
+        String address = body.get("address");
+        String notes = body.get("notes");
+
+        try {
+            Debtor debtor = debtService.registerDebtor(fullName, phone, email, idNumber, address, notes, creator);
+            return ResponseEntity.ok(debtService.mapDebtor(debtor));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/debtors/{id}")
+    public ResponseEntity<?> updateDebtor(@PathVariable Long id, @RequestBody Map<String, String> body, Authentication auth) {
+        User modifier = resolveUser(auth);
+        try {
+            Debtor debtor = debtService.updateDebtor(
+                    id,
+                    body.get("fullName"),
+                    body.get("phone"),
+                    body.get("email"),
+                    body.get("idNumber"),
+                    body.get("address"),
+                    body.get("notes"),
+                    modifier
+            );
+            return ResponseEntity.ok(debtService.mapDebtor(debtor));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/debtors/{id}/statement")
+    public ResponseEntity<?> getDebtorStatement(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(debtService.getDebtorStatement(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    // =========================================================================
+    // DEBTS ENDPOINTS
+    // =========================================================================
+
+    @GetMapping
+    public ResponseEntity<List<Map<String, Object>>> getDebts(
+            @RequestParam(required = false) Long debtorId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String debtType,
+            @RequestParam(required = false) String search) {
+
+        List<Debt> debts;
+
+        if (debtorId != null && debtorId > 0) {
+            debts = debtRepository.findByDebtorIdOrderByCreatedAtDesc(debtorId);
+        } else if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
+            debts = debtRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase());
+        } else if (debtType != null && !debtType.isBlank() && !debtType.equalsIgnoreCase("ALL")) {
+            debts = debtRepository.findByDebtTypeOrderByCreatedAtDesc(debtType.toUpperCase());
+        } else {
+            debts = debtRepository.findAllOrderByCreatedAtDesc();
+        }
+
+        // Recalculate status for overdue dynamic checks
+        debts.forEach(Debt::recalculateStatus);
+
+        if (search != null && !search.isBlank()) {
+            String q = search.trim().toLowerCase();
+            debts = debts.stream().filter(d ->
+                d.getDebtor().getFullName().toLowerCase().contains(q) ||
+                d.getDebtor().getPhone().toLowerCase().contains(q) ||
+                d.getDebtReference().toLowerCase().contains(q) ||
+                d.getReason().toLowerCase().contains(q)
+            ).collect(Collectors.toList());
+        }
+
+        return ResponseEntity.ok(debts.stream().map(debtService::mapDebt).collect(Collectors.toList()));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getDebt(@PathVariable Long id) {
+        return debtRepository.findById(id).map(d -> {
+            d.recalculateStatus();
+            Map<String, Object> map = debtService.mapDebt(d);
+            List<DebtPayment> payments = paymentRepository.findByDebtIdOrderByPaymentDateDescCreatedAtDesc(d.getId());
+            map.put("payments", payments.stream().map(debtService::mapPayment).collect(Collectors.toList()));
+            return ResponseEntity.ok(map);
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping
+    public ResponseEntity<?> recordDebt(@RequestBody Map<String, Object> body, Authentication auth) {
+        User creator = resolveUser(auth);
+
+        try {
+            Long debtorId = getLong(body, "debtorId");
+            String newDebtorName = getString(body, "newDebtorName");
+            String newDebtorPhone = getString(body, "newDebtorPhone");
+            String debtType = getString(body, "debtType");
+            String reason = getString(body, "reason");
+            BigDecimal originalAmount = getBigDecimal(body, "originalAmount");
+
+            LocalDate debtDate = parseDate(getString(body, "debtDate"));
+            LocalDate dueDate = parseDate(getString(body, "dueDate"));
+
+            BigDecimal initialPayment = getBigDecimal(body, "initialPayment");
+            String paymentMethod = getString(body, "paymentMethod");
+            String paymentRef = getString(body, "paymentReference");
+            String notes = getString(body, "notes");
+            Long productId = getLong(body, "productId");
+
+            Debt debt = debtService.recordNewDebt(
+                    debtorId,
+                    newDebtorName,
+                    newDebtorPhone,
+                    debtType,
+                    reason,
+                    originalAmount,
+                    debtDate,
+                    dueDate,
+                    initialPayment,
+                    paymentMethod,
+                    paymentRef,
+                    notes,
+                    productId,
+                    creator
+            );
+
+            return ResponseEntity.ok(debtService.mapDebt(debt));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // =========================================================================
+    // PAYMENTS ENDPOINTS
+    // =========================================================================
+
+    @PostMapping("/payments")
+    public ResponseEntity<?> recordPayment(@RequestBody Map<String, Object> body, Authentication auth) {
+        User receiver = resolveUser(auth);
+
+        try {
+            Long debtId = getLong(body, "debtId");
+            if (debtId == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Valid debtId is required"));
+            }
+
+            BigDecimal amount = getBigDecimal(body, "amount");
+            String paymentMethod = getString(body, "paymentMethod");
+            String paymentReference = getString(body, "paymentReference");
+            LocalDate paymentDate = parseDate(getString(body, "paymentDate"));
+            String notes = getString(body, "notes");
+
+            DebtPayment payment = debtService.recordPayment(
+                    debtId,
+                    amount,
+                    paymentMethod,
+                    paymentReference,
+                    paymentDate,
+                    notes,
+                    receiver
+            );
+
+            return ResponseEntity.ok(debtService.mapPayment(payment));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/payments")
+    public ResponseEntity<List<Map<String, Object>>> getPayments(
+            @RequestParam(required = false) Long debtId,
+            @RequestParam(required = false) Long debtorId) {
+
+        List<DebtPayment> list;
+        if (debtId != null) {
+            list = paymentRepository.findByDebtIdOrderByPaymentDateDescCreatedAtDesc(debtId);
+        } else if (debtorId != null) {
+            list = paymentRepository.findByDebtorIdOrderByPaymentDateDescCreatedAtDesc(debtorId);
+        } else {
+            list = paymentRepository.findAllOrderByCreatedAtDesc();
+        }
+
+        return ResponseEntity.ok(list.stream().map(debtService::mapPayment).collect(Collectors.toList()));
+    }
+
+    @GetMapping("/payments/{id}")
+    public ResponseEntity<?> getPaymentReceipt(@PathVariable Long id) {
+        return paymentRepository.findById(id)
+                .map(p -> ResponseEntity.ok(debtService.mapPayment(p)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // =========================================================================
+    // REMINDERS & OVERDUE
+    // =========================================================================
+
+    @GetMapping("/reminders")
+    public ResponseEntity<Map<String, Object>> getReminders() {
+        LocalDate today = LocalDate.now();
+        LocalDate nextWeek = today.plusDays(7);
+
+        List<Debt> overdue = debtRepository.findOverdueDebts(today);
+        List<Debt> upcoming = debtRepository.findUpcomingDebts(today, nextWeek);
+
+        overdue.forEach(Debt::recalculateStatus);
+        upcoming.forEach(Debt::recalculateStatus);
+
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("overdueDebts", overdue.stream().map(debtService::mapDebt).toList());
+        resp.put("upcomingDebts", upcoming.stream().map(debtService::mapDebt).toList());
+        resp.put("overdueCount", overdue.size());
+        resp.put("upcomingCount", upcoming.size());
+
+        return ResponseEntity.ok(resp);
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+
+    private User resolveUser(Authentication auth) {
+        if (auth != null && auth.getName() != null) {
+            return userRepository.findByUsername(auth.getName()).orElse(null);
+        }
+        return null;
+    }
+
+    private String getString(Map<String, Object> m, String k) {
+        Object v = m.get(k);
+        return v instanceof String s ? (s.isBlank() ? null : s.trim()) : null;
+    }
+
+    private Long getLong(Map<String, Object> m, String k) {
+        Object v = m.get(k);
+        if (v instanceof Number n) return n.longValue();
+        if (v instanceof String s && !s.isBlank()) {
+            try { return Long.parseLong(s.trim()); } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private BigDecimal getBigDecimal(Map<String, Object> m, String k) {
+        Object v = m.get(k);
+        if (v instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        if (v instanceof String s && !s.isBlank()) {
+            try { return new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        }
+        return BigDecimal.ZERO;
+    }
+
+    private LocalDate parseDate(String str) {
+        if (str == null || str.isBlank()) return null;
+        try {
+            return LocalDate.parse(str.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

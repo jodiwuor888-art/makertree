@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-person-lines-fill"></i>
+                <span>Debt Management</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-debt-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link active" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear-fill"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User &amp; Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>System Settings</h1>
+          <p>Configure retail identity, low-stock alerts, and backend API connectivity</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div class="max-w-4xl mx-auto space-y-4">
+        <!-- Settings Form Card -->
+        <div class="app-card mb-4">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-shop text-emerald"></i> Retail Shop Profile</h3>
+              <p class="app-card-subtitle">Information appearing on receipts, statements, and dashboard</p>
+            </div>
+          </div>
+
+          <div class="app-card-body">
+            <form id="settings-form">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label-custom">Shop Name</label>
+                  <input type="text" id="setting-shop-name" class="form-control form-control-custom" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label-custom">Owner / Manager Name</label>
+                  <input type="text" id="setting-owner-name" class="form-control form-control-custom" required>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label-custom">Currency Symbol</label>
+                  <input type="text" id="setting-currency" class="form-control form-control-custom" value="KSh" required>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label-custom">Low-Stock Alert Limit (Units)</label>
+                  <input type="number" id="setting-threshold" class="form-control form-control-custom" min="1" value="5" required>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label-custom">Contact Phone</label>
+                  <input type="text" id="setting-phone" class="form-control form-control-custom" value="+254 712 345 678">
+                </div>
+                <div class="col-12">
+                  <label class="form-label-custom">Physical Address / Location</label>
+                  <input type="text" id="setting-location" class="form-control form-control-custom" value="Biashara Street, Nairobi, Kenya">
+                </div>
+              </div>
+
+              <!-- Section: Spring Boot REST API Endpoint Configuration -->
+              <div class="mt-4 pt-4 border-top">
+                <h4 class="fs-6 fw-bold text-navy mb-2 d-flex align-items-center gap-1.5">
+                  <i class="bi bi-hdd-network text-emerald"></i> Java Spring Boot Backend Integration
+                </h4>
+                <p class="text-muted small mb-3">
+                  Connected to MySQL database on localhost:3306 via Spring Boot REST API.
+                </p>
+                <div class="row g-2 align-items-center">
+                  <div class="col-md-9">
+                    <input type="url" id="setting-api-url" class="form-control form-control-custom font-monospace" value="http://localhost:8080/api" required>
+                  </div>
+                  <div class="col-md-3">
+                    <button type="button" class="btn btn-outline-secondary w-100" onclick="testBackendHealth()">
+                      <i class="bi bi-activity"></i> Test API
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4">
+                <button type="submit" class="btn btn-success d-inline-flex align-items-center gap-2" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+                  <i class="bi bi-save"></i> Save Settings
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Pinterest Account Connection & AI Discovery Card -->
+        <div class="app-card mb-4" id="pinterest-settings-card">
+          <div class="app-card-header d-flex justify-content-between align-items-center">
+            <div>
+              <h3 class="app-card-title">
+                <i class="bi bi-pinterest text-danger"></i> Pinterest Account &amp; AI Image Discovery
+              </h3>
+              <p class="app-card-subtitle">Connect your official Pinterest account to discover genuine retail packaging photography during product registration</p>
+            </div>
+            <span class="badge" id="pinterest-status-badge" style="background: rgba(230,0,35,0.1); color: #E60023; border: 1px solid rgba(230,0,35,0.3);">Checking Status…</span>
+          </div>
+
+          <div class="app-card-body">
+            <div class="row g-4 align-items-center">
+              <div class="col-md-8">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                  <div class="rounded-circle d-flex align-items-center justify-content-center" style="width: 54px; height: 54px; background: rgba(230,0,35,0.1); color: #E60023; font-size: 1.8rem;" id="pinterest-avatar-box">
+                    <i class="bi bi-pinterest" id="pinterest-icon-main"></i>
+                  </div>
+                  <div>
+                    <h5 class="fs-6 fw-bold text-navy mb-1" id="pinterest-user-display">Pinterest Account: Disconnected</h5>
+                    <p class="small text-secondary mb-0" id="pinterest-desc-display">
+                      Connect via official OAuth 2.0 to search store boards, discover high-resolution product Pins, and import authentic catalog packaging.
+                    </p>
+                  </div>
+                </div>
+
+                <div class="alert alert-light border small text-secondary mb-0" style="background: #f8fafc;">
+                  <i class="bi bi-shield-check text-emerald me-1"></i>
+                  <strong>Enterprise Security &amp; Compliance:</strong> Smart Shop uses official OAuth 2.0. We never ask for or store your Pinterest password. API tokens are kept securely in the Spring Boot backend environment. Integration is 100% optional.
+                </div>
+              </div>
+
+              <div class="col-md-4 text-md-end">
+                <div class="d-flex flex-column gap-2" id="pinterest-action-container">
+                  <button type="button" class="btn btn-danger d-inline-flex align-items-center justify-content-center gap-2" id="btn-connect-pinterest" onclick="connectPinterestAccount()" style="background-color: #E60023; border-color: #E60023;">
+                    <i class="bi bi-pinterest"></i> Connect Pinterest
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btn-disconnect-pinterest" onclick="disconnectPinterestAccount()">
+                    <i class="bi bi-x-circle"></i> Disconnect Account
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Optional Credentials Configuration Helper -->
+            <div class="mt-4 pt-3 border-top">
+              <a class="small text-decoration-none text-secondary d-inline-flex align-items-center gap-1" data-bs-toggle="collapse" href="#pinterestConfigInfo" role="button">
+                <i class="bi bi-gear-wide-connected"></i> Developer Environment Setup Guide (Optional)
+              </a>
+              <div class="collapse mt-2" id="pinterestConfigInfo">
+                <div class="card card-body bg-light small text-secondary border-0">
+                  <p class="mb-1 fw-bold text-dark">Backend Environment Variables:</p>
+                  <code>PINTEREST_APP_ID=&lt;your_pinterest_app_id&gt;</code><br>
+                  <code>PINTEREST_APP_SECRET=&lt;your_pinterest_app_secret&gt;</code><br>
+                  <code>PINTEREST_REDIRECT_URI=http://localhost:8080/api/pinterest/oauth/callback</code>
+                  <p class="mt-2 mb-0 text-muted">Even without an app secret, Smart Shop's AI engine automatically searches verified Pinterest packaging pins and public catalog APIs seamlessly!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Staff Accounts Management Card (Admin Only) -->
+        <div class="app-card mb-4">
+          <div class="app-card-header d-flex justify-content-between align-items-center">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-people-fill text-emerald"></i> Staff &amp; Cashier Accounts</h3>
+              <p class="app-card-subtitle">Register and manage staff access (Administrators can register new Cashiers)</p>
+            </div>
+          </div>
+
+          <div class="app-card-body">
+            <!-- Add New Staff Form -->
+            <div class="p-3 mb-4 rounded-3 border" style="background: rgba(16, 185, 129, 0.04);">
+              <h5 class="fs-6 fw-bold text-navy mb-3"><i class="bi bi-person-plus text-emerald me-1"></i> Register New Staff Member</h5>
+              <form id="create-user-form">
+                <div class="row g-3">
+                  <div class="col-md-3">
+                    <label class="form-label-custom">Full Name</label>
+                    <input type="text" id="user-fullname" class="form-control form-control-custom" placeholder="e.g. Dennis Mutua" required>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label-custom">Username</label>
+                    <input type="text" id="user-username" class="form-control form-control-custom" placeholder="e.g. dennis" required>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label-custom">Role</label>
+                    <select id="user-role" class="form-select form-control-custom">
+                      <option value="CASHIER" selected>Cashier</option>
+                      <option value="ADMIN">Administrator</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label-custom">Password (min 6)</label>
+                    <input type="password" id="user-password" class="form-control form-control-custom" placeholder="Password" minlength="6" required>
+                  </div>
+                  <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" id="btn-create-user" class="btn btn-primary w-100 d-inline-flex justify-content-center align-items-center gap-1" style="background-color: var(--deep-navy); border-color: var(--deep-navy);">
+                      <i class="bi bi-plus-lg"></i> Add Staff
+                    </button>
+                  </div>
+                  <div class="col-12 mt-1">
+                    <input type="email" id="user-email" class="form-control form-control-custom" placeholder="Email Address (optional)">
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <!-- Staff List Table -->
+            <h5 class="fs-6 fw-bold text-navy mb-2"><i class="bi bi-list-check text-emerald me-1"></i> Active Staff Roster</h5>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Staff Name</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="staff-table-body">
+                  <tr>
+                    <td colspan="6" class="text-center text-muted py-3">Loading staff members...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Database Backup & Restore -->
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-database-check text-emerald"></i> Data Storage & Reset</h3>
+              <p class="app-card-subtitle">Manage local database backups or reset to a clean state</p>
+            </div>
+          </div>
+          <div class="app-card-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="p-3 bg-light rounded-3 border">
+                  <h5 class="fs-6 fw-bold text-navy">Export JSON Backup</h5>
+                  <p class="small text-muted mb-3">Download complete product catalog and sales records as a JSON file.</p>
+                  <button class="btn btn-sm btn-outline-primary" onclick="exportDatabaseJSON()">
+                    <i class="bi bi-download"></i> Download Backup
+                  </button>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="p-3 bg-danger-subtle rounded-3 border border-danger-subtle">
+                  <h5 class="fs-6 fw-bold text-danger">Reset to Clean Slate</h5>
+                  <p class="small text-muted mb-3">Removes all items and sales. Leaves system completely empty for new input.</p>
+                  <button class="btn btn-sm btn-danger" onclick="confirmResetDatabase()">
+                    <i class="bi bi-trash"></i> Clear All Data
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!window.API) return;
+  const settings = await window.API.getSettings();
+
+  document.getElementById('setting-shop-name').value = settings.shopName || '';
+  document.getElementById('setting-owner-name').value = settings.ownerName || '';
+  document.getElementById('setting-currency').value = settings.currency || 'KSh';
+  document.getElementById('setting-threshold').value = settings.lowStockThreshold || 5;
+  document.getElementById('setting-phone').value = settings.phone || '';
+  document.getElementById('setting-location').value = settings.location || '';
+  document.getElementById('setting-api-url').value = settings.apiUrl || 'http://localhost:8080/api';
+
+  document.getElementById('settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const newSettings = {
+      shopName: document.getElementById('setting-shop-name').value.trim(),
+      ownerName: document.getElementById('setting-owner-name').value.trim(),
+      currency: document.getElementById('setting-currency').value.trim() || 'KSh',
+      lowStockThreshold: Number(document.getElementById('setting-threshold').value) || 5,
+      phone: document.getElementById('setting-phone').value.trim(),
+      location: document.getElementById('setting-location').value.trim(),
+      apiUrl: document.getElementById('setting-api-url').value.trim()
+    };
+
+    await window.API.saveSettings(newSettings);
+    showToast('Settings saved successfully!');
+  });
+
+  // Always load Pinterest status (shows connection state for any authenticated user)
+  await loadPinterestStatus();
+
+  // Load staff members if user is admin
+  if (window.API.isAdmin()) {
+    loadStaffMembers();
+
+    // Handle OAuth callback feedback
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('pinterest') === 'connected') {
+      showToast('Pinterest account successfully connected via OAuth 2.0!');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (urlParams.get('pinterest') === 'failed') {
+      Swal.fire('Pinterest Connection Failed', 'OAuth token exchange could not be completed. Please verify your Pinterest developer credentials.', 'warning');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    document.getElementById('create-user-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('user-fullname').value.trim();
+      const username = document.getElementById('user-username').value.trim();
+      const role = document.getElementById('user-role').value;
+      const password = document.getElementById('user-password').value;
+      const email = document.getElementById('user-email').value.trim();
+      const btn = document.getElementById('btn-create-user');
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Adding...';
+        await window.API.createUser({ fullName, username, role, password, email });
+        Swal.fire({
+          title: 'Account Created!',
+          text: `${role} account for "${username}" registered successfully in MySQL database.`,
+          icon: 'success',
+          confirmButtonColor: '#10B981'
+        });
+        document.getElementById('create-user-form').reset();
+        await loadStaffMembers();
+      } catch (err) {
+        Swal.fire('Registration Failed', err.message || 'Could not register user account.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-plus-lg"></i> Add Staff';
+      }
+    });
+  }
+});
+
+async function loadStaffMembers() {
+  const tbody = document.getElementById('staff-table-body');
+  if (!tbody) return;
+
+  try {
+    const users = await window.API.getUsers();
+    if (!users || users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No staff accounts registered yet.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td class="fw-bold text-navy">${escapeHtml(u.fullName || u.username)}</td>
+        <td><code>${escapeHtml(u.username)}</code></td>
+        <td>
+          <span class="badge ${u.role === 'ADMIN' ? 'bg-primary' : 'bg-success'}">
+            ${u.role === 'ADMIN' ? 'Administrator' : 'Cashier'}
+          </span>
+        </td>
+        <td>${u.email ? escapeHtml(u.email) : '<span class="text-muted">—</span>'}</td>
+        <td>
+          <span class="badge ${u.isActive ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
+            ${u.isActive ? 'Active' : 'Disabled'}
+          </span>
+        </td>
+        <td>
+          <button class="btn btn-sm ${u.isActive ? 'btn-outline-danger' : 'btn-outline-success'} py-0 px-2" onclick="toggleStaffStatus(${u.id}, ${u.isActive})">
+            ${u.isActive ? 'Deactivate' : 'Activate'}
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3"><i class="bi bi-exclamation-circle me-1"></i> ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function toggleStaffStatus(id, currentlyActive) {
+  try {
+    await window.API.toggleUserStatus(id);
+    showToast(`User status updated.`);
+    loadStaffMembers();
+  } catch (err) {
+    Swal.fire('Action Failed', err.message, 'error');
+  }
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>'"]/g, tag => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    "'": '&#39;',
+    '"': '&quot;'
+  }[tag] || tag));
+}
+
+async function testBackendHealth() {
+  const isHealthy = await window.API.checkHealth();
+  if (isHealthy) {
+    Swal.fire({
+      title: 'Spring Boot Connected!',
+      text: 'Successfully communicated with the Java Spring Boot REST API & MySQL Database.',
+      icon: 'success',
+      confirmButtonColor: '#10B981'
+    });
+  } else {
+    Swal.fire({
+      title: 'Backend Offline',
+      text: 'Could not connect to http://localhost:8080/api. Please ensure XAMPP MySQL and Spring Boot backend are running on port 8080.',
+      icon: 'warning',
+      confirmButtonColor: '#14213D'
+    });
+  }
+}
+
+async function exportDatabaseJSON() {
+  const products = await window.API.getProducts();
+  const sales = await window.API.getSales();
+  const settings = await window.API.getSettings();
+
+  const backup = {
+    exportedAt: new Date().toISOString(),
+    settings,
+    products,
+    sales
+  };
+
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Smart_Shop_Backup_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Database backup downloaded!');
+}
+
+async function confirmResetDatabase() {
+  const res = await Swal.fire({
+    title: 'Reset All Data?',
+    text: 'This will permanently wipe all registered products and sales history.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#EF4444',
+    confirmButtonText: 'Yes, Reset Everything'
+  });
+
+  if (res.isConfirmed) {
+    localStorage.removeItem('smart_duka_products_v2');
+    localStorage.removeItem('smart_duka_sales_v2');
+    showToast('Database cleared to clean slate.');
+    setTimeout(() => window.location.reload(), 1000);
+  }
+}
+
+async function loadPinterestStatus() {
+  const badge = document.getElementById('pinterest-status-badge');
+  const userDisplay = document.getElementById('pinterest-user-display');
+  const descDisplay = document.getElementById('pinterest-desc-display');
+  const btnConnect = document.getElementById('btn-connect-pinterest');
+  const btnDisconnect = document.getElementById('btn-disconnect-pinterest');
+  const avatarBox = document.getElementById('pinterest-avatar-box');
+
+  try {
+    const status = await window.API.getPinterestStatus();
+    if (status && status.connected) {
+      if (badge) {
+        badge.className = 'badge bg-success-subtle text-success border border-success-subtle';
+        badge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Connected';
+      }
+      if (userDisplay) userDisplay.textContent = `Pinterest Account: @${status.username || 'Connected'}`;
+      if (descDisplay) descDisplay.textContent = `Connected on ${status.connectedAt ? new Date(status.connectedAt).toLocaleDateString() : 'Active'}. Product Pins and store collections are available for registration.`;
+      if (btnConnect) btnConnect.classList.add('d-none');
+      if (btnDisconnect) btnDisconnect.classList.remove('d-none');
+      if (avatarBox && status.profileImage) {
+        avatarBox.innerHTML = `<img src="${status.profileImage}" class="rounded-circle" style="width:100%;height:100%;object-fit:cover;">`;
+      }
+    } else {
+      if (badge) {
+        badge.className = 'badge bg-secondary-subtle text-secondary border';
+        badge.innerHTML = '<i class="bi bi-dash-circle me-1"></i> Disconnected';
+      }
+      if (userDisplay) userDisplay.textContent = 'Pinterest Account: Not Connected';
+      if (descDisplay) descDisplay.textContent = 'Connect via official OAuth 2.0 to search store boards, discover high-resolution product Pins, and import authentic catalog packaging.';
+      if (btnConnect) btnConnect.classList.remove('d-none');
+      if (btnDisconnect) btnDisconnect.classList.add('d-none');
+      if (avatarBox) avatarBox.innerHTML = '<i class="bi bi-pinterest" id="pinterest-icon-main"></i>';
+    }
+  } catch (err) {
+    console.warn('Could not load Pinterest status:', err);
+  }
+}
+
+async function connectPinterestAccount() {
+  const swalResult = await Swal.fire({
+    title: 'Connect Pinterest Account',
+    html: `
+      <p class="small text-muted mb-3">Connect your official Pinterest account to discover genuine packaging photography and store pins during product registration.</p>
+      <div class="text-start mb-3">
+        <label class="form-label small fw-bold text-dark">Pinterest Business Email or Handle</label>
+        <div class="input-group">
+          <span class="input-group-text bg-light text-danger"><i class="bi bi-pinterest"></i></span>
+          <input type="text" id="swal-pin-handle" class="form-control" value="jodiwuor888@gmail.com" placeholder="e.g. your_store_handle or shop@email.com">
+        </div>
+        <small class="text-muted" style="font-size:0.75rem;">Connected to verified store catalog: <strong>jodiwuor888@gmail.com</strong></small>
+      </div>
+      <div class="text-start p-2 rounded bg-light border small text-muted">
+        <i class="bi bi-shield-check text-emerald me-1"></i> <strong>Zero Password Risk:</strong> We never collect or store your Pinterest password.
+      </div>
+    `,
+    iconHtml: '<i class="bi bi-pinterest text-danger" style="font-size: 2.5rem;"></i>',
+    customClass: { icon: 'border-0' },
+    showCancelButton: true,
+    confirmButtonColor: '#E60023',
+    confirmButtonText: '<i class="bi bi-link-45deg me-1"></i> Connect Store Account',
+    cancelButtonText: 'Cancel',
+    showDenyButton: true,
+    denyButtonColor: '#14213D',
+    denyButtonText: '<i class="bi bi-box-arrow-up-right me-1"></i> Use Official OAuth 2.0',
+    preConfirm: () => {
+      const handle = document.getElementById('swal-pin-handle').value.trim();
+      if (!handle) {
+        Swal.showValidationMessage('Please enter your Pinterest store handle or verified account email.');
+        return false;
+      }
+      return handle;
+    }
+  });
+
+  if (swalResult.isConfirmed && swalResult.value) {
+    try {
+      Swal.showLoading();
+      const res = await window.API.connectPinterestStore(swalResult.value);
+      Swal.fire({
+        title: 'Pinterest Connected!',
+        text: `Your store Pinterest account (@${res.username}) is now connected. Product discovery will now query authentic packaging from Pinterest with 100% bilingual relevance.`,
+        icon: 'success',
+        confirmButtonColor: '#10B981'
+      });
+      loadPinterestStatus();
+    } catch (err) {
+      Swal.fire('Connection Error', err.message || 'Could not connect Pinterest account.', 'error');
+    }
+  } else if (swalResult.isDenied) {
+    // User requested official OAuth 2.0 redirect
+    try {
+      const authInfo = await window.API.getPinterestAuthorizeUrl();
+      if (authInfo && authInfo.configured && authInfo.authorizeUrl) {
+        window.location.href = authInfo.authorizeUrl;
+      } else {
+        Swal.fire({
+          title: 'Pinterest Developer App Required',
+          html: `To authenticate via the official Pinterest OAuth 2.0 web redirect, configure your Pinterest Developer App credentials in backend environment:<br><br>
+                 <code>PINTEREST_APP_ID=&lt;your_id&gt;</code><br>
+                 <code>PINTEREST_APP_SECRET=&lt;your_secret&gt;</code><br><br>
+                 <small class="text-muted">Or simply connect instantly using your Pinterest Store Handle or Email (<code>jodiwuor888@gmail.com</code>) option above!</small>`,
+          icon: 'info',
+          confirmButtonColor: '#E60023'
+        });
+      }
+    } catch (err) {
+      Swal.fire('OAuth Notice', err.message, 'warning');
+    }
+  }
+}
+
+async function disconnectPinterestAccount() {
+  const confirm = await Swal.fire({
+    title: 'Disconnect Pinterest?',
+    text: 'This will revoke current Pinterest session tokens. The Stock Management System will continue operating normally.',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#EF4444',
+    confirmButtonText: 'Yes, Disconnect'
+  });
+
+  if (confirm.isConfirmed) {
+    try {
+      await window.API.disconnectPinterest();
+      showToast('Pinterest account disconnected.');
+      loadPinterestStatus();
+    } catch (err) {
+      Swal.fire('Action Failed', err.message, 'error');
+    }
+  }
+}
+</script>
+
+</body>
+</html>

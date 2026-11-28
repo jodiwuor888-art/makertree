@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock Movement History | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/stock.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-person-lines-fill"></i>
+                <span>Debt Management</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-debt-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Stock Movement Audit Ledger</h1>
+          <p>Complete historical trace of every product stock increment, deduction, and adjustment</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1" onclick="exportMovementsCSV()">
+            <i class="bi bi-download"></i>
+            <span>Export CSV</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <!-- Search & Filters -->
+      <section class="stock-controls-bar">
+        <div class="stock-search-wrap">
+          <i class="bi bi-search"></i>
+          <input type="text" id="mov-search-input" class="stock-search-input" placeholder="Search by product name, reason, or user...">
+        </div>
+
+        <div class="stock-filters-wrap">
+          <!-- Movement Type Filter -->
+          <select id="mov-type-filter" class="filter-select">
+            <option value="ALL">All Movement Types</option>
+            <option value="INITIAL_REGISTRATION">Initial Registration</option>
+            <option value="REPLENISHMENT">Replenishment (+Stock)</option>
+            <option value="SALE">Sale (-Stock)</option>
+            <option value="SALE_REVERSAL">Sale Reversal (+Stock)</option>
+            <option value="ADJUSTMENT">Manual Adjustment</option>
+            <option value="CUSTOMER_RETURN">Customer Return (+Stock)</option>
+            <option value="DAMAGED">Damaged Stock Removal</option>
+            <option value="EXPIRED">Expired Stock Removal</option>
+          </select>
+
+          <!-- Date Filter -->
+          <input type="date" id="mov-date-filter" class="filter-select" title="Filter by specific date">
+
+          <button class="btn btn-outline-secondary" onclick="resetMovementFilters()">Reset</button>
+        </div>
+      </section>
+
+      <!-- Movement Table Card -->
+      <div class="table-responsive-custom">
+        <table class="stock-table" id="movements-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">#</th>
+              <th>Date & Time</th>
+              <th>Product Name</th>
+              <th class="text-center">Movement Type</th>
+              <th class="text-center">Qty Affected</th>
+              <th class="text-center">Previous Qty</th>
+              <th class="text-center">New Qty</th>
+              <th>Reason / Reference</th>
+              <th>User</th>
+            </tr>
+          </thead>
+          <tbody id="movements-tbody">
+            <tr>
+              <td colspan="9" class="text-center py-5 text-muted">
+                <i class="bi bi-clock-history fs-2 text-secondary d-block mb-2"></i>
+                Loading movement audit records...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+
+<script>
+let allMovements = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadMovementsData();
+  document.getElementById('mov-search-input')?.addEventListener('input', renderMovements);
+  document.getElementById('mov-type-filter')?.addEventListener('change', renderMovements);
+  document.getElementById('mov-date-filter')?.addEventListener('change', renderMovements);
+});
+
+async function loadMovementsData() {
+  if (!window.API) return;
+  allMovements = await window.API.getStockMovements();
+  renderMovements();
+}
+
+function renderMovements() {
+  const query = (document.getElementById('mov-search-input')?.value || '').toLowerCase().trim();
+  const typeFilter = document.getElementById('mov-type-filter')?.value || 'ALL';
+  const dateFilter = document.getElementById('mov-date-filter')?.value;
+
+  const filtered = allMovements.filter((m) => {
+    if (query) {
+      const matchProd = m.productName.toLowerCase().includes(query);
+      const matchReason = (m.reason || '').toLowerCase().includes(query);
+      const matchUser = (m.responsibleUser || '').toLowerCase().includes(query);
+      if (!matchProd && !matchReason && !matchUser) return false;
+    }
+    if (typeFilter !== 'ALL' && m.movementType !== typeFilter) return false;
+    if (dateFilter && m.date !== dateFilter) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('movements-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="9" class="text-center py-5 text-muted">
+          <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+          No stock movements match the selected filters.
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((m, idx) => {
+    let typeBadge = '';
+    let qtySign = m.quantityAffected > 0 ? `+${m.quantityAffected}` : `${m.quantityAffected}`;
+    let qtyColor = 'text-navy';
+
+    switch (m.movementType) {
+      case 'INITIAL_REGISTRATION':
+        typeBadge = '<span class="badge bg-primary-subtle text-primary border border-primary-subtle">INITIAL</span>';
+        qtyColor = 'text-primary';
+        break;
+      case 'REPLENISHMENT':
+        typeBadge = '<span class="badge bg-success-subtle text-success border border-success-subtle">RESTOCK</span>';
+        qtyColor = 'text-success';
+        break;
+      case 'SALE':
+        typeBadge = '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">SALE</span>';
+        qtyColor = 'text-danger';
+        break;
+      case 'SALE_REVERSAL':
+        typeBadge = '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">REVERSAL</span>';
+        qtyColor = 'text-success';
+        break;
+      case 'ADJUSTMENT':
+        typeBadge = '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">ADJUSTMENT</span>';
+        qtyColor = m.quantityAffected >= 0 ? 'text-success' : 'text-danger';
+        break;
+      case 'CUSTOMER_RETURN':
+        typeBadge = '<span class="badge bg-info-subtle text-info border border-info-subtle">RETURN</span>';
+        qtyColor = 'text-success';
+        break;
+      case 'DAMAGED':
+        typeBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">DAMAGED</span>';
+        qtyColor = 'text-danger';
+        break;
+      case 'EXPIRED':
+        typeBadge = '<span class="badge bg-danger text-white">EXPIRED</span>';
+        qtyColor = 'text-danger';
+        break;
+      default:
+        typeBadge = `<span class="badge bg-light text-dark">${m.movementType}</span>`;
+    }
+
+    return `
+      <tr>
+        <td class="text-muted small">${idx + 1}</td>
+        <td>
+          <div class="fw-bold text-navy">${formatDate(m.date)}</div>
+          <small class="text-muted font-monospace">${m.time || ''}</small>
+        </td>
+        <td class="fw-bold text-navy">${m.productName}</td>
+        <td class="text-center">${typeBadge}</td>
+        <td class="text-center fw-bold fs-6 ${qtyColor}">${qtySign}</td>
+        <td class="text-center text-muted">${m.previousQuantity}</td>
+        <td class="text-center fw-bold text-navy">${m.newQuantity}</td>
+        <td class="small text-muted">${m.reason || '—'}</td>
+        <td class="small fw-semibold text-secondary">${m.responsibleUser || 'System'}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function resetMovementFilters() {
+  document.getElementById('mov-search-input').value = '';
+  document.getElementById('mov-type-filter').value = 'ALL';
+  document.getElementById('mov-date-filter').value = '';
+  renderMovements();
+}
+
+function exportMovementsCSV() {
+  if (allMovements.length === 0) {
+    showToast('No movements to export!', 'info');
+    return;
+  }
+  const headers = ['ID', 'Date', 'Time', 'Product Name', 'Movement Type', 'Quantity Affected', 'Previous Qty', 'New Qty', 'Reason', 'User'];
+  const rows = allMovements.map((m) => [
+    m.id,
+    m.date,
+    m.time,
+    `"${m.productName.replace(/"/g, '""')}"`,
+    m.movementType,
+    m.quantityAffected,
+    m.previousQuantity,
+    m.newQuantity,
+    `"${(m.reason || '').replace(/"/g, '""')}"`,
+    `"${(m.responsibleUser || '').replace(/"/g, '""')}"`
+  ]);
+
+  const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encoded = encodeURI(csv);
+  const a = document.createElement('a');
+  a.href = encoded;
+  a.download = `Stock_Movements_${new Date().toISOString().split('T')[0]}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast('Movements exported to CSV!');
+}
+</script>
+
+</body>
+</html>

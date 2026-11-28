@@ -1,0 +1,41 @@
+# ============================================================
+# Mama Velma Smart Shop — .gitignore
+# ============================================================
+
+# ── Secrets (NEVER commit) ───────────────────────────────────
+.env
+.env.local
+.env.production
+*.env.local
+*.env.production
+# Keep .env.template — it has no real secrets, only placeholders
+
+# ── Java / Maven build outputs ───────────────────────────────
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# ── Node / Frontend build ────────────────────────────────────
+node_modules/
+dist/
+.cache/
+
+# ── Uploaded images (user data, not code) ────────────────────
+uploaded-images/
+
+# ── OS / Editor metadata ─────────────────────────────────────
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+
+# ── IntelliJ / Eclipse ───────────────────────────────────────
+.classpath
+.project
+.settings/
+.factorypath

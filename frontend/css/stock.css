@@ -1,0 +1,448 @@
+/* ==========================================================================
+   STOCK & INVENTORY MANAGEMENT STYLES
+   Data Tables, Filters, Actions, Status Badges
+   ========================================================================== */
+
+/* ==========================================================================
+   INVENTORY MANAGEMENT — SECTION BANNER
+   Bold header that makes the section identity always visible
+   ========================================================================== */
+
+.inventory-section-banner {
+  background: linear-gradient(135deg, var(--primary-navy) 0%, var(--navy-light) 100%);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: #FFFFFF;
+  box-shadow: 0 4px 20px rgba(20, 33, 61, 0.18);
+}
+
+.inventory-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.inventory-banner-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  color: var(--emerald-green);
+  flex-shrink: 0;
+}
+
+.inventory-banner-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin: 0 0 0.2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.inventory-banner-sub {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.inventory-banner-right {
+  display: flex;
+  align-items: center;
+}
+
+.inventory-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: var(--emerald-green);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+/* ==========================================================================
+   INVENTORY STAT CARDS (3 up — Total Worth | Total Units | Items Filtered)
+   ========================================================================== */
+
+.inv-stat-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.1rem;
+  padding: 1.4rem 1.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  box-shadow: var(--shadow-card);
+  transition: box-shadow var(--transition-fast), transform var(--transition-fast);
+  height: 100%;
+}
+
+.inv-stat-card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.inv-stat-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+
+.inv-stat-card--green .inv-stat-icon {
+  background: var(--emerald-light);
+  color: var(--emerald-green);
+}
+
+.inv-stat-card--navy .inv-stat-icon {
+  background: #EFF6FF;
+  color: #2563EB;
+}
+
+.inv-stat-card--amber .inv-stat-icon {
+  background: var(--warning-light);
+  color: #D97706;
+}
+
+.inv-stat-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.inv-stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted-text);
+  margin-bottom: 0.3rem;
+}
+
+.inv-stat-value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--primary-navy);
+  line-height: 1.1;
+  margin-bottom: 0.25rem;
+}
+
+.inv-stat-card--green .inv-stat-value {
+  color: #065F46;
+}
+
+.inv-stat-card--navy .inv-stat-value {
+  color: #1E40AF;
+}
+
+.inv-stat-card--amber .inv-stat-value {
+  color: #92400E;
+}
+
+.inv-stat-hint {
+  font-size: 0.74rem;
+  color: var(--muted-text);
+  font-weight: 500;
+}
+
+/* Table section label */
+.table-section-label {
+  display: flex;
+  align-items: center;
+}
+
+/* ==========================================================================
+   TOP FILTER / SEARCH BAR
+   ========================================================================== */
+
+.stock-controls-bar {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.stock-search-wrap {
+  flex: 1;
+  min-width: 250px;
+  position: relative;
+}
+
+.stock-search-wrap i {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-text);
+  font-size: 1rem;
+}
+
+.stock-search-input {
+  width: 100%;
+  padding: 0.65rem 1rem 0.65rem 2.6rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--soft-bg);
+  font-size: 0.88rem;
+  color: var(--main-text);
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.stock-search-input:focus {
+  background: #FFFFFF;
+  border-color: var(--emerald-green);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.stock-filters-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.filter-select {
+  padding: 0.65rem 2.2rem 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background-color: var(--soft-bg);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--main-text);
+  outline: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.filter-select:focus {
+  border-color: var(--emerald-green);
+  background-color: #FFFFFF;
+}
+
+/* Category Filter Pills */
+.category-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.cat-pill {
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  color: var(--muted-text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.cat-pill:hover,
+.cat-pill.active {
+  background: var(--primary-navy);
+  color: #FFFFFF;
+  border-color: var(--primary-navy);
+}
+
+/* ==========================================================================
+   STOCK TABLE STYLING
+   ========================================================================== */
+
+.table-responsive-custom {
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  box-shadow: var(--shadow-card);
+}
+
+.stock-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.stock-table thead {
+  background: #F8FAFC;
+}
+
+.stock-table th {
+  padding: 1rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-text);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.stock-table td {
+  padding: 1rem 1.25rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--main-text);
+  transition: background-color var(--transition-fast);
+}
+
+.stock-table tbody tr:hover td {
+  background-color: rgba(245, 247, 250, 0.8);
+}
+
+.stock-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Neatly Aligned Numerical Values */
+.align-number {
+  text-align: right;
+  font-family: inherit;
+  font-weight: 700;
+}
+
+.stock-qty-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+  font-size: 0.85rem;
+  background: var(--soft-bg);
+  color: var(--primary-navy);
+}
+
+/* Action Buttons in Table */
+.action-btn-group {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.btn-table-action {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  color: var(--muted-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-decoration: none;
+}
+
+.btn-table-action:hover {
+  background: var(--soft-bg);
+  color: var(--primary-navy);
+  border-color: #CBD5E1;
+}
+
+.btn-table-action.btn-sell {
+  background: var(--emerald-light);
+  color: var(--emerald-green);
+  border-color: #A7F3D0;
+  width: auto;
+  padding: 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.btn-table-action.btn-sell:hover {
+  background: var(--emerald-green);
+  color: #FFFFFF;
+}
+
+.btn-table-action.btn-delete:hover {
+  background: var(--danger-light);
+  color: var(--danger-red);
+  border-color: #FECACA;
+}
+
+/* Pagination Bar */
+.table-pagination-bar {
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border-color);
+  background: #FFFFFF;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pagination-info {
+  font-size: 0.8rem;
+  color: var(--muted-text);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.page-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  color: var(--muted-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.page-btn:hover:not(:disabled) {
+  background: var(--soft-bg);
+  color: var(--primary-navy);
+}
+
+.page-btn.active {
+  background: var(--emerald-green);
+  color: #FFFFFF;
+  border-color: var(--emerald-green);
+}
+
+.page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -1,0 +1,46 @@
+package ke.smartshop.repository;
+
+import ke.smartshop.entity.Debt;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+@Repository
+public interface DebtRepository extends JpaRepository<Debt, Long> {
+
+    List<Debt> findByDebtorIdOrderByCreatedAtDesc(Long debtorId);
+
+    List<Debt> findByStatusOrderByCreatedAtDesc(String status);
+
+    List<Debt> findByDebtTypeOrderByCreatedAtDesc(String debtType);
+
+    @Query("SELECT d FROM Debt d ORDER BY d.createdAt DESC")
+    List<Debt> findAllOrderByCreatedAtDesc();
+
+    @Query("SELECT d FROM Debt d WHERE d.dueDate IS NOT NULL AND d.dueDate < :today AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
+    List<Debt> findOverdueDebts(@Param("today") LocalDate today);
+
+    @Query("SELECT d FROM Debt d WHERE d.dueDate IS NOT NULL AND d.dueDate >= :start AND d.dueDate <= :end AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
+    List<Debt> findUpcomingDebts(@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    @Query("SELECT COALESCE(SUM(d.remainingBalance), 0) FROM Debt d")
+    BigDecimal getTotalOutstandingBalance();
+
+    @Query("SELECT COALESCE(SUM(d.originalAmount), 0) FROM Debt d WHERE d.debtor.id = :debtorId")
+    BigDecimal getTotalOwedByDebtor(@Param("debtorId") Long debtorId);
+
+    @Query("SELECT COALESCE(SUM(d.amountPaid), 0) FROM Debt d WHERE d.debtor.id = :debtorId")
+    BigDecimal getTotalPaidByDebtor(@Param("debtorId") Long debtorId);
+
+    @Query("SELECT COALESCE(SUM(d.remainingBalance), 0) FROM Debt d WHERE d.debtor.id = :debtorId")
+    BigDecimal getRemainingBalanceByDebtor(@Param("debtorId") Long debtorId);
+
+    long countByStatus(String status);
+
+    @Query("SELECT COUNT(DISTINCT d.debtor.id) FROM Debt d WHERE d.remainingBalance > 0")
+    long countActiveDebtors();
+}

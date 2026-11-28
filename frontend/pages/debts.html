@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debt Management & Money Lending | Smart Shop</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/stock.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    /* Redesigned Debt Banner & Controlled Button Layout */
+    .debt-banner-redesign {
+      background: linear-gradient(135deg, var(--primary-navy, #14213D) 0%, #1e293b 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-lg, 16px);
+      padding: 1.5rem 1.75rem;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 20px rgba(20, 33, 61, 0.2);
+    }
+    .debt-banner-header-content {
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+      flex: 1 1 520px;
+      min-width: 0;
+    }
+    .debt-banner-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #38BDF8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      flex-shrink: 0;
+    }
+    .debt-banner-text {
+      min-width: 0;
+    }
+    .debt-banner-text h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin: 0 0 0.25rem;
+      letter-spacing: -0.01em;
+    }
+    .debt-banner-text p {
+      font-size: 0.82rem;
+      color: #CBD5E1;
+      margin: 0;
+      line-height: 1.4;
+    }
+    .debt-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .btn-debt-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1.25rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 10px;
+      min-height: 44px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn-debt-new {
+      background: #2563EB;
+      color: #FFFFFF;
+      border: 1.5px solid #2563EB;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    }
+    .btn-debt-new:hover,
+    .btn-debt-new:focus {
+      background: #1D4ED8;
+      border-color: #1D4ED8;
+      color: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.5);
+    }
+    .btn-debt-new i {
+      font-size: 1.1rem;
+    }
+    .btn-debt-register {
+      background: #FFFFFF;
+      color: var(--primary-navy, #14213D);
+      border: 1.5px solid #FFFFFF;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .btn-debt-register:hover,
+    .btn-debt-register:focus {
+      background: #F8FAFC;
+      color: #0F172A;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    }
+    .btn-debt-register i {
+      color: #2563EB;
+      font-size: 1.1rem;
+    }
+    .btn-debt-payment {
+      background: var(--emerald-green, #10B981);
+      color: #FFFFFF;
+      border: 1.5px solid var(--emerald-green, #10B981);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+    }
+    .btn-debt-payment:hover,
+    .btn-debt-payment:focus {
+      background: #059669;
+      border-color: #059669;
+      color: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.5);
+    }
+    .btn-debt-payment i {
+      font-size: 1.1rem;
+    }
+    @media (max-width: 992px) {
+      .debt-banner-redesign {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 1.25rem;
+        gap: 1rem;
+      }
+      .debt-banner-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.65rem;
+      }
+      .btn-debt-action {
+        width: 100%;
+      }
+    }
+    @media (max-width: 576px) {
+      .debt-banner-actions {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+      .debt-banner-header-content {
+        gap: 0.85rem;
+      }
+      .debt-banner-icon {
+        width: 44px;
+        height: 44px;
+        font-size: 1.35rem;
+      }
+      .debt-banner-text h2 {
+        font-size: 1.15rem;
+      }
+    }
+
+    .debt-stat-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-card);
+      transition: all var(--transition-fast);
+      height: 100%;
+    }
+    .debt-stat-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    .debt-stat-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+    }
+    .badge-debt-unpaid {
+      background-color: #FEF2F2;
+      color: #DC2626;
+      border: 1px solid #FECACA;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+    }
+    .badge-debt-partial {
+      background-color: #FFFBEB;
+      color: #D97706;
+      border: 1px solid #FDE68A;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+    }
+    .badge-debt-paid {
+      background-color: #ECFDF5;
+      color: #059669;
+      border: 1px solid #A7F3D0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+    }
+    .badge-debt-overdue {
+      background-color: #7F1D1D;
+      color: #FFFFFF;
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      animation: pulse 2s infinite;
+    }
+    .badge-debt-type {
+      background: #F1F5F9;
+      color: var(--secondary-navy);
+      border: 1px solid var(--border-color);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+    }
+    .nav-tabs-custom {
+      border-bottom: 2px solid var(--border-color);
+      gap: 0.5rem;
+    }
+    .nav-tabs-custom .nav-link {
+      border: none;
+      color: var(--muted-text);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: var(--radius-md) var(--radius-md) 0 0;
+      transition: all var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .nav-tabs-custom .nav-link:hover {
+      color: var(--primary-navy);
+      background: rgba(20, 33, 61, 0.04);
+    }
+    .nav-tabs-custom .nav-link.active {
+      color: var(--emerald-green);
+      background: #FFFFFF;
+      border-bottom: 3px solid var(--emerald-green);
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-area, #printable-area * {
+        visibility: visible;
+      }
+      #printable-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 20px;
+        background: #fff;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam-fill"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-debt-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Debt Management & Money Lending</h1>
+          <p>Complete ledger for customer credit, loans, service debts & repayments</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+        <div class="topbar-actions">
+          <button class="btn-header-action" onclick="openNewDebtModal()">
+            <i class="bi bi-plus-lg"></i>
+            <span>Record New Debt</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+
+      <!-- Section Banner -->
+      <div class="debt-banner-redesign mb-4">
+        <div class="debt-banner-header-content">
+          <div class="debt-banner-icon">
+            <i class="bi bi-wallet2"></i>
+          </div>
+          <div class="debt-banner-text">
+            <h2>General Debt &amp; Money Lending Ledger</h2>
+            <p>Track all money owed to the business owner: money lent, product credit, service &amp; business debts</p>
+          </div>
+        </div>
+        <div class="debt-banner-actions">
+          <button type="button" class="btn-debt-action btn-debt-new" onclick="openNewDebtModal()">
+            <i class="bi bi-plus-circle-fill"></i>
+            <span>Record New Debt</span>
+          </button>
+          <button type="button" class="btn-debt-action btn-debt-payment" onclick="openPaymentModal()">
+            <i class="bi bi-cash-coin"></i>
+            <span>Record Debt Payment</span>
+          </button>
+          <button type="button" class="btn-debt-action btn-debt-register" onclick="openNewDebtorModal()">
+            <i class="bi bi-person-plus-fill"></i>
+            <span>Register New Debtor</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI METRIC CARDS -->
+      <div class="row g-3 mb-4">
+        <!-- 1. Total Money Owed -->
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="debt-stat-card">
+            <div>
+              <div class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Total Money Owed</div>
+              <div class="fs-4 fw-bold text-danger currency-ksh" id="metric-total-owed">KSh 0.00</div>
+              <div class="text-muted small" style="font-size: 0.72rem;">Outstanding balances</div>
+            </div>
+            <div class="debt-stat-icon bg-danger-subtle text-danger">
+              <i class="bi bi-cash-stack"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Repayments Received Today -->
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="debt-stat-card">
+            <div>
+              <div class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Payments Today</div>
+              <div class="fs-4 fw-bold text-success currency-ksh" id="metric-today-payments">KSh 0.00</div>
+              <div class="text-muted small" style="font-size: 0.72rem;">Collections recorded today</div>
+            </div>
+            <div class="debt-stat-icon bg-success-subtle text-success">
+              <i class="bi bi-check2-circle"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Active Debtors -->
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="debt-stat-card">
+            <div>
+              <div class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Active Debtors</div>
+              <div class="fs-4 fw-bold text-navy" id="metric-active-debtors">0 persons</div>
+              <div class="text-muted small" style="font-size: 0.72rem;">With outstanding balance</div>
+            </div>
+            <div class="debt-stat-icon bg-primary-subtle text-primary">
+              <i class="bi bi-people-fill"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Overdue Debts -->
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="debt-stat-card">
+            <div>
+              <div class="text-muted small fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em;">Overdue Debts</div>
+              <div class="fs-4 fw-bold text-warning-emphasis" id="metric-overdue-count">0 debts</div>
+              <div class="text-danger small fw-semibold" id="metric-overdue-amount" style="font-size: 0.72rem;">KSh 0.00 overdue</div>
+            </div>
+            <div class="debt-stat-icon bg-warning-subtle text-warning">
+              <i class="bi bi-exclamation-diamond-fill"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN MODULE TABS -->
+      <ul class="nav nav-tabs nav-tabs-custom mb-3" id="debtModuleTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-debts-btn" data-bs-toggle="tab" data-bs-target="#tab-debts" type="button" role="tab">
+            <i class="bi bi-journal-text"></i>
+            <span>All Debts Ledger</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-debtors-btn" data-bs-toggle="tab" data-bs-target="#tab-debtors" type="button" role="tab">
+            <i class="bi bi-person-lines-fill"></i>
+            <span>Debtors Directory</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-payments-btn" data-bs-toggle="tab" data-bs-target="#tab-payments" type="button" role="tab">
+            <i class="bi bi-receipt-cutoff"></i>
+            <span>Payment Receipts & History</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-reminders-btn" data-bs-toggle="tab" data-bs-target="#tab-reminders" type="button" role="tab">
+            <i class="bi bi-bell-fill"></i>
+            <span>Reminders & Overdue</span>
+          </button>
+        </li>
+      </ul>
+
+      <!-- TAB CONTENT -->
+      <div class="tab-content" id="debtModuleTabsContent">
+
+        <!-- ──────────────────────────────────────────────────────────
+             TAB 1: ALL DEBTS LEDGER
+             ────────────────────────────────────────────────────────── -->
+        <div class="tab-pane fade show active" id="tab-debts" role="tabpanel">
+          <!-- Filter Controls -->
+          <section class="stock-controls-bar">
+            <div class="stock-search-wrap">
+              <i class="bi bi-search"></i>
+              <input type="text" id="debt-search-input" class="stock-search-input" placeholder="Search by debtor name, phone, ref, or reason...">
+            </div>
+
+            <div class="stock-filters-wrap">
+              <!-- Debt Type Filter -->
+              <select id="debt-type-filter" class="filter-select">
+                <option value="ALL">All Debt Types</option>
+                <option value="MONEY_LENT">Money Lent (Cash)</option>
+                <option value="PRODUCT_CREDIT">Product Credit</option>
+                <option value="SERVICE_DEBT">Service Debt</option>
+                <option value="BUSINESS_DEBT">Business Debt</option>
+                <option value="OTHER">Other Reason</option>
+              </select>
+
+              <!-- Status Filter -->
+              <select id="debt-status-filter" class="filter-select">
+                <option value="ALL">All Statuses</option>
+                <option value="UNPAID">Unpaid (No Payment)</option>
+                <option value="PARTIALLY_PAID">Partially Paid</option>
+                <option value="PAID">Paid / Cleared</option>
+                <option value="OVERDUE">Overdue</option>
+              </select>
+
+              <button class="btn btn-outline-secondary d-inline-flex align-items-center gap-1.5" onclick="exportDebtsToCSV()">
+                <i class="bi bi-download"></i>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Debts Table -->
+          <div class="table-responsive-custom">
+            <table class="stock-table" id="debts-table">
+              <thead>
+                <tr>
+                  <th style="width: 40px;">#</th>
+                  <th>Debt Ref</th>
+                  <th>Debtor</th>
+                  <th>Debt Type & Reason</th>
+                  <th class="align-number">Original Amount</th>
+                  <th class="align-number">Amount Paid</th>
+                  <th class="align-number">Remaining Balance</th>
+                  <th>Due Date</th>
+                  <th class="text-center">Status</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="debts-table-tbody">
+                <tr>
+                  <td colspan="10" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-2 text-secondary d-block mb-2"></i>
+                    Loading debt records...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ──────────────────────────────────────────────────────────
+             TAB 2: DEBTORS DIRECTORY
+             ────────────────────────────────────────────────────────── -->
+        <div class="tab-pane fade" id="tab-debtors" role="tabpanel">
+          <section class="stock-controls-bar">
+            <div class="stock-search-wrap">
+              <i class="bi bi-search"></i>
+              <input type="text" id="debtor-search-input" class="stock-search-input" placeholder="Search debtor by name, phone or national ID...">
+            </div>
+            <div class="stock-filters-wrap">
+              <button class="btn btn-primary d-inline-flex align-items-center gap-1.5" style="background-color: var(--emerald-green); border-color: var(--emerald-green);" onclick="openNewDebtorModal()">
+                <i class="bi bi-person-plus"></i>
+                <span>Add New Debtor</span>
+              </button>
+            </div>
+          </section>
+
+          <div class="table-responsive-custom">
+            <table class="stock-table" id="debtors-table">
+              <thead>
+                <tr>
+                  <th style="width: 40px;">#</th>
+                  <th>Debtor Name</th>
+                  <th>Phone Number</th>
+                  <th>ID / Ref No</th>
+                  <th>Location / Address</th>
+                  <th class="align-number">Total Owed</th>
+                  <th class="align-number">Total Paid</th>
+                  <th class="align-number">Outstanding Balance</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="debtors-table-tbody">
+                <tr>
+                  <td colspan="9" class="text-center py-5 text-muted">
+                    <i class="bi bi-people fs-2 text-secondary d-block mb-2"></i>
+                    Loading debtors directory...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ──────────────────────────────────────────────────────────
+             TAB 3: PAYMENT RECEIPTS & HISTORY
+             ────────────────────────────────────────────────────────── -->
+        <div class="tab-pane fade" id="tab-payments" role="tabpanel">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div class="fw-semibold text-secondary small text-uppercase" style="letter-spacing: 0.05em;">
+              <i class="bi bi-clock-history me-1"></i> Official Payment Receipts & Audit Trail
+            </div>
+            <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1.5" style="background-color: var(--emerald-green); border-color: var(--emerald-green);" onclick="openPaymentModal()">
+              <i class="bi bi-plus-circle"></i>
+              <span>Record New Payment</span>
+            </button>
+          </div>
+
+          <div class="table-responsive-custom">
+            <table class="stock-table" id="payments-table">
+              <thead>
+                <tr>
+                  <th style="width: 40px;">#</th>
+                  <th>Receipt No</th>
+                  <th>Date</th>
+                  <th>Debtor</th>
+                  <th>Debt Reference</th>
+                  <th class="align-number">Amount Paid</th>
+                  <th>Payment Method</th>
+                  <th>Reference</th>
+                  <th class="align-number">Balance After</th>
+                  <th>Received By</th>
+                  <th class="text-center">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="payments-table-tbody">
+                <tr>
+                  <td colspan="11" class="text-center py-5 text-muted">
+                    <i class="bi bi-receipt fs-2 text-secondary d-block mb-2"></i>
+                    Loading payment records...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ──────────────────────────────────────────────────────────
+             TAB 4: REMINDERS & OVERDUE
+             ────────────────────────────────────────────────────────── -->
+        <div class="tab-pane fade" id="tab-reminders" role="tabpanel">
+          <div class="row g-4">
+            <!-- Overdue List -->
+            <div class="col-lg-6">
+              <div class="app-card">
+                <div class="app-card-header bg-danger-subtle border-danger-subtle">
+                  <div class="app-card-title text-danger">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span>Overdue Debts (Action Required)</span>
+                  </div>
+                  <span class="badge bg-danger" id="reminders-overdue-badge">0 Overdue</span>
+                </div>
+                <div class="app-card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Debtor</th>
+                          <th>Due Date</th>
+                          <th class="text-end">Balance</th>
+                          <th class="text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="reminders-overdue-tbody">
+                        <tr><td colspan="4" class="text-center py-4 text-muted">No overdue debts! Excellent collection status.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Upcoming Due in 7 Days -->
+            <div class="col-lg-6">
+              <div class="app-card">
+                <div class="app-card-header bg-primary-subtle border-primary-subtle">
+                  <div class="app-card-title text-primary">
+                    <i class="bi bi-calendar-event"></i>
+                    <span>Upcoming Due Dates (Next 7 Days)</span>
+                  </div>
+                  <span class="badge bg-primary" id="reminders-upcoming-badge">0 Due</span>
+                </div>
+                <div class="app-card-body p-0">
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Debtor</th>
+                          <th>Due Date</th>
+                          <th class="text-end">Balance</th>
+                          <th class="text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody id="reminders-upcoming-tbody">
+                        <tr><td colspan="4" class="text-center py-4 text-muted">No debts due within the next 7 days.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL 1: RECORD NEW DEBT
+     ══════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalRecordDebt" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+      <!-- Modern Header -->
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--primary-navy, #14213D) 0%, #1e293b 100%); border-bottom: 2px solid var(--emerald-green, #10B981); padding: 1.15rem 1.5rem;">
+        <div>
+          <h5 class="modal-title fw-bold text-white d-flex align-items-center gap-2 mb-1">
+            <span class="d-inline-flex align-items-center justify-content-center bg-primary rounded-circle" style="width: 30px; height: 30px; font-size: 0.95rem;">
+              <i class="bi bi-plus-lg text-white"></i>
+            </span>
+            Record New Debt / Money Lent
+          </h5>
+          <span class="text-white-50 small" style="font-size: 0.78rem;">Record customer credit, cash loans, service debts or partner obligations</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+
+      <form id="form-record-debt" onsubmit="handleCreateDebtSubmit(event)">
+        <div class="modal-body p-4" style="background: #F8FAFC;">
+          <!-- Card 1: Debtor & Category Selection -->
+          <div class="card border-0 shadow-sm p-3 mb-3 bg-white" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+              <i class="bi bi-person-badge text-primary fs-5"></i>
+              <span class="fw-bold text-navy small text-uppercase" style="letter-spacing: 0.04em;">Debtor &amp; Classification</span>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-7">
+                <label class="form-label fw-bold small text-muted">Select Debtor *</label>
+                <select id="debt-modal-debtor-select" class="form-select fw-semibold" onchange="toggleNewDebtorFields(this.value)" required>
+                  <option value="">-- Choose Existing Debtor --</option>
+                  <option value="__NEW__">+ Register a New Person</option>
+                </select>
+              </div>
+              <div class="col-md-5">
+                <label class="form-label fw-bold small text-muted">Debt Type *</label>
+                <select id="debt-modal-type" class="form-select fw-semibold" required>
+                  <option value="MONEY_LENT">Money Lent (Cash Loan)</option>
+                  <option value="PRODUCT_CREDIT">Product Credit (Items on credit)</option>
+                  <option value="SERVICE_DEBT">Service Debt</option>
+                  <option value="BUSINESS_DEBT">Business Debt</option>
+                  <option value="OTHER">Other Reason</option>
+                </select>
+              </div>
+
+              <!-- Inline New Debtor Fields -->
+              <div id="new-debtor-inline-fields" class="col-12 p-3 rounded-3 border" style="display: none; background: #EFF6FF; border-color: #BFDBFE !important;">
+                <h6 class="fw-bold small text-primary mb-2 d-flex align-items-center gap-1.5">
+                  <i class="bi bi-person-plus-fill"></i> New Debtor Information
+                </h6>
+                <div class="row g-2">
+                  <div class="col-md-6">
+                    <input type="text" id="debt-new-debtor-name" class="form-control" placeholder="Full Name *">
+                  </div>
+                  <div class="col-md-6">
+                    <input type="text" id="debt-new-debtor-phone" class="form-control" placeholder="Phone Number (e.g. 0712345678) *">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Financial Terms & Live Starting Balance Calculation -->
+          <div class="card border-0 shadow-sm p-3 mb-3 bg-white" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+              <i class="bi bi-cash-stack text-emerald fs-5"></i>
+              <span class="fw-bold text-navy small text-uppercase" style="letter-spacing: 0.04em;">Financial Obligation &amp; Terms</span>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-bold small text-muted">Original Debt Amount (KSh) *</label>
+                <div class="input-group">
+                  <span class="input-group-text fw-bold bg-light">KSh</span>
+                  <input type="number" id="debt-modal-amount" step="0.01" min="1" class="form-control form-control-lg fw-bold text-navy" placeholder="e.g. 2500" required oninput="calculateDebtPreview()">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold small text-muted">Initial Down Payment Received (Optional)</label>
+                <div class="input-group">
+                  <span class="input-group-text fw-bold bg-light">KSh</span>
+                  <input type="number" id="debt-modal-initial-payment" step="0.01" min="0" class="form-control form-control-lg fw-bold text-success" placeholder="0.00" oninput="calculateDebtPreview()">
+                </div>
+              </div>
+
+              <!-- Starting Balance Highlight Card -->
+              <div class="col-12">
+                <div class="p-3 rounded-3 d-flex justify-content-between align-items-center border" style="background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%); border-color: #FDE68A !important;">
+                  <div>
+                    <span class="small fw-bold text-dark text-uppercase d-block" style="font-size: 0.72rem; letter-spacing: 0.04em;">Initial Outstanding Balance</span>
+                    <span class="small text-muted" style="font-size: 0.75rem;">Formula: Original Debt − Down Payment</span>
+                  </div>
+                  <span class="fs-4 fw-bold text-danger currency-ksh" id="debt-modal-balance-preview">KSh 0.00</span>
+                </div>
+              </div>
+
+              <!-- Optional Initial Payment Details -->
+              <div class="col-md-6" id="initial-payment-method-row" style="display: none;">
+                <label class="form-label fw-bold small text-muted">Down Payment Method</label>
+                <select id="debt-modal-pay-method" class="form-select">
+                  <option value="CASH">Cash</option>
+                  <option value="MPESA">M-Pesa</option>
+                  <option value="BANK_TRANSFER">Bank Transfer</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div class="col-md-6" id="initial-payment-ref-row" style="display: none;">
+                <label class="form-label fw-bold small text-muted">Payment Reference / Code</label>
+                <input type="text" id="debt-modal-pay-ref" class="form-control" placeholder="e.g. QK7890123">
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Obligation Reason, Schedule & Notes -->
+          <div class="card border-0 shadow-sm p-3 bg-white" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2 mb-2 pb-2 border-bottom">
+              <i class="bi bi-calendar-event text-navy fs-5"></i>
+              <span class="fw-bold text-navy small text-uppercase" style="letter-spacing: 0.04em;">Obligation Purpose &amp; Schedule</span>
+            </div>
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-bold small text-muted">Reason / Obligation Details *</label>
+                <input type="text" id="debt-modal-reason" class="form-control" placeholder="e.g. Cash loan for emergency / 2 bags sugar taken on credit / Store maintenance loan" required>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-bold small text-muted">Debt Created Date *</label>
+                <input type="date" id="debt-modal-date" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-bold small text-muted">Expected Repayment Date (Optional)</label>
+                <input type="date" id="debt-modal-due-date" class="form-control">
+              </div>
+
+              <div class="col-12">
+                <label class="form-label fw-bold small text-muted">Additional Terms / Notes</label>
+                <textarea id="debt-modal-notes" class="form-control" rows="2" placeholder="Guarantor contacts, repayment conditions, collateral notes..."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modern Footer -->
+        <div class="modal-footer border-top bg-light px-4 py-3">
+          <button type="button" class="btn btn-secondary px-4 fw-semibold" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary px-4 fw-bold d-inline-flex align-items-center gap-2" id="btn-submit-debt" style="background-color: var(--emerald-green, #10B981); border-color: var(--emerald-green, #10B981); min-height: 44px;">
+            <i class="bi bi-check2-circle fs-5"></i>
+            <span>Save &amp; Record Debt</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL 2: REGISTER DEBTOR
+     ══════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalRegisterDebtor" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--primary-navy, #14213D) 0%, #1e293b 100%); border-bottom: 2px solid #2563EB; padding: 1.15rem 1.5rem;">
+        <div>
+          <h5 class="modal-title fw-bold text-white d-flex align-items-center gap-2 mb-1">
+            <span class="d-inline-flex align-items-center justify-content-center bg-primary rounded-circle" style="width: 30px; height: 30px; font-size: 0.95rem;">
+              <i class="bi bi-person-plus-fill text-white"></i>
+            </span>
+            Register New Debtor
+          </h5>
+          <span class="text-white-50 small" style="font-size: 0.78rem;">Register a person who owes money (customer, borrower, or partner)</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="form-register-debtor" onsubmit="handleCreateDebtorSubmit(event)">
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Full Name *</label>
+            <input type="text" id="reg-debtor-name" class="form-control" placeholder="e.g. Benson Mutua" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Phone Number *</label>
+            <input type="text" id="reg-debtor-phone" class="form-control" placeholder="e.g. 0722000000" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold small">National ID or Reference Number (Optional)</label>
+            <input type="text" id="reg-debtor-idnumber" class="form-control" placeholder="e.g. ID 29384756">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Email Address (Optional)</label>
+            <input type="email" id="reg-debtor-email" class="form-control" placeholder="e.g. benson@example.com">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Address / Location (Optional)</label>
+            <input type="text" id="reg-debtor-address" class="form-control" placeholder="e.g. Stall 14, Main Market, Kisumu">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-bold small">Notes (Optional)</label>
+            <textarea id="reg-debtor-notes" class="form-control" rows="2" placeholder="Any background information..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+            <i class="bi bi-person-check me-1"></i> Register Debtor
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL 3: RECORD PAYMENT
+     ══════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalRecordPayment" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--primary-navy, #14213D) 0%, #1e293b 100%); border-bottom: 2px solid var(--emerald-green, #10B981); padding: 1.15rem 1.5rem;">
+        <div>
+          <h5 class="modal-title fw-bold text-white d-flex align-items-center gap-2 mb-1">
+            <span class="d-inline-flex align-items-center justify-content-center bg-success rounded-circle" style="width: 30px; height: 30px; font-size: 0.95rem;">
+              <i class="bi bi-cash-coin text-white"></i>
+            </span>
+            Record Debt Payment
+          </h5>
+          <span class="text-white-50 small" style="font-size: 0.78rem;">Process full or partial repayment with instant balance recalculation &amp; receipt</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="form-record-payment" onsubmit="handleRecordPaymentSubmit(event)">
+        <div class="modal-body p-4">
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Select Debtor *</label>
+            <select id="pay-modal-debtor-select" class="form-select" required onchange="populateDebtorDebtsForPayment(this.value)">
+              <option value="">-- Choose Debtor --</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Select Specific Debt *</label>
+            <select id="pay-modal-debt-select" class="form-select" required onchange="handleDebtSelectionForPayment(this.value)">
+              <option value="">-- Select Debt to Pay --</option>
+            </select>
+          </div>
+
+          <!-- Debt summary alert -->
+          <div id="pay-debt-info-alert" class="alert alert-info py-2 px-3 small mb-3" style="display: none;">
+            <div><strong>Original:</strong> <span id="pay-info-original">0</span> | <strong>Paid so far:</strong> <span id="pay-info-paid">0</span></div>
+            <div class="fw-bold mt-1 text-danger">Current Balance: <span id="pay-info-balance">0</span></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Payment Amount (KSh) *</label>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">KSh</span>
+              <input type="number" id="pay-modal-amount" step="0.01" min="0.01" class="form-control" placeholder="e.g. 500" required>
+            </div>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label fw-bold small">Payment Method *</label>
+              <select id="pay-modal-method" class="form-select" required>
+                <option value="CASH">Cash</option>
+                <option value="MPESA">M-Pesa</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-bold small">Reference / Code</label>
+              <input type="text" id="pay-modal-ref" class="form-control" placeholder="e.g. QK8726190">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold small">Payment Date *</label>
+            <input type="date" id="pay-modal-date" class="form-control" required>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-bold small">Payment Notes</label>
+            <input type="text" id="pay-modal-notes" class="form-control" placeholder="e.g. Cash payment received at shop counter">
+          </div>
+        </div>
+        <div class="modal-footer border-top bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success" id="btn-submit-payment" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+            <i class="bi bi-check2-circle me-1"></i> Confirm & Generate Receipt
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL 4: DEBTOR ACCOUNT STATEMENT (Printable)
+     ══════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalDebtorStatement" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-navy text-white" style="background: var(--primary-navy);">
+        <h5 class="modal-title fw-bold text-white">
+          <i class="bi bi-file-earmark-text me-1"></i> Debtor Account Statement
+        </h5>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-light d-flex align-items-center gap-1" onclick="printStatement()">
+            <i class="bi bi-printer"></i> Print Statement
+          </button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-4" id="printable-area">
+        <div id="statement-content-container">
+          <!-- Rendered dynamically by debts.js -->
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL 5: PAYMENT RECEIPT (Printable)
+     ══════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalPaymentReceipt" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--primary-navy, #14213D) 0%, #1e293b 100%); border-bottom: 2px solid var(--emerald-green, #10B981); padding: 1.15rem 1.5rem;">
+        <div>
+          <h5 class="modal-title fw-bold text-white d-flex align-items-center gap-2 mb-1">
+            <span class="d-inline-flex align-items-center justify-content-center bg-success rounded-circle" style="width: 30px; height: 30px; font-size: 0.95rem;">
+              <i class="bi bi-receipt text-white"></i>
+            </span>
+            Official Debt Repayment Receipt
+          </h5>
+          <span class="text-white-50 small" style="font-size: 0.78rem;">Verified debt transaction receipt and remaining balance statement</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" id="receipt-printable-container">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer border-top bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary" onclick="printReceipt()" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+          <i class="bi bi-printer me-1"></i> Print Receipt
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/debts.js"></script>
+
+</body>
+</html>

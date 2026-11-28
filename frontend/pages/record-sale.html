@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Record Sale | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check-fill"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User &amp; Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Point of Sale Checkout</h1>
+          <p>Record customer sales with automated inventory deduction</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div class="form-card-wrapper">
+        <div class="form-layout-grid">
+          <!-- 8.1 RECORD SALE FORM -->
+          <div class="app-card">
+            <div class="app-card-header">
+              <div>
+                <h3 class="app-card-title"><i class="bi bi-cart4 text-emerald"></i> Customer Transaction</h3>
+                <p class="app-card-subtitle">Select item and enter sold quantity</p>
+              </div>
+            </div>
+
+            <div class="app-card-body">
+              <form id="record-sale-form" novalidate>
+                <!-- Step 1 & 2: Search and Select Product -->
+                <div class="form-group-custom">
+                  <label class="form-label-custom" for="sale-product-select">
+                    1. Select In-Stock Product <span class="text-danger">*</span>
+                  </label>
+                  <select id="sale-product-select" class="form-select form-control-custom fw-bold" required>
+                    <option value="">-- Choose an item from stock --</option>
+                  </select>
+                  <div class="form-feedback-invalid d-none" id="product-feedback">Please select a product from stock.</div>
+                </div>
+
+                <!-- Product Quick Details Card -->
+                <div class="p-3 bg-light rounded-3 border mb-3 d-none" id="product-info-box">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-muted small fw-bold text-uppercase">Available Stock:</span>
+                    <span class="fw-bold fs-6 text-navy" id="info-avail-stock">0 units</span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="text-muted small fw-bold text-uppercase">Selling Unit Price:</span>
+                    <span class="fw-bold text-success fs-6" id="info-unit-price">KSh 0.00</span>
+                  </div>
+                </div>
+
+                <!-- Step 3 & 4: Enter Quantity Sold -->
+                <div class="form-group-custom">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label-custom mb-0" for="sale-qty-input">
+                      2. Quantity Sold <span class="text-danger">*</span>
+                    </label>
+                    <div class="quick-qty-steppers" id="quick-steppers">
+                      <button type="button" class="btn-stepper" onclick="setQuickQty(1)">+1</button>
+                      <button type="button" class="btn-stepper" onclick="setQuickQty(2)">+2</button>
+                      <button type="button" class="btn-stepper" onclick="setQuickQty(5)">+5</button>
+                      <button type="button" class="btn-stepper" onclick="setQuickQty(10)">+10</button>
+                      <button type="button" class="btn-stepper text-success fw-bold" onclick="setMaxQty()">Max</button>
+                    </div>
+                  </div>
+                  <div class="input-group">
+                    <input type="number" id="sale-qty-input" class="form-control form-control-custom fw-bold fs-4" placeholder="e.g. 4" min="1" step="1" required disabled>
+                    <span class="input-group-text bg-light text-muted">Units</span>
+                  </div>
+                  <div class="form-feedback-invalid d-none" id="qty-sale-feedback"></div>
+                </div>
+
+                <!-- Step 5: Payment Method -->
+                <div class="form-group-custom">
+                  <label class="form-label-custom" for="sale-payment-method">3. Payment Method</label>
+                  <select id="sale-payment-method" class="form-select form-control-custom">
+                    <option value="Cash">Cash (Ndege/Coins)</option>
+                    <option value="M-Pesa">M-Pesa Mobile Money</option>
+                    <option value="Credit">Store Credit / Book</option>
+                  </select>
+                </div>
+
+                <!-- Customer Note -->
+                <div class="form-group-custom">
+                  <label class="form-label-custom" for="sale-note">Customer / Receipt Note (Optional)</label>
+                  <input type="text" id="sale-note" class="form-control form-control-custom" placeholder="e.g. Regular customer, change given">
+                </div>
+
+                <!-- Submit Button -->
+                <div class="form-buttons-row">
+                  <a href="stock.html" class="btn-cancel-secondary">Cancel</a>
+                  <button type="submit" class="btn-submit-primary" id="btn-submit-sale" disabled>
+                    <i class="bi bi-cart-check-fill fs-5"></i>
+                    <span>Record Sale</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- 8.2 LIVE SALE CALCULATION CARD (Prompt Requirement) -->
+          <div>
+            <div class="live-calc-card">
+              <div class="calc-header">
+                <span class="calc-title">
+                  <i class="bi bi-receipt-cutoff"></i> Sale Calculation
+                </span>
+                <span class="calc-formula-tag">Live Math</span>
+              </div>
+
+              <div class="small text-white-50 mb-3">
+                Formula: <code>Sale Amount = Unit Price × Quantity Sold</code>
+              </div>
+
+              <div class="calc-preview-box">
+                <div class="calc-row">
+                  <span class="calc-label">Selected Item</span>
+                  <span class="calc-value" id="preview-sale-item">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Unit Price</span>
+                  <span class="calc-value text-emerald currency-ksh" id="preview-sale-price">KSh 0.00</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Quantity Sold</span>
+                  <span class="calc-value" id="preview-sale-qty">0 units</span>
+                </div>
+              </div>
+
+              <!-- Real-time Sale Total -->
+              <div class="calc-total-highlight">
+                <div>
+                  <span class="calc-total-label">Total Sale Amount</span>
+                  <div class="calc-total-amount currency-ksh" id="preview-sale-amount">KSh 0.00</div>
+                </div>
+                <div class="fs-1 text-emerald">
+                  <i class="bi bi-cash"></i>
+                </div>
+              </div>
+
+              <!-- Post-Sale Stock Forecast -->
+              <div class="mt-4 pt-3 border-top border-white-10">
+                <div class="small text-uppercase fw-bold text-white-50 mb-2">Projected Stock Impact:</div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <div class="p-2 bg-white-10 rounded border border-white-10 text-center">
+                      <div class="small text-white-50">Remaining Qty</div>
+                      <div class="fw-bold fs-6 text-white" id="preview-remaining-qty">—</div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="p-2 bg-white-10 rounded border border-white-10 text-center">
+                      <div class="small text-white-50">Remaining Value</div>
+                      <div class="fw-bold fs-6 text-white currency-ksh" id="preview-remaining-val">—</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="small text-white-50 mt-3 mb-0">
+                <i class="bi bi-shield-check text-emerald me-1"></i>
+                The system prevents entering quantities exceeding available store stock.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/record-sale.js"></script>
+
+</body>
+</html>

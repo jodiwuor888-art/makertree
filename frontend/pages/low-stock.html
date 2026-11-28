@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Low-Stock Alerts | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/stock.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle-fill"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Low-Stock & Reorder Alerts</h1>
+          <p>Monitor products approaching minimum threshold levels or sold out</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <!-- Summary Alert Widgets -->
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="app-card p-3 d-flex align-items-center justify-content-between border-warning-subtle bg-warning-subtle">
+            <div>
+              <div class="text-warning-emphasis small fw-bold text-uppercase">Low Stock Items</div>
+              <div class="fs-4 fw-bold text-dark" id="low-count">0 products</div>
+              <div class="small text-muted">Stock at or below minimum limit</div>
+            </div>
+            <div class="p-3 bg-white text-warning rounded-3 fs-3 shadow-xs">
+              <i class="bi bi-exclamation-triangle-fill"></i>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="app-card p-3 d-flex align-items-center justify-content-between border-danger-subtle bg-danger-subtle">
+            <div>
+              <div class="text-danger small fw-bold text-uppercase">Sold-Out Items</div>
+              <div class="fs-4 fw-bold text-danger" id="out-count">0 products</div>
+              <div class="small text-muted">Zero units remaining on shelves</div>
+            </div>
+            <div class="p-3 bg-white text-danger rounded-3 fs-3 shadow-xs">
+              <i class="bi bi-x-circle-fill"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Low Stock Table Card -->
+      <div class="app-card">
+        <div class="app-card-header">
+          <div>
+            <h3 class="app-card-title"><i class="bi bi-bell-fill text-warning"></i> Reorder Priority Table</h3>
+            <p class="app-card-subtitle">Items requiring replenishment based on individual minimum stock thresholds</p>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Product Name</th>
+                <th>Category</th>
+                <th class="text-center">Current Stock</th>
+                <th class="text-center">Min Threshold</th>
+                <th class="text-center">Deficit</th>
+                <th class="text-center">Status</th>
+                <th class="text-end pe-4">Replenishment Action</th>
+              </tr>
+            </thead>
+            <tbody id="low-stock-tbody">
+              <tr>
+                <td colspan="7" class="text-center py-5 text-muted">
+                  <i class="bi bi-check-circle fs-2 text-success d-block mb-2"></i>
+                  All product stock levels are currently above their minimum alert threshold!
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadLowStockData();
+});
+
+async function loadLowStockData() {
+  if (!window.API) return;
+  const products = await window.API.getProducts();
+  const settings = await window.API.getSettings();
+  const globalThreshold = Number(settings.lowStockThreshold) || 5;
+
+  const lowStock = products.filter((p) => {
+    const threshold = p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : globalThreshold;
+    return p.remainingQuantity <= threshold;
+  }).sort((a, b) => a.remainingQuantity - b.remainingQuantity);
+
+  const outOfStockCount = lowStock.filter((p) => p.remainingQuantity <= 0).length;
+  const lowOnlyCount = lowStock.length - outOfStockCount;
+
+  document.getElementById('low-count').textContent = `${lowOnlyCount} products`;
+  document.getElementById('out-count').textContent = `${outOfStockCount} products`;
+
+  const tbody = document.getElementById('low-stock-tbody');
+  if (lowStock.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="text-center py-5 text-muted">
+          <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
+          <h5 class="fw-bold text-navy">All Stock Levels Healthy</h5>
+          <p class="text-muted small">No items are currently below their minimum stock threshold.</p>
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = lowStock.map((p) => {
+    const threshold = p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : globalThreshold;
+    const isOut = p.remainingQuantity <= 0;
+    const deficit = Math.max(0, threshold - p.remainingQuantity);
+
+    return `
+      <tr>
+        <td class="ps-4">
+          <div class="fw-bold text-navy">${p.name}</div>
+          <small class="text-muted">Unit Price: ${formatCurrency(p.unitPrice, true)}</small>
+        </td>
+        <td><span class="badge bg-light text-secondary border">${p.category || 'General'}</span></td>
+        <td class="text-center">
+          <span class="badge ${isOut ? 'bg-danger text-white' : 'bg-warning text-dark'} px-2 py-1 fs-6">
+            ${p.remainingQuantity} units
+          </span>
+        </td>
+        <td class="text-center text-muted fw-bold">${threshold} units</td>
+        <td class="text-center font-monospace text-danger fw-bold">-${deficit} units</td>
+        <td class="text-center">
+          ${isOut 
+            ? '<span class="badge-sold-out"><i class="bi bi-x-circle-fill"></i> SOLD OUT</span>' 
+            : '<span class="badge-low-stock"><i class="bi bi-exclamation-triangle-fill"></i> LOW STOCK</span>'
+          }
+        </td>
+        <td class="text-end pe-4">
+          <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1" onclick="quickReplenish('${p.id}', '${p.name}')" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+            <i class="bi bi-plus-circle"></i>
+            <span>Replenish (+Units)</span>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function quickReplenish(productId, productName) {
+  const { value: formValues } = await Swal.fire({
+    title: `Replenish: ${productName}`,
+    html: `
+      <div class="text-start p-2">
+        <label class="form-label small fw-bold">Quantity Received (+Units) *</label>
+        <input id="swal-rep-qty" type="number" min="1" step="1" class="form-control mb-3" placeholder="e.g. 20" required autofocus>
+        <label class="form-label small fw-bold">Supplier Name (Optional)</label>
+        <input id="swal-rep-supplier" type="text" class="form-control mb-3" placeholder="e.g. Nairobi Wholesalers">
+        <label class="form-label small fw-bold">Delivery / Invoice Ref</label>
+        <input id="swal-rep-ref" type="text" class="form-control" placeholder="e.g. DLV-901">
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonColor: '#10B981',
+    confirmButtonText: 'Confirm Restock',
+    preConfirm: () => {
+      const qty = document.getElementById('swal-rep-qty').value;
+      if (!qty || Number(qty) <= 0) {
+        Swal.showValidationMessage('Quantity must be greater than zero.');
+        return false;
+      }
+      return {
+        quantityAdded: Number(qty),
+        supplier: document.getElementById('swal-rep-supplier').value.trim(),
+        invoiceRef: document.getElementById('swal-rep-ref').value.trim()
+      };
+    }
+  });
+
+  if (formValues) {
+    await window.API.replenishStock({ productId, ...formValues });
+    showToast(`Replenished ${productName}!`);
+    await loadLowStockData();
+  }
+}
+</script>
+
+</body>
+</html>

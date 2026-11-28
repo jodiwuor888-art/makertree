@@ -1,0 +1,31 @@
+package ke.smartshop.repository;
+
+import ke.smartshop.entity.Product;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.util.List;
+
+@Repository
+public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    List<Product> findByNameContainingIgnoreCase(String name);
+
+    List<Product> findByCategoryIgnoreCase(String category);
+
+    /** Products where remaining_quantity <= min_stock_threshold (but > 0) */
+    @Query("SELECT p FROM Product p WHERE p.remainingQuantity > 0 AND p.remainingQuantity <= p.minStockThreshold")
+    List<Product> findLowStockProducts();
+
+    /** Products completely sold out */
+    List<Product> findByRemainingQuantity(Integer qty);
+
+    /** Products with an expiry date set */
+    @Query("SELECT p FROM Product p WHERE p.expiryDate IS NOT NULL ORDER BY p.expiryDate ASC")
+    List<Product> findAllWithExpiryDate();
+
+    /** Duplicate name detection (similar names) */
+    @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%'))")
+    List<Product> findSimilarByName(@Param("name") String name);
+}

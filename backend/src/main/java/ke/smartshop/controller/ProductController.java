@@ -1,0 +1,370 @@
+package ke.smartshop.controller;
+
+import ke.smartshop.entity.*;
+import ke.smartshop.repository.*;
+import ke.smartshop.service.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+
+    private final ProductRepository productRepository;
+    private final StockMovementRepository movementRepository;
+    private final UserRepository userRepository;
+    private final ImageStorageService imageStorageService;
+    private final ke.smartshop.repository.AuditLogRepository auditLogRepository;
+
+    public ProductController(ProductRepository productRepository,
+                             StockMovementRepository movementRepository,
+                             UserRepository userRepository,
+                             ImageStorageService imageStorageService,
+                             ke.smartshop.repository.AuditLogRepository auditLogRepository) {
+        this.productRepository = productRepository;
+        this.movementRepository = movementRepository;
+        this.userRepository = userRepository;
+        this.imageStorageService = imageStorageService;
+        this.auditLogRepository = auditLogRepository;
+    }
+
+    // ---- GET all products ----
+    @GetMapping
+    public ResponseEntity<List<Map<String, Object>>> getAllProducts(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String category) {
+
+        List<Product> products;
+
+        if (search != null && !search.isBlank()) {
+            products = productRepository.findByNameContainingIgnoreCase(search.trim());
+        } else if (category != null && !category.isBlank()) {
+            products = productRepository.findByCategoryIgnoreCase(category.trim());
+        } else {
+            products = productRepository.findAll();
+        }
+
+        return ResponseEntity.ok(products.stream()
+                .map(this::toResponseMap)
+                .collect(Collectors.toList()));
+    }
+
+    // ---- GET single product ----
+    @GetMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> getProduct(@PathVariable Long id) {
+        return productRepository.findById(id)
+                .map(p -> ResponseEntity.ok(toResponseMap(p)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ---- GET low-stock products ----
+    @GetMapping("/low-stock")
+    public ResponseEntity<List<Map<String, Object>>> getLowStock() {
+        return ResponseEntity.ok(productRepository.findLowStockProducts().stream()
+                .map(this::toResponseMap)
+                .collect(Collectors.toList()));
+    }
+
+    // ---- GET sold-out products ----
+    @GetMapping("/sold-out")
+    public ResponseEntity<List<Map<String, Object>>> getSoldOut() {
+        return ResponseEntity.ok(productRepository.findByRemainingQuantity(0).stream()
+                .map(this::toResponseMap)
+                .collect(Collectors.toList()));
+    }
+
+    // ---- POST create product (Admin only) ----
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> createProduct(
+            @RequestBody Map<String, Object> body,
+            Authentication auth) {
+
+        String name = getString(body, "name");
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Product name is required"));
+        }
+
+        BigDecimal unitPrice = getBigDecimal(body, "unitPrice");
+        if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Unit price cannot be negative"));
+        }
+
+        int initialQuantity = getInt(body, "initialQuantity");
+        if (initialQuantity < 0) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Initial quantity cannot be negative"));
+        }
+
+        int minStockThreshold = getIntOrDefault(body, "minStockThreshold", 5);
+        if (minStockThreshold < 0) {
+            minStockThreshold = 0;
+        }
+
+        User creator = userRepository.findByUsername(auth.getName()).orElse(null);
+
+        Product product = new Product();
+        product.setName(name);
+        product.setCategory(getString(body, "category"));
+        product.setSubcategory(getString(body, "subcategory"));
+        product.setBrand(getString(body, "brand"));
+        product.setPackagingType(getString(body, "packagingType"));
+        product.setDescription(getString(body, "description"));
+        product.setUnitPrice(unitPrice);
+        product.setInitialQuantity(initialQuantity);
+        product.setRemainingQuantity(initialQuantity);
+        product.setMinStockThreshold(minStockThreshold);
+        product.setCreatedBy(creator);
+
+        // Expiry date
+        String expiryStr = getString(body, "expiryDate");
+        if (expiryStr != null && !expiryStr.isBlank()) {
+            product.setExpiryDate(LocalDate.parse(expiryStr));
+        }
+
+        // Image & Pinterest fields
+        String imageSource = getString(body, "imageSource");
+        String imageSourceUrl = getString(body, "imageSourceUrl");
+        String imageType = getString(body, "imageType");
+        String pinUrl = getString(body, "pinterestPinUrl");
+        if (pinUrl == null) pinUrl = imageSourceUrl;
+
+        product.setImageSource(imageSource != null ? imageSource : "NONE");
+        product.setImageSourceUrl(imageSourceUrl);
+        product.setImageType(imageType != null ? imageType : imageSource);
+        product.setPinterestPinUrl(pinUrl);
+        product.setCreatorAttribution(getString(body, "creatorAttribution"));
+        product.setImageLicense(getString(body, "imageLicense"));
+
+        boolean approved = Boolean.TRUE.equals(body.get("imageApproved"));
+        product.setImageApproved(approved);
+        product.setImageApprovalStatus(approved ? "APPROVED" : "PENDING");
+        product.setProductApprovalStatus("APPROVED");
+        product.setSelectedBy(creator);
+        product.setApprovedBy(creator);
+
+        product.setAiSuggestedCategory(getString(body, "aiSuggestedCategory"));
+        product.setAiSuggestedDescription(getString(body, "aiSuggestedDescription"));
+        product.setAiAnalyzed(body.containsKey("aiSuggestedCategory") && body.get("aiSuggestedCategory") != null);
+
+        // Handle base64 image or external URL image
+        String imageBase64 = getString(body, "imageBase64");
+        String imageUrl = getString(body, "imageUrl");
+
+        if (imageBase64 != null && !imageBase64.isBlank()) {
+            try {
+                String savedPath = imageStorageService.saveBase64Image(imageBase64, product.getName());
+                product.setImageFilePath(savedPath);
+                String fileName = java.nio.file.Paths.get(savedPath).getFileName().toString();
+                product.setImageUrl("/images/" + fileName);
+            } catch (Exception e) {
+                // Non-fatal: log and continue without image
+            }
+        } else if (imageUrl != null && !imageUrl.isBlank()) {
+            // If it's a remote URL, cache it locally or retain URL
+            try {
+                if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) {
+                    String cachedPath = imageStorageService.downloadAndSaveImage(imageUrl, product.getName());
+                    if (cachedPath != null) {
+                        product.setImageFilePath(cachedPath);
+                        String fileName = java.nio.file.Paths.get(cachedPath).getFileName().toString();
+                        product.setImageUrl("/images/" + fileName);
+                        if (product.getImageSourceUrl() == null) {
+                            product.setImageSourceUrl(imageUrl);
+                        }
+                    } else {
+                        product.setImageUrl(imageUrl);
+                    }
+                } else {
+                    product.setImageUrl(imageUrl);
+                }
+            } catch (Exception e) {
+                product.setImageUrl(imageUrl);
+            }
+        }
+
+        Product saved = productRepository.save(product);
+
+        // Record INITIAL_REGISTRATION in audit ledger
+        StockMovement movement = StockMovement.builder()
+                .product(saved)
+                .movementType(StockMovement.MovementType.INITIAL_REGISTRATION)
+                .quantityChange(saved.getInitialQuantity())
+                .previousQty(0)
+                .newQty(saved.getInitialQuantity())
+                .reason("Initial product registration")
+                .performedBy(creator)
+                .build();
+        movementRepository.save(movement);
+
+        // Record in permanent AuditLog table
+        auditLogRepository.save(new ke.smartshop.entity.AuditLog(
+                "PRODUCT_REGISTRATION",
+                saved.getId(),
+                saved.getName(),
+                saved.getImageSource(),
+                saved.getImageUrl(),
+                creator,
+                "Product '" + saved.getName() + "' registered. Image Source: " + saved.getImageSource() + 
+                ", Pin: " + (saved.getPinterestPinUrl() != null ? saved.getPinterestPinUrl() : "N/A") +
+                ", Approval Status: " + saved.getImageApprovalStatus()
+        ));
+
+        return ResponseEntity.ok(toResponseMap(saved));
+    }
+
+    // ---- POST approve product & image (Admin only) ----
+    @PostMapping("/{id}/approve-image")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> approveImage(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            Authentication auth) {
+        Product p = productRepository.findById(id).orElse(null);
+        if (p == null) return ResponseEntity.notFound().build();
+
+        User admin = userRepository.findByUsername(auth.getName()).orElse(null);
+        boolean approved = Boolean.TRUE.equals(body.get("approved"));
+        String license = getString(body, "license");
+        String attribution = getString(body, "attribution");
+
+        p.setImageApproved(approved);
+        p.setImageApprovalStatus(approved ? "APPROVED" : "REJECTED");
+        p.setProductApprovalStatus(approved ? "APPROVED" : "PENDING");
+        if (license != null) p.setImageLicense(license);
+        if (attribution != null) p.setCreatorAttribution(attribution);
+        p.setApprovedBy(admin);
+
+        Product saved = productRepository.save(p);
+
+        auditLogRepository.save(new ke.smartshop.entity.AuditLog(
+                approved ? "IMAGE_APPROVAL" : "IMAGE_REJECTION",
+                saved.getId(),
+                saved.getName(),
+                saved.getImageSource(),
+                saved.getImageUrl(),
+                admin,
+                "Product image approval status set to " + (approved ? "APPROVED" : "REJECTED") + " by Administrator " + (admin != null ? admin.getUsername() : "ADMIN")
+        ));
+
+        return ResponseEntity.ok(toResponseMap(saved));
+    }
+
+    // ---- PUT update product (Admin only) ----
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateProduct(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body) {
+        Product p = productRepository.findById(id).orElse(null);
+        if (p == null) return ResponseEntity.notFound().build();
+
+        if (body.containsKey("name") && body.get("name") != null) {
+            String name = getString(body, "name");
+            if (name != null && !name.isBlank()) p.setName(name);
+        }
+        if (body.containsKey("category") && body.get("category") != null) p.setCategory(getString(body, "category"));
+        if (body.containsKey("subcategory")) p.setSubcategory(getString(body, "subcategory"));
+        if (body.containsKey("brand")) p.setBrand(getString(body, "brand"));
+        if (body.containsKey("packagingType")) p.setPackagingType(getString(body, "packagingType"));
+        if (body.containsKey("description")) p.setDescription(getString(body, "description"));
+        if (body.containsKey("unitPrice") && body.get("unitPrice") != null) {
+            BigDecimal price = getBigDecimal(body, "unitPrice");
+            if (price.compareTo(BigDecimal.ZERO) >= 0) p.setUnitPrice(price);
+        }
+        if (body.containsKey("remainingQuantity") && body.get("remainingQuantity") != null) {
+            int qty = getInt(body, "remainingQuantity");
+            if (qty >= 0) p.setRemainingQuantity(qty);
+        }
+        if (body.containsKey("minStockThreshold") && body.get("minStockThreshold") != null) {
+            int thresh = getInt(body, "minStockThreshold");
+            if (thresh >= 0) p.setMinStockThreshold(thresh);
+        }
+        if (body.containsKey("imageUrl")) p.setImageUrl(getString(body, "imageUrl"));
+
+        Product saved = productRepository.save(p);
+        return ResponseEntity.ok(toResponseMap(saved));
+    }
+
+    // ---- DELETE product (Admin only) ----
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
+        if (!productRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        productRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ---- Helper: convert Product to response map ----
+    private Map<String, Object> toResponseMap(Product p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.getId());
+        m.put("name", p.getName());
+        m.put("category", p.getCategory());
+        m.put("subcategory", p.getSubcategory());
+        m.put("brand", p.getBrand());
+        m.put("packagingType", p.getPackagingType());
+        m.put("description", p.getDescription());
+        m.put("unitPrice", p.getUnitPrice());
+        m.put("initialQuantity", p.getInitialQuantity());
+        m.put("remainingQuantity", p.getRemainingQuantity());
+        m.put("minStockThreshold", p.getMinStockThreshold());
+        m.put("expiryDate", p.getExpiryDate() != null ? p.getExpiryDate().toString() : null);
+        m.put("totalRemainingValue", p.getTotalRemainingValue());
+        m.put("stockStatus", p.getStockStatus());
+        m.put("imageUrl", p.getImageUrl());
+        m.put("imageSource", p.getImageSource());
+        m.put("imageSourceUrl", p.getImageSourceUrl());
+        m.put("pinterestPinUrl", p.getPinterestPinUrl());
+        m.put("creatorAttribution", p.getCreatorAttribution());
+        m.put("imageLicense", p.getImageLicense());
+        m.put("imageApprovalStatus", p.getImageApprovalStatus());
+        m.put("productApprovalStatus", p.getProductApprovalStatus());
+        String selectedByName = null;
+        try {
+            selectedByName = p.getSelectedBy() != null ? p.getSelectedBy().getUsername() : null;
+        } catch (Exception ignored) {}
+
+        String approvedByName = null;
+        try {
+            approvedByName = p.getApprovedBy() != null ? p.getApprovedBy().getUsername() : null;
+        } catch (Exception ignored) {}
+
+        m.put("selectedBy", selectedByName);
+        m.put("approvedBy", approvedByName);
+        m.put("imageType", p.getImageType());
+        m.put("imageApproved", p.getImageApproved());
+        m.put("aiAnalyzed", p.getAiAnalyzed());
+        m.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
+        m.put("updatedAt", p.getUpdatedAt() != null ? p.getUpdatedAt().toString() : null);
+        return m;
+    }
+
+    private String getString(Map<String, Object> m, String key) {
+        Object v = m.get(key);
+        return v instanceof String s ? (s.isBlank() ? null : s.trim()) : null;
+    }
+    private BigDecimal getBigDecimal(Map<String, Object> m, String key) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        if (v instanceof String s) return new BigDecimal(s);
+        return BigDecimal.ZERO;
+    }
+    private int getInt(Map<String, Object> m, String key) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.intValue();
+        return 0;
+    }
+    private int getIntOrDefault(Map<String, Object> m, String key, int def) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.intValue();
+        return def;
+    }
+}

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add New Item | Smart Shop Management</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    /* Live Status Pill */
+    .ai-live-status-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.65rem 1rem;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+      margin-bottom: 1rem;
+    }
+    .status-pill-idle {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #94a3b8;
+    }
+    .status-pill-loading {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #10B981;
+    }
+    .status-pill-success {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid #10B981;
+      color: #10B981;
+    }
+    .status-pill-warning {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid #F59E0B;
+      color: #F59E0B;
+    }
+
+    /* AI Product Panel */
+    .ai-analysis-panel {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      position: relative;
+    }
+    .ai-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.5rem;
+    }
+    .ai-panel-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #10B981;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .ai-pulse-dot {
+      width: 8px; height: 8px;
+      background: #10B981;
+      border-radius: 50%;
+      animation: ai-pulse 2s infinite;
+    }
+    @keyframes ai-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.7); }
+    }
+
+    .ai-duplicate-alert {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .ai-duplicate-alert .dup-title { color: #EF4444; font-weight: 700; font-size: 0.82rem; }
+    .ai-duplicate-item { color: #fca5a5; font-size: 0.82rem; margin-top: 0.25rem; }
+
+    /* Image Preview Box */
+    .image-preview-box {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px dashed #334155;
+      background: #0f172a;
+      text-align: center;
+      min-height: 180px;
+      position: relative;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .image-preview-box.has-image { border-style: solid; border-color: #10B981; }
+
+    .image-preview-box img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: contain;
+      display: block;
+      background: #0b1120;
+    }
+    .image-source-badge {
+      position: absolute;
+      bottom: 8px; left: 8px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .badge-ai-generated { background: rgba(129,140,248,0.25); color: #818cf8; border: 1px solid #818cf8; }
+    .badge-uploaded { background: rgba(16,185,129,0.25); color: #10B981; border: 1px solid #10B981; }
+    .badge-retrieved { background: rgba(245,158,11,0.25); color: #F59E0B; border: 1px solid #F59E0B; }
+    .badge-pinterest {
+      background: rgba(230, 0, 35, 0.15) !important;
+      color: #E60023 !important;
+      border: 1px solid rgba(230, 0, 35, 0.4) !important;
+      font-weight: 600;
+    }
+    .btn-pinterest {
+      background: rgba(230, 0, 35, 0.12);
+      border: 1px solid #E60023;
+      color: #E60023;
+    }
+    .btn-pinterest:hover {
+      background: rgba(230, 0, 35, 0.25);
+      color: #E60023;
+    }
+
+    .image-placeholder-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      color: #64748b;
+    }
+    .image-placeholder-state i { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+    .image-actions-row {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.5rem;
+    }
+
+    .btn-action-tool {
+      border-radius: 8px;
+      padding: 0.45rem 0.85rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      transition: all 0.2s;
+    }
+    .btn-search-ext {
+      background: rgba(245,158,11,0.15);
+      border: 1px solid #F59E0B;
+      color: #F59E0B;
+    }
+    .btn-search-ext:hover { background: rgba(245,158,11,0.25); }
+
+    .btn-generate-ai {
+      background: rgba(99,102,241,0.15);
+      border: 1px solid #6366f1;
+      color: #818cf8;
+    }
+    .btn-generate-ai:hover { background: rgba(99,102,241,0.25); }
+
+    .btn-upload-local {
+      background: rgba(100,116,139,0.15);
+      border: 1px solid #334155;
+      color: #94a3b8;
+    }
+    .btn-upload-local:hover { background: rgba(100,116,139,0.25); }
+
+    .btn-remove-curr {
+      background: rgba(239,68,68,0.15);
+      border: 1px solid rgba(239,68,68,0.4);
+      color: #EF4444;
+    }
+    .btn-remove-curr:hover { background: rgba(239,68,68,0.25); }
+
+    .review-chip {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.08);
+      color: #cbd5e1;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link active" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry &amp; Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-person-lines-fill"></i>
+                <span>Debt Management</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-debt-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User &amp; Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Product Registration</h1>
+          <p>Automatic AI product detection, category suggestion &amp; genuine image retrieval</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div class="form-card-wrapper">
+
+        <!-- Duplicate warning alert container -->
+        <div class="ai-duplicate-alert" id="ai-duplicate-alert" style="display:none;">
+          <div class="dup-title"><i class="bi bi-exclamation-triangle-fill me-1"></i> Similar Product Detected in Inventory</div>
+          <div id="ai-duplicate-list" class="mt-2"></div>
+        </div>
+
+        <div class="form-layout-grid">
+          <!-- MAIN FORM COLUMN -->
+          <div>
+            <!-- Live AI Pipeline Status Banner -->
+            <div class="ai-live-status-pill status-pill-idle" id="ai-auto-status">
+              <span class="spinner-border spinner-border-sm text-emerald" id="ai-status-spinner" style="display:none;"></span>
+              <i class="bi bi-stars text-emerald" id="ai-status-icon"></i>
+              <span id="ai-status-text">Type a product name below to auto-detect category, brand &amp; genuine image...</span>
+            </div>
+
+            <!-- PRODUCT REGISTRATION CARD -->
+            <div class="app-card mb-4">
+              <div class="app-card-header">
+                <div>
+                  <h3 class="app-card-title"><i class="bi bi-pencil-square text-emerald"></i> Item Information</h3>
+                  <p class="app-card-subtitle">Fill in product details. AI auto-detects information as you type.</p>
+                </div>
+              </div>
+
+              <div class="app-card-body">
+                <form id="add-item-form" novalidate>
+
+                  <!-- Hidden image metadata inputs -->
+                  <input type="hidden" id="product-image-url" name="imageUrl">
+                  <input type="hidden" id="product-image-source" name="imageSource">
+                  <input type="hidden" id="product-image-type" name="imageType">
+                  <input type="hidden" id="product-image-source-url" name="imageSourceUrl">
+                  <input type="hidden" id="product-image-approved" name="imageApproved" value="false">
+                  <input type="hidden" id="product-pinterest-pin-url" name="pinterestPinUrl">
+                  <input type="hidden" id="product-creator-attribution" name="creatorAttribution">
+                  <input type="hidden" id="product-image-license" name="imageLicense">
+                  <input type="hidden" id="product-image-approval-status" name="imageApprovalStatus" value="APPROVED">
+                  <input type="hidden" id="product-approval-status" name="productApprovalStatus" value="APPROVED">
+
+                  <!-- Field 1: Item Name -->
+                  <div class="form-group-custom">
+                    <label class="form-label-custom" for="item-name">
+                      Item Name <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light"><i class="bi bi-tag text-muted"></i></span>
+                      <input type="text" id="item-name" class="form-control form-control-custom"
+                        placeholder="e.g. Bar Soap, Cooking Oil, Unga Wa Dola 2kg, Sugar, Toothpaste" required autofocus autocomplete="off">
+                    </div>
+                    <small class="text-muted">Auto-detection triggers on typing pause (debounce), on blur, or when pressing Enter.</small>
+                    <div class="form-feedback-invalid d-none" id="name-feedback">Please enter a valid product name.</div>
+                  </div>
+
+                  <!-- Field 2: Category & Subcategory Row -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="item-category">Category <span class="badge bg-light text-emerald border ms-1" style="font-size:0.65rem;">Auto-suggested</span></label>
+                      <select id="item-category" class="form-select form-control-custom">
+                        <option value="Food &amp; Groceries">Food &amp; Groceries</option>
+                        <option value="Household">Household</option>
+                        <option value="Beverages">Beverages</option>
+                        <option value="Personal Care">Personal Care</option>
+                        <option value="Dairy &amp; Eggs">Dairy &amp; Eggs</option>
+                        <option value="Stationery">Stationery</option>
+                        <option value="Electronics">Electronics</option>
+                        <option value="General">General</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="item-subcategory">Subcategory <span class="badge bg-light text-secondary border ms-1" style="font-size:0.65rem;">Optional</span></label>
+                      <input type="text" id="item-subcategory" class="form-control form-control-custom" placeholder="e.g. Bathing &amp; Hygiene">
+                    </div>
+                  </div>
+
+                  <!-- Field 3: Brand & Packaging Type Row -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="item-brand">Brand <span class="badge bg-light text-secondary border ms-1" style="font-size:0.65rem;">Auto-detected</span></label>
+                      <input type="text" id="item-brand" class="form-control form-control-custom" placeholder="e.g. Geisha, Dola, Colgate, Mumias">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="item-packaging">Packaging Type</label>
+                      <input type="text" id="item-packaging" class="form-control form-control-custom" placeholder="e.g. Bar / 200g, Bottle / 1L, Packet / 2kg">
+                    </div>
+                  </div>
+
+                  <!-- Field 4: Description -->
+                  <div class="form-group-custom">
+                    <label class="form-label-custom" for="ai-suggested-description">
+                      Product Description
+                      <span class="badge ms-1" style="background:rgba(16,185,129,0.1);color:#10B981;border:1px solid #10B981;font-size:0.68rem;" id="ai-desc-badge">
+                        <i class="bi bi-stars"></i> Auto-Generated
+                      </span>
+                    </label>
+                    <textarea id="ai-suggested-description" class="form-control form-control-custom"
+                      placeholder="Short description of the item (auto-suggested or enter manually)…" rows="2"></textarea>
+                  </div>
+
+                  <!-- Field 5: Price & Quantity Row -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="unit-price">
+                        Unit Selling Price (KSh) <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
+                        <input type="number" id="unit-price" class="form-control form-control-custom fw-bold fs-5"
+                          placeholder="200" min="1" step="any" required>
+                      </div>
+                      <div class="form-feedback-invalid d-none" id="price-feedback">Enter a valid price greater than zero.</div>
+                    </div>
+
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="initial-quantity">
+                        Initial Quantity <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-layers text-muted"></i></span>
+                        <input type="number" id="initial-quantity" class="form-control form-control-custom fw-bold fs-5"
+                          placeholder="10" min="1" step="1" required>
+                        <span class="input-group-text bg-light text-muted">Units</span>
+                      </div>
+                      <div class="form-feedback-invalid d-none" id="qty-feedback">Enter at least 1 unit.</div>
+                    </div>
+                  </div>
+
+                  <!-- Field 6: Min Stock Alert & Expiry Date Row -->
+                  <div class="row g-2 mb-4">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="min-stock-threshold">
+                        Min Stock Alert Threshold
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-bell text-warning"></i></span>
+                        <input type="number" id="min-stock-threshold" class="form-control form-control-custom"
+                          placeholder="5" min="1" step="1" value="5">
+                      </div>
+                    </div>
+
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="expiry-date">
+                        Expiry Date <span class="badge bg-light text-secondary border ms-1" style="font-size:0.65rem;">Optional</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-calendar-event text-muted"></i></span>
+                        <input type="date" id="expiry-date" class="form-control form-control-custom">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Submit Row -->
+                  <div class="form-buttons-row">
+                    <a href="stock.html" class="btn-cancel-secondary">Cancel</a>
+                    <button type="submit" class="btn-submit-primary" id="btn-save-product">
+                      <i class="bi bi-check2-circle fs-5"></i>
+                      <span>Save Stock Item</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+            <!-- PRODUCT IMAGE MANAGEMENT PANEL -->
+            <div class="app-card">
+              <div class="app-card-header d-flex justify-content-between align-items-center">
+                <div>
+                  <h3 class="app-card-title"><i class="bi bi-image text-emerald"></i> Product Image Preview</h3>
+                  <p class="app-card-subtitle">Genuine packaging photo retrieved from catalog or AI illustration</p>
+                </div>
+                <span class="badge bg-emerald-subtle text-emerald border border-emerald-subtle" style="font-size: 0.72rem;">Multi-Source</span>
+              </div>
+
+              <div class="app-card-body">
+                <div class="image-preview-box" id="image-preview-box">
+                  <div class="image-placeholder-state" id="img-placeholder">
+                    <i class="bi bi-image"></i>
+                    <span>Type a product name above to automatically retrieve genuine photo</span>
+                  </div>
+                  <img id="product-image-preview" src="" alt="Product preview" style="display:none;">
+                  <span class="image-source-badge" id="image-source-badge" style="display:none;"></span>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="image-actions-row">
+                  <button type="button" class="btn-action-tool btn-pinterest" id="btn-pinterest-search" onclick="AIProduct.searchPinterestImage()" title="Find authentic product packaging on Pinterest">
+                    <i class="bi bi-pinterest"></i> Pinterest
+                  </button>
+
+                  <button type="button" class="btn-action-tool" style="background:rgba(230,0,35,0.08);border:1px dashed #E60023;color:#E60023;" onclick="AIProduct.promptPinterestPinUrl()" title="Paste a direct Pinterest Pin URL">
+                    <i class="bi bi-link-45deg"></i> Paste Pin Link
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-search-ext" id="btn-search-ext-img" onclick="AIProduct.searchExternalImage()">
+                    <i class="bi bi-search"></i> Search Catalog
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-generate-ai" id="btn-generate-img" onclick="manualGenerateAiIllustration()">
+                    <i class="bi bi-magic"></i> AI Illustration
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-generate-ai" id="btn-regen-img" onclick="manualGenerateAiIllustration()" style="display:none;">
+                    <i class="bi bi-arrow-clockwise"></i> Regenerate
+                  </button>
+
+                  <label class="btn-action-tool btn-upload-local" title="Upload an authentic product photo">
+                    <i class="bi bi-camera"></i> Upload Photo
+                    <input type="file" id="product-photo-upload" accept="image/*" style="display:none;" onchange="handlePhotoUpload(this)">
+                  </label>
+
+                  <button type="button" class="btn-action-tool btn-remove-curr" id="btn-remove-img" onclick="AIProduct.clearImage()" style="display:none;">
+                    <i class="bi bi-trash3"></i> Remove
+                  </button>
+                </div>
+
+                <!-- Image Attribution, Pin Reference & Approval Verification -->
+                <div id="image-attribution-card" class="mt-3 p-3 rounded-3 border d-none" style="background:#f8fafc; font-size:0.8rem;">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold text-navy d-flex align-items-center gap-1">
+                      <i class="bi bi-shield-check text-emerald"></i> Image Attribution &amp; Verification
+                    </span>
+                    <span class="badge bg-success" id="relevance-score-badge">100% AI Match</span>
+                  </div>
+                  <div class="mb-1 text-secondary">
+                    <strong class="text-dark">Source:</strong> <span id="display-image-source">Pinterest (pinterest.com)</span>
+                  </div>
+                  <div class="mb-1 text-secondary" id="display-attribution-row">
+                    <strong class="text-dark">Attribution:</strong> <span id="display-creator-attribution">Pinterest Merchant / Authentic Packaging Collection</span>
+                  </div>
+                  <div class="mb-1 text-secondary">
+                    <strong class="text-dark">Usage / License:</strong> <span id="display-image-license">Direct Pin Reference — Rights belong to original creator</span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                    <a href="#" target="_blank" id="display-pin-link" class="text-danger fw-semibold text-decoration-none d-inline-flex align-items-center gap-1">
+                      <i class="bi bi-box-arrow-up-right"></i> Open Original Pin on Pinterest
+                    </a>
+                    <span class="text-muted" style="font-size:0.75rem;" id="approval-status-pill">
+                      <i class="bi bi-patch-check-fill text-emerald me-0.5"></i> Ready for Approval
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Product & Image Approval Switch -->
+                <div class="mt-3 p-2.5 rounded-3 border bg-light d-flex align-items-center justify-content-between">
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="check-product-approval" checked>
+                    <label class="form-check-label fw-bold text-navy small ms-1" for="check-product-approval">
+                      Approve Product &amp; Image for Stock Inventory
+                    </label>
+                  </div>
+                  <span class="badge bg-emerald-subtle text-emerald border border-emerald-subtle small">Admin Review</span>
+                </div>
+
+                <div class="small text-muted mt-3">
+                  <i class="bi bi-info-circle text-warning me-1"></i>
+                  Genuine product packaging photographs from open catalogs are prioritized. If unavailable, an illustrative AI image is provided. All AI images are transparently labeled.
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- RIGHT COLUMN: LIVE VALUATION & PRODUCT CONFIRMATION CARD -->
+          <div>
+            <div class="live-calc-card">
+              <div class="calc-header">
+                <span class="calc-title">
+                  <i class="bi bi-clipboard2-check"></i> Product Review Preview
+                </span>
+                <span class="calc-formula-tag">Auto-Calculated</span>
+              </div>
+
+              <div class="small text-white-50 mb-3">
+                Review all details before saving. AI suggestions are only permanently saved upon confirmation.
+              </div>
+
+              <div class="calc-preview-box">
+                <div class="calc-row">
+                  <span class="calc-label">Product Name</span>
+                  <span class="calc-value fw-bold text-white" id="preview-name">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Category &amp; Subcategory</span>
+                  <span class="calc-value text-white-50" id="preview-cat">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Brand &amp; Packaging</span>
+                  <span class="calc-value text-white-50" id="preview-brand">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Unit Selling Price</span>
+                  <span class="calc-value text-emerald currency-ksh" id="preview-price">KSh 0.00</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Initial Quantity</span>
+                  <span class="calc-value" id="preview-qty">0 units</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Min Alert Limit</span>
+                  <span class="calc-value text-warning" id="preview-threshold">5 units</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Image Status</span>
+                  <span class="calc-value text-info small" id="preview-image-status">Image: None</span>
+                </div>
+              </div>
+
+              <!-- Total Amount Highlight -->
+              <div class="calc-total-highlight">
+                <div>
+                  <span class="calc-total-label">Total Stock Amount</span>
+                  <div class="calc-total-amount currency-ksh" id="preview-total">KSh 0.00</div>
+                </div>
+                <div class="fs-1 text-emerald">
+                  <i class="bi bi-wallet2"></i>
+                </div>
+              </div>
+
+              <p class="small text-white-50 mt-4 mb-0">
+                <i class="bi bi-shield-check text-emerald me-1"></i>
+                Saving registers the product into MySQL and creates the permanent audit ledger entry <code>INITIAL_REGISTRATION</code>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/ai-product.js"></script>
+<script src="../js/add-item.js"></script>
+
+</body>
+</html>

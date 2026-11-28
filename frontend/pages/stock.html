@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Stock | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/stock.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam-fill"></i>
+                <span>My Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Inventory Management</h1>
+          <p>Real-time physical stock and automated valuation</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+        <div class="topbar-actions" data-role-require="ADMIN">
+          <a href="add-item.html" class="btn-header-action">
+            <i class="bi bi-plus-lg"></i>
+            <span>Add Item</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+
+      <!-- ══════════════════════════════════════════════════════════
+           INVENTORY MANAGEMENT — Section Banner
+           ══════════════════════════════════════════════════════════ -->
+      <div class="inventory-section-banner mb-4">
+        <div class="inventory-banner-left">
+          <div class="inventory-banner-icon">
+            <i class="bi bi-box-seam-fill"></i>
+          </div>
+          <div>
+            <h2 class="inventory-banner-title">Inventory Management</h2>
+            <p class="inventory-banner-sub">Real-time physical stock tracking and automated valuation for your shop</p>
+          </div>
+        </div>
+        <div class="inventory-banner-right">
+          <span class="inventory-live-badge">
+            <i class="bi bi-circle-fill text-success" style="font-size: 0.55rem;"></i>
+            Live Stock Data
+          </span>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════════
+           VALUATION SUMMARY CARDS (3 columns, fully visible)
+           ══════════════════════════════════════════════════════════ -->
+      <div class="row g-3 mb-4">
+        <!-- Card 1: Total Inventory Worth -->
+        <div class="col-12 col-sm-6 col-lg-4">
+          <div class="inv-stat-card inv-stat-card--green">
+            <div class="inv-stat-icon">
+              <i class="bi bi-cash-stack"></i>
+            </div>
+            <div class="inv-stat-body">
+              <div class="inv-stat-label">Total Inventory Worth</div>
+              <div class="inv-stat-value currency-ksh" id="summary-total-valuation">KSh 0.00</div>
+              <div class="inv-stat-hint">Automated market valuation</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Total Units on Shelves -->
+        <div class="col-12 col-sm-6 col-lg-4">
+          <div class="inv-stat-card inv-stat-card--navy">
+            <div class="inv-stat-icon">
+              <i class="bi bi-layers-fill"></i>
+            </div>
+            <div class="inv-stat-body">
+              <div class="inv-stat-label">Total Units on Shelves</div>
+              <div class="inv-stat-value" id="summary-total-units">0 units</div>
+              <div class="inv-stat-hint">Physical stock count</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Items Filtered -->
+        <div class="col-12 col-sm-6 col-lg-4">
+          <div class="inv-stat-card inv-stat-card--amber">
+            <div class="inv-stat-icon">
+              <i class="bi bi-funnel-fill"></i>
+            </div>
+            <div class="inv-stat-body">
+              <div class="inv-stat-label">Items Visible / Filtered</div>
+              <div class="inv-stat-value" id="summary-item-count">0 items</div>
+              <div class="inv-stat-hint">Matching current filter</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════════
+           SEARCH & FILTER CONTROLS BAR
+           ══════════════════════════════════════════════════════════ -->
+      <section class="stock-controls-bar">
+        <div class="stock-search-wrap">
+          <i class="bi bi-search"></i>
+          <input type="text" id="stock-search-input" class="stock-search-input" placeholder="Search stock by item name or category...">
+        </div>
+
+        <div class="stock-filters-wrap">
+          <!-- Category Filter -->
+          <select id="stock-category-filter" class="filter-select">
+            <option value="ALL">All Categories</option>
+          </select>
+
+          <!-- Stock Status Filter -->
+          <select id="stock-status-filter" class="filter-select">
+            <option value="ALL">All Statuses</option>
+            <option value="IN_STOCK">In Stock (Healthy)</option>
+            <option value="LOW_STOCK">Low Stock (≤ Limit)</option>
+            <option value="SOLD_OUT">Sold Out (0 units)</option>
+          </select>
+
+          <!-- Sort Order -->
+          <select id="stock-sort-filter" class="filter-select">
+            <option value="name_asc">Item Name (A-Z)</option>
+            <option value="qty_desc">Highest Stock Qty</option>
+            <option value="qty_asc">Lowest Stock Qty</option>
+            <option value="val_desc">Highest Stock Value</option>
+            <option value="price_desc">Highest Unit Price</option>
+          </select>
+
+          <a href="add-item.html" class="btn btn-primary d-inline-flex align-items-center gap-2" style="background-color: var(--emerald-green); border-color: var(--emerald-green);" data-role-require="ADMIN">
+            <i class="bi bi-plus-circle"></i>
+            <span>Add New Item</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════════════════
+           STOCK TABLE — Full-width, scrollable on mobile
+           ══════════════════════════════════════════════════════════ -->
+      <div class="table-section-label mb-2">
+        <i class="bi bi-table me-2 text-muted"></i>
+        <span class="fw-semibold text-muted small text-uppercase" style="letter-spacing: 0.06em;">Product Stock Register</span>
+      </div>
+      <div class="table-responsive-custom">
+        <table class="stock-table" id="stock-table">
+          <thead>
+            <tr>
+              <th style="width: 50px;">#</th>
+              <th>Item Name</th>
+              <th class="align-number">Unit Selling Price</th>
+              <th class="text-center">Quantity Remaining</th>
+              <th class="align-number">Total Remaining Value</th>
+              <th class="text-center">Stock Status</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="stock-table-tbody">
+            <tr>
+              <td colspan="7" class="text-center py-5 text-muted">
+                <i class="bi bi-inbox fs-2 text-secondary d-block mb-2"></i>
+                Loading stock records...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- PAGINATION BAR -->
+        <div class="table-pagination-bar">
+          <div class="pagination-info" id="pagination-info">
+            Showing 0 to 0 of 0 entries
+          </div>
+          <div class="pagination-controls" id="pagination-controls">
+            <!-- Dynamic Page Buttons -->
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/stock.js"></script>
+
+</body>
+</html>

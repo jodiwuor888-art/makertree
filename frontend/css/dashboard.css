@@ -1,0 +1,271 @@
+/* ==========================================================================
+   DASHBOARD SPECIFIC STYLES
+   Metrics Cards, Chart Layouts, Activity Widgets
+   ========================================================================== */
+
+/* Hero Banner */
+.dashboard-hero {
+  background: linear-gradient(135deg, var(--primary-navy) 0%, #1E293B 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-xl);
+  padding: 1.75rem 2rem;
+  margin-bottom: 2rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 25px -5px rgba(20, 33, 61, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dashboard-hero::after {
+  content: '';
+  position: absolute;
+  right: -50px;
+  bottom: -50px;
+  width: 250px;
+  height: 250px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, rgba(16, 185, 129, 0) 70%);
+  pointer-events: none;
+}
+
+.hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(16, 185, 129, 0.2);
+  color: #6EE7B7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  margin-bottom: 0.75rem;
+}
+
+.hero-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  margin-bottom: 0.35rem;
+  letter-spacing: -0.02em;
+}
+
+.hero-description {
+  font-size: 0.88rem;
+  color: #CBD5E1;
+  max-width: 650px;
+  margin-bottom: 1.25rem;
+}
+
+.hero-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.hero-btn-primary {
+  background: var(--emerald-green);
+  color: #FFFFFF;
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+  transition: all var(--transition-fast);
+}
+
+.hero-btn-primary:hover {
+  background: var(--emerald-hover);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+.hero-btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.6rem 1.25rem;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: all var(--transition-fast);
+}
+
+.hero-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   METRIC SUMMARY CARDS (6 Key Cards)
+   ========================================================================== */
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.metric-card {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  position: relative;
+  transition: all var(--transition-fast);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.metric-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.metric-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.metric-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+}
+
+.metric-icon-navy {
+  background-color: rgba(20, 33, 61, 0.08);
+  color: var(--primary-navy);
+}
+
+.metric-icon-emerald {
+  background-color: var(--emerald-light);
+  color: var(--emerald-green);
+}
+
+.metric-icon-amber {
+  background-color: var(--warning-light);
+  color: var(--warning-amber);
+}
+
+.metric-icon-danger {
+  background-color: var(--danger-light);
+  color: var(--danger-red);
+}
+
+.metric-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: var(--soft-bg);
+  color: var(--muted-text);
+  border: 1px solid var(--border-color);
+}
+
+.metric-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-text);
+  margin-bottom: 0.35rem;
+}
+
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--primary-navy);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.metric-subtitle {
+  font-size: 0.72rem;
+  color: var(--muted-text);
+  margin-top: 0.4rem;
+  font-weight: 500;
+}
+
+/* Card color borders on hover */
+.metric-card.card-emerald:hover { border-color: rgba(16, 185, 129, 0.5); }
+.metric-card.card-amber:hover { border-color: rgba(245, 158, 11, 0.5); }
+.metric-card.card-danger:hover { border-color: rgba(239, 68, 68, 0.5); }
+
+/* ==========================================================================
+   CHARTS & VISUAL DASHBOARD SECTION
+   ========================================================================== */
+
+.charts-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.chart-container-wrap {
+  position: relative;
+  width: 100%;
+  height: 280px;
+}
+
+/* Dashboard Bottom Grid (Tables & Alerts) */
+.dashboard-bottom-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+}
+
+/* Alert Mini List for Low Stock & Sold Out */
+.stock-alert-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--soft-bg);
+  border: 1px solid var(--border-color);
+  margin-bottom: 0.65rem;
+  transition: all var(--transition-fast);
+}
+
+.stock-alert-item:hover {
+  background: #FFFFFF;
+  box-shadow: var(--shadow-sm);
+  border-color: #CBD5E1;
+}
+
+.stock-alert-name {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--primary-navy);
+}
+
+.stock-alert-cat {
+  font-size: 0.72rem;
+  color: var(--muted-text);
+}
+
+.stock-alert-qty {
+  font-weight: 800;
+  font-size: 0.85rem;
+}

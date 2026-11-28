@@ -1,0 +1,1392 @@
+/**
+ * ADVANCED API SERVICE LAYER (api.js)
+ * Enterprise-grade REST client for Java Spring Boot & MySQL backend
+ * Features:
+ * - Role-Based Access Control (Admin vs Cashier)
+ * - Complete Stock Movement Tracking (Auditable transaction ledger)
+ * - Stock Replenishment with quantity increment & audit logs
+ * - Controlled Stock Adjustments with mandatory reasons & admin approval
+ * - Sales Reversals with automatic stock restoration & permanent audit trail
+ * - Expiry & Damaged Condition Stock Tracking
+ * - Backend-required: no offline/standalone fallback for authentication
+ */
+
+// ─── Production URL Configuration ────────────────────────────────────────────
+// When hosted online, set PRODUCTION_BACKEND_URL to your live Railway / Render URL.
+// Example: 'https://mama-velma-smart-shop-production.up.railway.app/api'
+// Leave as empty string ('') to use localhost during development.
+const PRODUCTION_BACKEND_URL = '';  // <-- SET YOUR LIVE BACKEND URL HERE
+
+const API_CONFIG = {
+  BASE_URL: localStorage.getItem('smart_shop_api_url') ||
+            PRODUCTION_BACKEND_URL ||
+            'http://localhost:8080/api',
+  STORAGE_KEYS: {
+    PRODUCTS: 'smart_duka_products_v2',
+    SALES: 'smart_duka_sales_v2',
+    MOVEMENTS: 'smart_duka_movements_v2',
+    REPLENISHMENTS: 'smart_duka_replenishments_v2',
+    ADJUSTMENTS: 'smart_duka_adjustments_v2',
+    CONDITION_LOGS: 'smart_duka_condition_v2',
+    SETTINGS: 'smart_duka_settings_v2',
+    CURRENT_USER: 'smart_duka_current_user_v2',
+    AUTH_TOKEN: 'smart_duka_auth_token_v2'
+  }
+};
+
+class ApiService {
+  constructor() {
+    this.isBackendOnline = false;
+    this.cleanupLegacyUser();
+    this.checkHealth();
+  }
+
+  // =========================================================================
+  // USER ROLES & PERMISSIONS (RBAC)
+  // =========================================================================
+
+  cleanupLegacyUser() {
+    // The system strictly starts with NO active user unless authenticated
+    const token = this.getAuthToken();
+    if (!token) {
+      this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, null);
+    }
+  }
+
+  getCurrentUser() {
+    const token = this.getAuthToken();
+    if (!token) return null;
+    return this._getLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER) || null;
+  }
+
+  setCurrentRole(role) {
+    const current = this.getCurrentUser();
+    if (current) {
+      current.role = role;
+      this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, current);
+      window.dispatchEvent(new CustomEvent('shop:role-changed', { detail: current }));
+      return current;
+    }
+    return null;
+  }
+
+  isAdmin() {
+    const user = this.getCurrentUser();
+    return !!(user && user.role === 'ADMIN');
+  }
+
+  isCashier() {
+    const user = this.getCurrentUser();
+    return !!(user && user.role === 'CASHIER');
+  }
+
+  assertAdmin(actionName = 'perform this action') {
+    if (!this.isAdmin()) {
+      throw new Error(`Access Denied: Only an Administrator is authorized to ${actionName}.`);
+    }
+  }
+
+  // =========================================================================
+  // AUTHENTICATION & SESSION MANAGEMENT
+  // =========================================================================
+
+  getAuthToken() {
+    return localStorage.getItem(API_CONFIG.STORAGE_KEYS.AUTH_TOKEN);
+  }
+
+  setAuthToken(token) {
+    if (token) {
+      localStorage.setItem(API_CONFIG.STORAGE_KEYS.AUTH_TOKEN, token);
+    } else {
+      localStorage.removeItem(API_CONFIG.STORAGE_KEYS.AUTH_TOKEN);
+    }
+  }
+
+  isAuthenticated() {
+    return !!(this.getCurrentUser() && this.getAuthToken());
+  }
+
+  async login(username, password) {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Authentication failed. Please check credentials.');
+      }
+
+      this.isBackendOnline = true;
+      this.updateStatusBadge();
+
+      const data = await res.json();
+      this.setAuthToken(data.token);
+
+      const user = {
+        id: data.user.id,
+        username: data.user.username,
+        name: data.user.fullName || data.user.username,
+        role: data.user.role,
+        email: data.user.email
+      };
+      this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, user);
+      window.dispatchEvent(new CustomEvent('shop:role-changed', { detail: user }));
+      return user;
+    } catch (err) {
+      if (err.name === 'TypeError' || (err.message && err.message.toLowerCase().includes('fetch'))) {
+        this.isBackendOnline = false;
+        this.updateStatusBadge();
+        throw new Error('Cannot connect to Smart Shop server. Please ensure the backend is running on port 8080.');
+      }
+      throw err;
+    }
+  }
+
+  async setupAdmin(username, password, fullName, email) {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/setup/create-admin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, fullName, email })
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to initialize administrator account.');
+      }
+      this.isBackendOnline = true;
+      this.updateStatusBadge();
+      return await res.json();
+    } catch (err) {
+      if (err.name === 'TypeError' || (err.message && err.message.toLowerCase().includes('fetch'))) {
+        this.isBackendOnline = false;
+        this.updateStatusBadge();
+        throw new Error('Cannot connect to Smart Shop server. Please ensure the backend is running on port 8080.');
+      }
+      throw err;
+    }
+  }
+
+  async checkSetupStatus() {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/setup/status`);
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn('Could not query setup status from backend:', err);
+    }
+    return { setupRequired: true, adminCount: 0, backendOffline: true };
+  }
+
+  logout() {
+    this.setAuthToken(null);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, null);
+    const isRoot = window.location.pathname.endsWith('index.html') && !window.location.pathname.includes('/pages/');
+    const loginPath = isRoot ? 'pages/login.html' : 'login.html';
+    window.location.href = loginPath;
+  }
+
+  _authHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = this.getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
+  // =========================================================================
+  // HEALTH & CONNECTIVITY
+  // =========================================================================
+
+  async checkHealth() {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/setup/status`, {
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      this.isBackendOnline = res.ok;
+    } catch {
+      this.isBackendOnline = false;
+    }
+    this.updateStatusBadge();
+    return this.isBackendOnline;
+  }
+
+  updateStatusBadge() {
+    const badge = document.getElementById('backend-status-badge');
+    if (badge) {
+      if (this.isBackendOnline) {
+        badge.className = 'badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = '<span class="status-dot bg-success"></span> Spring Boot Online';
+      } else {
+        badge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = '<span class="status-dot bg-danger"></span> Server Offline (Port 8080)';
+      }
+    }
+  }
+
+  // =========================================================================
+  // USER / STAFF MANAGEMENT (Admin only)
+  // =========================================================================
+
+  async getUsers() {
+    this.assertAdmin('view user accounts');
+    const res = await fetch(`${API_CONFIG.BASE_URL}/users`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch user accounts.');
+    }
+    return await res.json();
+  }
+
+  async createUser({ username, password, fullName, email, role }) {
+    this.assertAdmin('create new staff accounts');
+    const res = await fetch(`${API_CONFIG.BASE_URL}/users`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify({ username, password, fullName, email, role: role || 'CASHIER' })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to create user account.');
+    }
+    return await res.json();
+  }
+
+  async toggleUserStatus(userId) {
+    this.assertAdmin('change user account status');
+    const res = await fetch(`${API_CONFIG.BASE_URL}/users/${userId}/toggle-status`, {
+      method: 'PUT',
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update user status.');
+    }
+    return await res.json();
+  }
+
+  // =========================================================================
+  // STOCK MOVEMENTS (Complete Movement Tracking Ledger)
+  // =========================================================================
+
+  async getStockMovements(filter = {}) {
+    if (this.isBackendOnline) {
+      try {
+        const queryParams = new URLSearchParams(filter).toString();
+        const res = await fetch(`${API_CONFIG.BASE_URL}/stock/movements?${queryParams}`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const list = await res.json();
+          this._setLocal(API_CONFIG.STORAGE_KEYS.MOVEMENTS, list);
+          return list;
+        }
+      } catch (err) {
+        console.warn('API movements error, using fallback:', err);
+      }
+    }
+    let movements = this._getLocal(API_CONFIG.STORAGE_KEYS.MOVEMENTS) || [];
+
+    if (filter.productId) {
+      movements = movements.filter((m) => String(m.productId) === String(filter.productId));
+    }
+    if (filter.movementType && filter.movementType !== 'ALL') {
+      movements = movements.filter((m) => m.movementType === filter.movementType);
+    }
+    if (filter.startDate) {
+      movements = movements.filter((m) => m.date >= filter.startDate);
+    }
+    if (filter.endDate) {
+      movements = movements.filter((m) => m.date <= filter.endDate);
+    }
+    return movements;
+  }
+
+  _logStockMovement({ productId, productName, movementType, quantityAffected, previousQuantity, newQuantity, reason, responsibleUser }) {
+    const now = new Date();
+    const user = responsibleUser || this.getCurrentUser().name;
+    const movement = {
+      id: 'mov_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      productId,
+      productName,
+      movementType, // 'INITIAL_REGISTRATION' | 'REPLENISHMENT' | 'SALE' | 'SALE_REVERSAL' | 'ADJUSTMENT' | 'DAMAGED' | 'EXPIRED' | 'RETURN'
+      quantityAffected: Number(quantityAffected),
+      previousQuantity: Number(previousQuantity),
+      newQuantity: Number(newQuantity),
+      reason: reason || '',
+      responsibleUser: user,
+      date: now.toISOString().split('T')[0],
+      time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now.toISOString()
+    };
+
+    const movements = this._getLocal(API_CONFIG.STORAGE_KEYS.MOVEMENTS) || [];
+    movements.unshift(movement);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.MOVEMENTS, movements);
+    return movement;
+  }
+
+  // =========================================================================
+  // PRODUCTS / STOCK API
+  // =========================================================================
+
+  formatImageUrl(url) {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+      return url;
+    }
+    const backendOrigin = API_CONFIG.BASE_URL.replace(/\/api\/?$/, '');
+    if (url.startsWith('/')) {
+      return backendOrigin + url;
+    }
+    return backendOrigin + '/' + url;
+  }
+
+  async getProducts() {
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const prods = await res.json();
+          prods.forEach(p => {
+            if (p.imageUrl && p.imageUrl.startsWith('/')) {
+              p.imageUrl = this.formatImageUrl(p.imageUrl);
+            }
+          });
+          this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, prods);
+          return prods;
+        }
+      } catch (err) {
+        console.warn('API error, falling back:', err);
+      }
+    }
+    const local = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
+    local.forEach(p => {
+      if (p.imageUrl && p.imageUrl.startsWith('/')) {
+        p.imageUrl = this.formatImageUrl(p.imageUrl);
+      }
+    });
+    return local;
+  }
+
+  async getProductById(id) {
+    const products = await this.getProducts();
+    return products.find((p) => String(p.id) === String(id)) || null;
+  }
+
+  async createProduct(productData) {
+    this.assertAdmin('register new stock products');
+
+    const numPrice = Number(productData.unitPrice);
+    const numQty = Number(productData.initialQuantity);
+    const minThreshold = productData.minStockThreshold !== undefined && productData.minStockThreshold !== '' 
+      ? Number(productData.minStockThreshold) 
+      : 5;
+
+    const newProduct = {
+      id: 'prod_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      name: productData.name.trim(),
+      category: productData.category || 'General',
+      subcategory: productData.subcategory || null,
+      brand: productData.brand || null,
+      packagingType: productData.packagingType || null,
+      description: productData.description || null,
+      unitPrice: numPrice,
+      initialQuantity: numQty,
+      remainingQuantity: numQty,
+      minStockThreshold: minThreshold,
+      expiryDate: productData.expiryDate || null,
+      imageUrl: productData.imageUrl || null,
+      imageSource: productData.imageSource || null,
+      imageType: productData.imageType || null,
+      imageSourceUrl: productData.imageSourceUrl || null,
+      imageApproved: !!productData.imageApproved,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify(productData)
+        });
+        if (res.ok) {
+          const created = await res.json();
+          const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
+          const idx = localProds.findIndex(p => String(p.id) === String(created.id));
+          if (idx !== -1) {
+            localProds[idx] = created;
+          } else {
+            localProds.unshift(created);
+          }
+          this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, localProds);
+          return created;
+        }
+      } catch (err) {
+        console.warn('API create error, using fallback:', err);
+      }
+    }
+
+    const products = await this.getProducts();
+    products.unshift(newProduct);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, products);
+
+    // Record initial movement
+    this._logStockMovement({
+      productId: newProduct.id,
+      productName: newProduct.name,
+      movementType: 'INITIAL_REGISTRATION',
+      quantityAffected: numQty,
+      previousQuantity: 0,
+      newQuantity: numQty,
+      reason: 'Initial Product Registration'
+    });
+
+    return newProduct;
+  }
+
+  async updateProduct(id, updates) {
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/products/${id}`, {
+          method: 'PUT',
+          headers: this._authHeaders(),
+          body: JSON.stringify(updates)
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
+          const idx = localProds.findIndex(p => String(p.id) === String(id));
+          if (idx !== -1) {
+            localProds[idx] = updated;
+            this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, localProds);
+          }
+          return updated;
+        }
+      } catch (err) {
+        console.warn('API update error:', err);
+      }
+    }
+
+    const products = await this.getProducts();
+    const idx = products.findIndex((p) => String(p.id) === String(id));
+    if (idx !== -1) {
+      products[idx] = {
+        ...products[idx],
+        ...updates,
+        updatedAt: new Date().toISOString()
+      };
+      this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, products);
+      return products[idx];
+    }
+    return null;
+  }
+
+  async deleteProduct(id) {
+    this.assertAdmin('delete products from inventory');
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/products/${id}`, {
+          method: 'DELETE',
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
+          const filtered = localProds.filter(p => String(p.id) !== String(id));
+          this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, filtered);
+          return true;
+        }
+      } catch (err) {
+        console.warn('API delete error:', err);
+      }
+    }
+
+    const products = await this.getProducts();
+    const target = products.find((p) => String(p.id) === String(id));
+    const filtered = products.filter((p) => String(p.id) !== String(id));
+    this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, filtered);
+
+    if (target) {
+      this._logStockMovement({
+        productId: target.id,
+        productName: target.name,
+        movementType: 'ADJUSTMENT',
+        quantityAffected: -target.remainingQuantity,
+        previousQuantity: target.remainingQuantity,
+        newQuantity: 0,
+        reason: 'Product deleted from system'
+      });
+    }
+    return true;
+  }
+
+  // =========================================================================
+  // STOCK REPLENISHMENT (Restocking Management)
+  // =========================================================================
+
+  async replenishStock({ productId, quantityAdded, supplier, invoiceRef, notes }) {
+    const qty = Number(quantityAdded);
+    if (isNaN(qty) || qty <= 0) {
+      throw new Error('Replenishment quantity must be a positive number greater than zero.');
+    }
+
+    const product = await this.getProductById(productId);
+    if (!product) throw new Error('Product not found.');
+
+    const previousQuantity = Number(product.remainingQuantity);
+    const newQuantity = previousQuantity + qty;
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/replenish`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({
+            quantityAdded: qty,
+            notes: notes ? `${notes} (Supplier: ${supplier || 'N/A'}, Ref: ${invoiceRef || 'N/A'})` : `Replenished +${qty} units`
+          })
+        });
+        if (res.ok) {
+          await this.getProducts();
+        }
+      } catch (err) {
+        console.warn('API replenish error, using local fallback:', err);
+      }
+    }
+
+    // Update product stock locally
+    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+
+    const now = new Date();
+    const replenishmentRecord = {
+      id: 'rep_' + Date.now(),
+      productId: product.id,
+      productName: product.name,
+      quantityAdded: qty,
+      previousQuantity,
+      newQuantity,
+      unitPrice: product.unitPrice,
+      newStockValuation: product.unitPrice * newQuantity,
+      supplier: supplier || 'Local Supplier',
+      invoiceRef: invoiceRef || '',
+      notes: notes || 'Standard Stock Restock',
+      responsibleUser: this.getCurrentUser().name,
+      date: now.toISOString().split('T')[0],
+      time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now.toISOString()
+    };
+
+    const history = this._getLocal(API_CONFIG.STORAGE_KEYS.REPLENISHMENTS) || [];
+    history.unshift(replenishmentRecord);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.REPLENISHMENTS, history);
+
+    // Audit in movement ledger
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: 'REPLENISHMENT',
+      quantityAffected: qty,
+      previousQuantity,
+      newQuantity,
+      reason: `Replenished: +${qty} units. ${notes || ''}`
+    });
+
+    return replenishmentRecord;
+  }
+
+  async getReplenishments(productId = null) {
+    let list = this._getLocal(API_CONFIG.STORAGE_KEYS.REPLENISHMENTS) || [];
+    if (productId) {
+      list = list.filter((r) => String(r.productId) === String(productId));
+    }
+    return list;
+  }
+
+  // =========================================================================
+  // CONTROLLED STOCK ADJUSTMENTS (Discrepancy Correction)
+  // =========================================================================
+
+  async adjustStock({ productId, newQuantity, reason }) {
+    this.assertAdmin('perform manual stock adjustments');
+
+    const newQty = Number(newQuantity);
+    if (isNaN(newQty) || newQty < 0) {
+      throw new Error('New stock quantity cannot be negative.');
+    }
+    if (!reason || !reason.trim()) {
+      throw new Error('A detailed justification reason is mandatory for all stock adjustments.');
+    }
+
+    const product = await this.getProductById(productId);
+    if (!product) throw new Error('Product not found.');
+
+    const previousQuantity = Number(product.remainingQuantity);
+    const difference = newQty - previousQuantity;
+
+    if (difference === 0) {
+      throw new Error('The new quantity is identical to current stock. No adjustment needed.');
+    }
+
+    await this.updateProduct(product.id, { remainingQuantity: newQty });
+
+    const now = new Date();
+    const adjustmentRecord = {
+      id: 'adj_' + Date.now(),
+      productId: product.id,
+      productName: product.name,
+      previousQuantity,
+      newQuantity: newQty,
+      difference,
+      reason: reason.trim(),
+      responsibleUser: this.getCurrentUser().name,
+      date: now.toISOString().split('T')[0],
+      time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now.toISOString()
+    };
+
+    const adjustments = this._getLocal(API_CONFIG.STORAGE_KEYS.ADJUSTMENTS) || [];
+    adjustments.unshift(adjustmentRecord);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.ADJUSTMENTS, adjustments);
+
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: 'ADJUSTMENT',
+      quantityAffected: difference,
+      previousQuantity,
+      newQuantity: newQty,
+      reason: `Adjustment: ${reason.trim()}`
+    });
+
+    return adjustmentRecord;
+  }
+
+  async getAdjustments() {
+    return this._getLocal(API_CONFIG.STORAGE_KEYS.ADJUSTMENTS) || [];
+  }
+
+  // =========================================================================
+  // CUSTOMER RETURNS (+Stock)
+  // =========================================================================
+
+  async recordCustomerReturn({ productId, quantity, reason, notes }) {
+    const qty = Number(quantity);
+    if (isNaN(qty) || qty <= 0) {
+      throw new Error('Return quantity must be a positive number greater than zero.');
+    }
+
+    const product = await this.getProductById(productId);
+    if (!product) throw new Error('Product not found.');
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/customer-return`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({ quantity: qty, reason: reason || notes })
+        });
+        if (res.ok) return await res.json();
+      } catch (err) {
+        console.warn('API customer return failed, using local fallback:', err);
+      }
+    }
+
+    const previousQuantity = Number(product.remainingQuantity);
+    const newQuantity = previousQuantity + qty;
+    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: 'CUSTOMER_RETURN',
+      quantityAffected: qty,
+      previousQuantity,
+      newQuantity,
+      reason: `Customer Return: ${reason || notes || 'Item returned by customer'}`
+    });
+
+    return { productId: product.id, quantityReturned: qty, previousQuantity, newQuantity };
+  }
+
+  // =========================================================================
+  // SALES TRANSACTIONS & REVERSALS API
+  // =========================================================================
+
+  async getSales(filter = {}) {
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/sales`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const list = await res.json();
+          const mapped = list.map(s => ({
+            id: s.id,
+            receiptNo: s.receiptNo,
+            productId: s.productId,
+            productName: s.productName,
+            quantitySold: s.quantitySold,
+            unitPrice: s.unitPrice,
+            saleAmount: s.totalAmount,
+            paymentMethod: s.paymentMethod,
+            cashier: s.cashier,
+            reversed: !!s.isReversed,
+            reversalReason: s.reversalReason,
+            reversedAt: s.reversedAt,
+            notes: s.notes,
+            date: s.createdAt ? s.createdAt.split('T')[0] : new Date().toISOString().split('T')[0],
+            time: s.createdAt ? new Date(s.createdAt).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }) : '',
+            timestamp: s.createdAt
+          }));
+          this._setLocal(API_CONFIG.STORAGE_KEYS.SALES, mapped);
+        }
+      } catch (e) {
+        console.warn('API getSales error, using fallback:', e);
+      }
+    }
+
+    let sales = this._getLocal(API_CONFIG.STORAGE_KEYS.SALES) || [];
+    if (filter.paymentMethod && filter.paymentMethod !== 'ALL') {
+      sales = sales.filter((s) => s.paymentMethod === filter.paymentMethod);
+    }
+    if (filter.includeReversed === false) {
+      sales = sales.filter((s) => !s.reversed);
+    }
+    return sales;
+  }
+
+  async recordSale(saleData) {
+    const products = await this.getProducts();
+    const product = products.find((p) => String(p.id) === String(saleData.productId));
+    if (!product) throw new Error('Product not found in stock.');
+
+    const qtySold = Number(saleData.quantitySold);
+    if (qtySold > product.remainingQuantity) {
+      throw new Error(`Insufficient stock: Only ${product.remainingQuantity} available!`);
+    }
+
+    const unitPrice = Number(product.unitPrice);
+    const saleAmount = unitPrice * qtySold;
+    const previousQuantity = Number(product.remainingQuantity);
+    const remainingQuantity = previousQuantity - qtySold;
+    const remainingStockValue = unitPrice * remainingQuantity;
+
+    let backendSale = null;
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/sales`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({
+            productId: Number(product.id),
+            quantitySold: qtySold,
+            paymentMethod: saleData.paymentMethod || 'CASH',
+            notes: saleData.customerNote || ''
+          })
+        });
+        if (res.ok) {
+          backendSale = await res.json();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          console.warn('Backend sale error:', err);
+        }
+      } catch (e) {
+        console.warn('Backend sale error, falling back:', e);
+      }
+    }
+
+    // Always update product stock locally and on backend
+    await this.updateProduct(product.id, { remainingQuantity });
+
+    const now = new Date();
+    const dateFormatted = now.toISOString().split('T')[0].replace(/-/g, '');
+    const uniqueReceiptNo = backendSale?.receiptNo || `REC-${dateFormatted}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const saleRecord = {
+      id: backendSale?.id || ('sale_' + Date.now()),
+      receiptNo: uniqueReceiptNo,
+      productId: product.id,
+      productName: product.name,
+      category: product.category,
+      unitPrice,
+      quantitySold: qtySold,
+      saleAmount,
+      previousQuantity,
+      remainingQuantity,
+      remainingStockValue,
+      paymentMethod: saleData.paymentMethod || 'Cash',
+      customerNote: saleData.customerNote || '',
+      cashier: this.getCurrentUser().name,
+      reversed: false,
+      date: now.toISOString().split('T')[0],
+      time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now.toISOString()
+    };
+
+    const sales = this._getLocal(API_CONFIG.STORAGE_KEYS.SALES) || [];
+    sales.unshift(saleRecord);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.SALES, sales);
+
+    // Audit movement ledger
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: 'SALE',
+      quantityAffected: -qtySold,
+      previousQuantity,
+      newQuantity: remainingQuantity,
+      reason: `Customer Sale #${uniqueReceiptNo}`
+    });
+
+    // Refresh products so all pages immediately see the updated stock
+    await this.getProducts();
+
+    return saleRecord;
+  }
+
+  /**
+   * Reverse / Cancel Sale (Admin Only)
+   * Restores correct stock balance & records reversal in audit movement history
+   */
+  async reverseSale({ saleId, reason }) {
+    this.assertAdmin('reverse or cancel sales transactions');
+
+    if (!reason || !reason.trim()) {
+      throw new Error('A reason is mandatory to cancel or reverse a completed sale.');
+    }
+
+    const sales = await this.getSales();
+    const sale = sales.find((s) => String(s.id) === String(saleId));
+    if (!sale) throw new Error('Sale transaction record not found.');
+    if (sale.reversed) throw new Error('This transaction has already been reversed.');
+
+    const product = await this.getProductById(sale.productId);
+    if (!product) throw new Error('Associated product no longer exists in database.');
+
+    const previousQuantity = Number(product.remainingQuantity);
+    const restoredQuantity = previousQuantity + Number(sale.quantitySold);
+
+    if (this.isBackendOnline && Number.isInteger(Number(saleId))) {
+      try {
+        await fetch(`${API_CONFIG.BASE_URL}/sales/${saleId}/reverse`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({ reason: reason.trim() })
+        });
+      } catch (e) {
+        console.warn('Backend reverseSale error:', e);
+      }
+    }
+
+    // Restore stock quantity
+    await this.updateProduct(product.id, { remainingQuantity: restoredQuantity });
+
+    const now = new Date();
+    // Update sale record as reversed (NEVER delete record to preserve financial audit trail)
+    sale.reversed = true;
+    sale.reversedAt = now.toISOString();
+    sale.reversedBy = this.getCurrentUser().name;
+    sale.reversalReason = reason.trim();
+
+    this._setLocal(API_CONFIG.STORAGE_KEYS.SALES, sales);
+
+    // Audit in movement ledger
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: 'SALE_REVERSAL',
+      quantityAffected: Number(sale.quantitySold),
+      previousQuantity,
+      newQuantity: restoredQuantity,
+      reason: `Sale Reversal (${sale.receiptNo || sale.id}): ${reason.trim()}`
+    });
+
+    await this.getProducts();
+
+    return sale;
+  }
+
+  // =========================================================================
+  // EXPIRY & PRODUCT CONDITION TRACKING
+  // =========================================================================
+
+  async getExpiryAnalytics() {
+    const products = await this.getProducts();
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const expired = [];
+    const approaching = []; // within 30 days
+    const healthy = [];
+
+    products.forEach((p) => {
+      if (!p.expiryDate) return;
+      const expDate = new Date(p.expiryDate);
+      expDate.setHours(0, 0, 0, 0);
+      const diffTime = expDate - now;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      const itemWithDays = { ...p, daysUntilExpiry: diffDays };
+
+      if (diffDays <= 0) {
+        expired.push(itemWithDays);
+      } else if (diffDays <= 30) {
+        approaching.push(itemWithDays);
+      } else {
+        healthy.push(itemWithDays);
+      }
+    });
+
+    return { expired, approaching, healthy };
+  }
+
+  /**
+   * Remove Damaged or Expired Stock
+   */
+  async recordConditionRemoval({ productId, quantity, conditionType, reason }) {
+    this.assertAdmin('write off expired or damaged stock');
+
+    const qty = Number(quantity);
+    if (isNaN(qty) || qty <= 0) {
+      throw new Error('Removal quantity must be greater than zero.');
+    }
+    if (!reason || !reason.trim()) {
+      throw new Error('A detailed reason is required to remove damaged or expired stock.');
+    }
+
+    const product = await this.getProductById(productId);
+    if (!product) throw new Error('Product not found.');
+    if (qty > product.remainingQuantity) {
+      throw new Error(`Cannot remove ${qty} units. Only ${product.remainingQuantity} in stock!`);
+    }
+
+    const previousQuantity = Number(product.remainingQuantity);
+    const newQuantity = previousQuantity - qty;
+
+    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+
+    const now = new Date();
+    const conditionRecord = {
+      id: 'cond_' + Date.now(),
+      productId: product.id,
+      productName: product.name,
+      conditionType, // 'DAMAGED' | 'EXPIRED'
+      quantityRemoved: qty,
+      previousQuantity,
+      newQuantity,
+      reason: reason.trim(),
+      responsibleUser: this.getCurrentUser().name,
+      date: now.toISOString().split('T')[0],
+      time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
+      timestamp: now.toISOString()
+    };
+
+    const conditionLogs = this._getLocal(API_CONFIG.STORAGE_KEYS.CONDITION_LOGS) || [];
+    conditionLogs.unshift(conditionRecord);
+    this._setLocal(API_CONFIG.STORAGE_KEYS.CONDITION_LOGS, conditionLogs);
+
+    this._logStockMovement({
+      productId: product.id,
+      productName: product.name,
+      movementType: conditionType, // 'DAMAGED' or 'EXPIRED'
+      quantityAffected: -qty,
+      previousQuantity,
+      newQuantity,
+      reason: `${conditionType}: ${reason.trim()}`
+    });
+
+    return conditionRecord;
+  }
+
+  async getConditionLogs() {
+    return this._getLocal(API_CONFIG.STORAGE_KEYS.CONDITION_LOGS) || [];
+  }
+
+  // =========================================================================
+  // ADVANCED DASHBOARD METRICS API
+  // =========================================================================
+
+  async getDashboardMetrics() {
+    const products = await this.getProducts();
+    const sales = await this.getSales();
+    const settings = await this.getSettings();
+    const movements = await this.getStockMovements();
+    const expiry = await this.getExpiryAnalytics();
+
+    const globalThreshold = Number(settings.lowStockThreshold) || 5;
+
+    const totalProducts = products.length;
+    const totalRemainingStock = products.reduce((sum, p) => sum + (Number(p.remainingQuantity) || 0), 0);
+    const totalStockValue = products.reduce((sum, p) => sum + (Number(p.unitPrice) * Number(p.remainingQuantity)), 0);
+
+    // Sales calculations (excluding reversed transactions for financial accuracy)
+    const validSales = sales.filter((s) => !s.reversed);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const todaySales = validSales.filter((s) => s.date === todayStr);
+    const todaySalesAmount = todaySales.reduce((sum, s) => sum + (Number(s.saleAmount) || 0), 0);
+    const todayQuantitySold = todaySales.reduce((sum, s) => sum + (Number(s.quantitySold) || 0), 0);
+
+    // Product-specific thresholds
+    const lowStockItems = products.filter((p) => {
+      const threshold = p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : globalThreshold;
+      return p.remainingQuantity > 0 && p.remainingQuantity <= threshold;
+    });
+
+    const soldOutItems = products.filter((p) => p.remainingQuantity <= 0);
+
+    // Best-selling products ranking
+    const salesByProduct = {};
+    validSales.forEach((s) => {
+      if (!salesByProduct[s.productName]) {
+        salesByProduct[s.productName] = { unitsSold: 0, revenue: 0 };
+      }
+      salesByProduct[s.productName].unitsSold += Number(s.quantitySold);
+      salesByProduct[s.productName].revenue += Number(s.saleAmount);
+    });
+
+    const bestSelling = Object.entries(salesByProduct)
+      .map(([name, data]) => ({ name, ...data }))
+      .sort((a, b) => b.unitsSold - a.unitsSold)
+      .slice(0, 5);
+
+    return {
+      totalProducts,
+      totalRemainingStock,
+      totalStockValue,
+      todaySalesAmount,
+      todayQuantitySold,
+      lowStockItems,
+      soldOutItems,
+      globalThreshold,
+      bestSelling,
+      expiredCount: expiry.expired.length,
+      approachingExpiryCount: expiry.approaching.length,
+      recentMovementsCount: movements.length
+    };
+  }
+
+  // =========================================================================
+  // SETTINGS API
+  // =========================================================================
+
+  async getSettings() {
+    const def = {
+      shopName: 'Smart Duka Retail',
+      ownerName: 'Shop Administrator',
+      currency: 'KSh',
+      lowStockThreshold: 5,
+      phone: '+254 712 345 678',
+      location: 'Biashara Street, Nairobi',
+      apiUrl: API_CONFIG.BASE_URL
+    };
+    return this._getLocal(API_CONFIG.STORAGE_KEYS.SETTINGS) || def;
+  }
+
+  async saveSettings(newSettings) {
+    this.assertAdmin('modify system configurations');
+
+    if (newSettings.apiUrl) {
+      API_CONFIG.BASE_URL = newSettings.apiUrl;
+      localStorage.setItem('smart_shop_api_url', newSettings.apiUrl);
+    }
+    this._setLocal(API_CONFIG.STORAGE_KEYS.SETTINGS, newSettings);
+    this.checkHealth();
+    return newSettings;
+  }
+
+  // =========================================================================
+  // PINTEREST OAUTH & AI DISCOVERY
+  // =========================================================================
+
+  async getPinterestStatus() {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/status`, {
+        headers: this._authHeaders()
+      });
+      if (res.ok) return await res.json();
+    } catch (e) {
+      console.warn('Could not check Pinterest status:', e);
+    }
+    return { configured: false, connected: false };
+  }
+
+  async connectPinterestStore(storeHandleOrEmail) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/connect-store`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify({ storeHandle: storeHandleOrEmail })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || err.error || 'Failed to connect Pinterest account.');
+    }
+    return await res.json();
+  }
+
+  async getPinterestAuthorizeUrl() {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/oauth/authorize-url`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Failed to generate Pinterest authorization URL.');
+    }
+    return await res.json();
+  }
+
+  async disconnectPinterest() {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/disconnect`, {
+      method: 'POST',
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || 'Failed to disconnect Pinterest account.');
+    }
+    return await res.json();
+  }
+
+  async discoverPinterestImages(productName, brand, category) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/discover`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify({ productName, brand, category })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to discover product images.');
+    }
+    return await res.json();
+  }
+
+  async approveProductImage(productId, approved, license, attribution) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}/approve-image`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify({ approved, license, attribution })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to approve product image.');
+    }
+    return await res.json();
+  }
+
+  async getPinterestAuditTrail() {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/pinterest/audit-trail`, {
+      headers: this._authHeaders()
+    });
+    if (res.ok) return await res.json();
+    return [];
+  }
+
+  // =========================================================================
+  // GENERAL DEBT MANAGEMENT & MONEY LENDING MODULE
+  // =========================================================================
+
+  async getDebtDashboard() {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/dashboard`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debt dashboard analytics.');
+    }
+    return await res.json();
+  }
+
+  async getDebtors(search = '') {
+    const url = search ? `${API_CONFIG.BASE_URL}/debts/debtors?search=${encodeURIComponent(search)}` : `${API_CONFIG.BASE_URL}/debts/debtors`;
+    const res = await fetch(url, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debtors directory.');
+    }
+    return await res.json();
+  }
+
+  async getDebtor(id) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debtor details.');
+    }
+    return await res.json();
+  }
+
+  async createDebtor(data) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to register debtor.');
+    }
+    return await res.json();
+  }
+
+  async updateDebtor(id, data) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
+      method: 'PUT',
+      headers: this._authHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update debtor profile.');
+    }
+    return await res.json();
+  }
+
+  async getDebtorStatement(id) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}/statement`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to generate debtor account statement.');
+    }
+    return await res.json();
+  }
+
+  async getDebts({ debtorId, status, debtType, search } = {}) {
+    const params = new URLSearchParams();
+    if (debtorId) params.append('debtorId', debtorId);
+    if (status && status !== 'ALL') params.append('status', status);
+    if (debtType && debtType !== 'ALL') params.append('debtType', debtType);
+    if (search) params.append('search', search);
+
+    const query = params.toString();
+    const url = query ? `${API_CONFIG.BASE_URL}/debts?${query}` : `${API_CONFIG.BASE_URL}/debts`;
+    const res = await fetch(url, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debts records.');
+    }
+    return await res.json();
+  }
+
+  async getDebt(id) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/${id}`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debt details.');
+    }
+    return await res.json();
+  }
+
+  async recordDebt(data) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to record debt.');
+    }
+    return await res.json();
+  }
+
+  async recordDebtPayment(data) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/payments`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to record debt payment.');
+    }
+    return await res.json();
+  }
+
+  async getDebtPayments({ debtId, debtorId } = {}) {
+    const params = new URLSearchParams();
+    if (debtId) params.append('debtId', debtId);
+    if (debtorId) params.append('debtorId', debtorId);
+
+    const query = params.toString();
+    const url = query ? `${API_CONFIG.BASE_URL}/debts/payments?${query}` : `${API_CONFIG.BASE_URL}/debts/payments`;
+    const res = await fetch(url, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch payment records.');
+    }
+    return await res.json();
+  }
+
+  async getDebtPaymentReceipt(id) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/payments/${id}`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch payment receipt.');
+    }
+    return await res.json();
+  }
+
+  async getDebtReminders() {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/reminders`, {
+      headers: this._authHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch debt reminders.');
+    }
+    return await res.json();
+  }
+
+  // =========================================================================
+  // INTERNAL STORAGE HELPERS
+  // =========================================================================
+
+  _getLocal(key) {
+    try {
+      const data = localStorage.getItem(key);
+      return data ? JSON.parse(data) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _setLocal(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (err) {
+      console.error('Storage save error:', err);
+    }
+  }
+}
+
+// Global API instance
+window.API = new ApiService();

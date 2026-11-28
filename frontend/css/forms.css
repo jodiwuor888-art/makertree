@@ -1,0 +1,237 @@
+/* ==========================================================================
+   FORM & LIVE CALCULATION STYLES
+   Add Item, Record Sale, Real-Time Math Previews
+   ========================================================================== */
+
+.form-card-wrapper {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.form-layout-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.form-group-custom {
+  margin-bottom: 1.25rem;
+}
+
+.form-label-custom {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--main-text);
+  margin-bottom: 0.5rem;
+}
+
+.form-control-custom {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-color);
+  background: #FFFFFF;
+  font-size: 0.92rem;
+  color: var(--main-text);
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.form-control-custom:focus {
+  border-color: var(--emerald-green);
+  box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.15);
+}
+
+.form-control-custom.is-invalid {
+  border-color: var(--danger-red);
+  background-color: #FFF5F5;
+}
+
+.form-feedback-invalid {
+  font-size: 0.75rem;
+  color: var(--danger-red);
+  margin-top: 0.35rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   LIVE CALCULATION PREVIEW CARD
+   ========================================================================== */
+
+.live-calc-card {
+  background: linear-gradient(145deg, var(--primary-navy) 0%, #1c2b4c 100%);
+  border-radius: var(--radius-xl);
+  color: #FFFFFF;
+  padding: 1.75rem;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: sticky;
+  top: 90px;
+}
+
+.calc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 0.75rem;
+}
+
+.calc-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--emerald-green);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.calc-formula-tag {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.1);
+  color: #CBD5E1;
+  font-family: monospace;
+}
+
+.calc-preview-box {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.calc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.85rem;
+}
+
+.calc-row:last-child {
+  border-bottom: none;
+}
+
+.calc-label {
+  color: #94A3B8;
+  font-weight: 500;
+}
+
+.calc-value {
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.calc-total-highlight {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calc-total-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #A7F3D0;
+}
+
+.calc-total-amount {
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: #34D399;
+  letter-spacing: -0.02em;
+}
+
+/* Quick Quantity Steppers for Sales */
+.quick-qty-steppers {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.btn-stepper {
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--soft-bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primary-navy);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-stepper:hover {
+  background: var(--emerald-light);
+  color: var(--emerald-green);
+  border-color: #A7F3D0;
+}
+
+/* Form Actions */
+.form-buttons-row {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.btn-submit-primary {
+  flex: 1;
+  padding: 0.85rem 1.5rem;
+  border-radius: var(--radius-md);
+  background: var(--emerald-green);
+  color: #FFFFFF;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+  transition: all var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.btn-submit-primary:hover {
+  background: var(--emerald-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+}
+
+.btn-cancel-secondary {
+  padding: 0.85rem 1.5rem;
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  color: var(--muted-text);
+  border: 1px solid var(--border-color);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-cancel-secondary:hover {
+  background: var(--soft-bg);
+  color: var(--main-text);
+}
