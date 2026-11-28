@@ -474,12 +474,29 @@ img {
     white-space: nowrap;
   }
 
-  /* Table action buttons touch target */
-  .btn-table-action {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
+  /* Topbar header action buttons on mobile */
+  .btn-header-action {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.78rem;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  /* Form & Modal Buttons: Guaranteed visible & accessible on mobile */
+  .modal-footer .btn,
+  .form-actions .btn {
+    min-height: 44px;
+    font-size: 0.88rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Table Action Buttons: touch target 40px */
+  .btn-table-action,
+  .btn-action-icon {
+    min-width: 40px !important;
+    min-height: 40px !important;
   }
 
   /* Table Pagination */
