@@ -18,6 +18,10 @@ public interface DebtRepository extends JpaRepository<Debt, Long> {
 
     List<Debt> findByDebtTypeOrderByCreatedAtDesc(String debtType);
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("UPDATE Debt d SET d.product = null WHERE d.product.id = :productId")
+    void detachProductFromDebts(@Param("productId") Long productId);
+
     @Query("SELECT d FROM Debt d ORDER BY d.createdAt DESC")
     List<Debt> findAllOrderByCreatedAtDesc();
 

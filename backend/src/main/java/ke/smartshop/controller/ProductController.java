@@ -18,17 +18,32 @@ public class ProductController {
 
     private final ProductRepository productRepository;
     private final StockMovementRepository movementRepository;
+    private final ConditionLogRepository conditionLogRepository;
+    private final ReplenishmentRepository replenishmentRepository;
+    private final StockAdjustmentRepository stockAdjustmentRepository;
+    private final SaleRepository saleRepository;
+    private final DebtRepository debtRepository;
     private final UserRepository userRepository;
     private final ImageStorageService imageStorageService;
     private final ke.smartshop.repository.AuditLogRepository auditLogRepository;
 
     public ProductController(ProductRepository productRepository,
                              StockMovementRepository movementRepository,
+                             ConditionLogRepository conditionLogRepository,
+                             ReplenishmentRepository replenishmentRepository,
+                             StockAdjustmentRepository stockAdjustmentRepository,
+                             SaleRepository saleRepository,
+                             DebtRepository debtRepository,
                              UserRepository userRepository,
                              ImageStorageService imageStorageService,
                              ke.smartshop.repository.AuditLogRepository auditLogRepository) {
         this.productRepository = productRepository;
         this.movementRepository = movementRepository;
+        this.conditionLogRepository = conditionLogRepository;
+        this.replenishmentRepository = replenishmentRepository;
+        this.stockAdjustmentRepository = stockAdjustmentRepository;
+        this.saleRepository = saleRepository;
+        this.debtRepository = debtRepository;
         this.userRepository = userRepository;
         this.imageStorageService = imageStorageService;
         this.auditLogRepository = auditLogRepository;
@@ -294,11 +309,48 @@ public class ProductController {
     // ---- DELETE product (Admin only) ----
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
-        if (!productRepository.existsById(id)) {
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> deleteProduct(@PathVariable Long id, Authentication auth) {
+        Optional<Product> optionalProduct = productRepository.findById(id);
+        if (optionalProduct.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        productRepository.deleteById(id);
+
+        Product product = optionalProduct.get();
+        String productName = product.getName();
+        int remainingQty = product.getRemainingQuantity() != null ? product.getRemainingQuantity() : 0;
+        BigDecimal stockValuation = product.getTotalRemainingValue();
+
+        User admin = null;
+        if (auth != null && auth.getName() != null) {
+            admin = userRepository.findByUsername(auth.getName()).orElse(null);
+        }
+
+        // 1. Cleanly remove/dissociate dependent child records to satisfy foreign key integrity
+        movementRepository.deleteByProductId(id);
+        stockAdjustmentRepository.deleteByProductId(id);
+        conditionLogRepository.deleteByProductId(id);
+        replenishmentRepository.deleteByProductId(id);
+        debtRepository.detachProductFromDebts(id);
+        saleRepository.deleteByProductId(id);
+
+        // 2. Delete the parent product record
+        productRepository.delete(product);
+
+        // 3. Log the product deletion audit entry
+        try {
+            auditLogRepository.save(new ke.smartshop.entity.AuditLog(
+                    "PRODUCT_DELETION",
+                    id,
+                    productName,
+                    product.getImageSource(),
+                    product.getImageUrl(),
+                    admin,
+                    "Product '" + productName + "' deleted by Administrator. Removed " +
+                    remainingQty + " remaining stock units (valued at KSh " + stockValuation + ")."
+            ));
+        } catch (Exception ignored) {}
+
         return ResponseEntity.noContent().build();
     }
 

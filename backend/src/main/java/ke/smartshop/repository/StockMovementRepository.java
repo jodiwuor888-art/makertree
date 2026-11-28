@@ -20,4 +20,8 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
 
     @Query("SELECT sm FROM StockMovement sm ORDER BY sm.createdAt DESC")
     List<StockMovement> findAllOrderByCreatedAtDesc();
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM StockMovement sm WHERE sm.product.id = :productId")
+    void deleteByProductId(@Param("productId") Long productId);
 }

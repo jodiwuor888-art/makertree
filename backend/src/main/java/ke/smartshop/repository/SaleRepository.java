@@ -16,6 +16,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     List<Sale> findByProductId(Long productId);
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM Sale s WHERE s.product.id = :productId")
+    void deleteByProductId(@Param("productId") Long productId);
+
     List<Sale> findByIsReversedFalse();
 
     @Query("SELECT s FROM Sale s WHERE s.createdAt BETWEEN :start AND :end ORDER BY s.createdAt DESC")
