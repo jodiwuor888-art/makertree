@@ -67,20 +67,28 @@ const BiometricAuth = {
     const baseUrl = (window.API && window.API.BASE_URL) || '/api';
     
     // Step 1: Request cryptographic registration challenge from backend
+    const reqHeaders = { 'Content-Type': 'application/json' };
+    if (userToken) {
+      reqHeaders['Authorization'] = `Bearer ${userToken}`;
+    }
+
     const challengeRes = await fetch(`${baseUrl}/auth/passkey/register-challenge?username=${encodeURIComponent(username)}`, {
-      headers: {
-        'Authorization': `Bearer ${userToken}`,
-        'Content-Type': 'application/json'
-      }
+      method: 'POST',
+      headers: reqHeaders,
+      body: JSON.stringify({ username: username })
     });
 
     if (!challengeRes.ok) {
-      throw new Error('Could not obtain WebAuthn registration challenge from server.');
+      const errData = await challengeRes.json().catch(() => ({}));
+      throw new Error(errData.error || errData.message || 'Could not obtain WebAuthn registration challenge from server.');
     }
 
     const challengeData = await challengeRes.json();
     const challengeBytes = this._base64ToArrayBuffer(challengeData.challenge);
     const userIdBytes = new TextEncoder().encode(username);
+
+    // Ensure rp.id is the exact window.location.hostname to prevent WebAuthn domain security error
+    const currentHost = window.location.hostname || 'localhost';
 
     // Dynamic authenticator selection
     const authenticatorSelection = {
@@ -99,7 +107,7 @@ const BiometricAuth = {
         challenge: challengeBytes,
         rp: {
           name: challengeData.rpName || 'Mama Velma Smart Shop',
-          id: challengeData.rpId || window.location.hostname
+          id: currentHost
         },
         user: {
           id: userIdBytes,
@@ -198,10 +206,12 @@ const BiometricAuth = {
     const challengeData = await challengeRes.json();
     const challengeBytes = this._base64ToArrayBuffer(challengeData.challenge);
 
+    const currentHost = window.location.hostname || 'localhost';
+
     const getOptions = {
       publicKey: {
         challenge: challengeBytes,
-        rpId: challengeData.rpId || window.location.hostname,
+        rpId: currentHost,
         userVerification: 'preferred',
         timeout: 60000
       }

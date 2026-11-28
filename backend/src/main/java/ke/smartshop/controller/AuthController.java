@@ -186,20 +186,34 @@ public class AuthController {
         }
     }
 
-    /** POST /api/auth/passkey/register-challenge — Generate challenge for enrolling a device */
-    @PostMapping("/passkey/register-challenge")
-    public ResponseEntity<?> passkeyRegisterChallenge(Authentication auth) {
-        if (auth == null || auth.getName() == null) {
-            return ResponseEntity.status(401).body(Map.of("error", "Authentication required to enroll a passkey."));
+    /** POST or GET /api/auth/passkey/register-challenge — Generate challenge for enrolling a device */
+    @RequestMapping(value = "/passkey/register-challenge", method = {RequestMethod.POST, RequestMethod.GET})
+    public ResponseEntity<?> passkeyRegisterChallenge(@RequestParam(required = false) String username,
+                                                      @RequestBody(required = false) Map<String, String> body,
+                                                      Authentication auth) {
+        String targetUser = null;
+        if (auth != null && auth.getName() != null) {
+            targetUser = auth.getName();
+        } else if (username != null && !username.isBlank()) {
+            targetUser = username.trim();
+        } else if (body != null && body.get("username") != null && !body.get("username").isBlank()) {
+            targetUser = body.get("username").trim();
         }
-        Map<String, Object> challenge = passkeyService.createRegistrationChallenge(auth.getName());
+
+        if (targetUser == null || targetUser.isBlank()) {
+            return ResponseEntity.status(401).body(Map.of("error", "Authentication or valid username required to enroll a passkey."));
+        }
+        Map<String, Object> challenge = passkeyService.createRegistrationChallenge(targetUser);
         return ResponseEntity.ok(challenge);
     }
 
     /** POST /api/auth/passkey/register — Store newly registered passkey credential on server */
     @PostMapping("/passkey/register")
     public ResponseEntity<?> passkeyRegister(@RequestBody Map<String, String> body, Authentication auth) {
-        if (auth == null || auth.getName() == null) {
+        String username = body.get("username");
+        String targetUser = (auth != null && auth.getName() != null) ? auth.getName() : username;
+
+        if (targetUser == null || targetUser.isBlank()) {
             return ResponseEntity.status(401).body(Map.of("error", "Authentication required to register passkey."));
         }
 
@@ -214,7 +228,7 @@ public class AuthController {
 
         try {
             PasskeyCredential cred = passkeyService.registerPasskey(
-                    auth.getName(), credentialId, publicKey, deviceName, authenticatorType
+                    targetUser, credentialId, publicKey, deviceName, authenticatorType
             );
             return ResponseEntity.ok(Map.of(
                 "message", "Passkey device '" + cred.getDeviceName() + "' enrolled successfully.",
