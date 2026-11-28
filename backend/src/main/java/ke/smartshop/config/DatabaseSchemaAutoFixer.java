@@ -33,6 +33,12 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
         addColumnIfNotExists("users", "invited_by", "VARCHAR(100) NULL");
         addColumnIfNotExists("users", "invitation_token", "VARCHAR(128) NULL");
 
+        // Ensure products table has fashion/apparel fields for simplified fashion module
+        addColumnIfNotExists("products", "buying_price", "NUMERIC(15,2) DEFAULT 0.00");
+        addColumnIfNotExists("products", "size", "VARCHAR(50) NULL");
+        addColumnIfNotExists("products", "color", "VARCHAR(50) NULL");
+        addColumnIfNotExists("products", "supplier", "VARCHAR(150) NULL");
+
         // Set default value for any NULL records
         try {
             jdbcTemplate.update("UPDATE users SET failed_login_attempts = 0 WHERE failed_login_attempts IS NULL");

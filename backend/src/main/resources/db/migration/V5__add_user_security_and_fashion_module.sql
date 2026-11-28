@@ -16,6 +16,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS invitation_token VARCHAR(128);
 -- Ensure existing rows have failed_login_attempts set to 0 rather than NULL
 UPDATE users SET failed_login_attempts = 0 WHERE failed_login_attempts IS NULL;
 
+-- 1b. Patch 'products' table with size, color, buying_price and supplier
+ALTER TABLE products ADD COLUMN IF NOT EXISTS buying_price NUMERIC(15,2) DEFAULT 0.00;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS size VARCHAR(50);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS color VARCHAR(50);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS supplier VARCHAR(150);
+
 -- 2. Passkey / WebAuthn Credentials Table
 CREATE TABLE IF NOT EXISTS passkey_credentials (
     id BIGSERIAL PRIMARY KEY,

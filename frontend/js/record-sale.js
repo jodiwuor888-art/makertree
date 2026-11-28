@@ -76,11 +76,17 @@ function renderSaleProductOptions(filterTerm = '') {
   }
 
   select.innerHTML = '<option value="">-- Choose an item from stock (' + filtered.length + ' available) --</option>' +
-    filtered.map((p) => `
-      <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
-        ${p.name} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
-      </option>
-    `).join('');
+    filtered.map((p) => {
+      const variantDetails = [];
+      if (p.size) variantDetails.push(`Size ${p.size}`);
+      if (p.color) variantDetails.push(p.color);
+      const variantTag = variantDetails.length > 0 ? ` [${variantDetails.join(', ')}]` : '';
+      return `
+        <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
+          ${p.name}${variantTag} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
+        </option>
+      `;
+    }).join('');
 
   if (filtered.length === 1 && term.length >= 3) {
     select.value = filtered[0].id;

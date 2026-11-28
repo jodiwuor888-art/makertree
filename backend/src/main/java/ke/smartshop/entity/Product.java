@@ -41,10 +41,25 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "buying_price", precision = 15, scale = 2)
+    private BigDecimal buyingPrice = BigDecimal.ZERO;
+
     @NotNull(message = "Unit price is required")
     @DecimalMin(value = "0.01", message = "Unit price must be greater than zero")
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice;
+
+    @Size(max = 50)
+    @Column(name = "size", length = 50)
+    private String size;
+
+    @Size(max = 50)
+    @Column(name = "color", length = 50)
+    private String color;
+
+    @Size(max = 150)
+    @Column(name = "supplier", length = 150)
+    private String supplier;
 
     @Min(value = 0, message = "Initial quantity must be zero or greater")
     @Column(name = "initial_quantity", nullable = false)
@@ -183,8 +198,20 @@ public class Product {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
+    public BigDecimal getBuyingPrice() { return buyingPrice != null ? buyingPrice : BigDecimal.ZERO; }
+    public void setBuyingPrice(BigDecimal buyingPrice) { this.buyingPrice = buyingPrice; }
+
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+
+    public String getSize() { return size; }
+    public void setSize(String size) { this.size = size; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+
+    public String getSupplier() { return supplier; }
+    public void setSupplier(String supplier) { this.supplier = supplier; }
 
     public Integer getInitialQuantity() { return initialQuantity; }
     public void setInitialQuantity(Integer initialQuantity) { this.initialQuantity = initialQuantity; }

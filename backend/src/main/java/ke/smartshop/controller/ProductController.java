@@ -163,6 +163,11 @@ public class ProductController {
         product.setPackagingType(getString(body, "packagingType"));
         product.setDescription(getString(body, "description"));
         product.setUnitPrice(unitPrice);
+        BigDecimal buyingPrice = getBigDecimal(body, "buyingPrice");
+        product.setBuyingPrice(buyingPrice);
+        product.setSize(getString(body, "size"));
+        product.setColor(getString(body, "color"));
+        product.setSupplier(getString(body, "supplier"));
         product.setInitialQuantity(initialQuantity);
         product.setRemainingQuantity(initialQuantity);
         product.setMinStockThreshold(minStockThreshold);
@@ -324,6 +329,12 @@ public class ProductController {
             BigDecimal price = getBigDecimal(body, "unitPrice");
             if (price.compareTo(BigDecimal.ZERO) >= 0) p.setUnitPrice(price);
         }
+        if (body.containsKey("buyingPrice")) {
+            p.setBuyingPrice(getBigDecimal(body, "buyingPrice"));
+        }
+        if (body.containsKey("size")) p.setSize(getString(body, "size"));
+        if (body.containsKey("color")) p.setColor(getString(body, "color"));
+        if (body.containsKey("supplier")) p.setSupplier(getString(body, "supplier"));
         if (body.containsKey("remainingQuantity") && body.get("remainingQuantity") != null) {
             int qty = getInt(body, "remainingQuantity");
             if (qty >= 0) p.setRemainingQuantity(qty);
@@ -399,7 +410,11 @@ public class ProductController {
         m.put("brand", p.getBrand());
         m.put("packagingType", p.getPackagingType());
         m.put("description", p.getDescription());
+        m.put("buyingPrice", p.getBuyingPrice());
         m.put("unitPrice", p.getUnitPrice());
+        m.put("size", p.getSize());
+        m.put("color", p.getColor());
+        m.put("supplier", p.getSupplier());
         m.put("initialQuantity", p.getInitialQuantity());
         m.put("remainingQuantity", p.getRemainingQuantity());
         m.put("minStockThreshold", p.getMinStockThreshold());

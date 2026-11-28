@@ -1,707 +1,426 @@
 /**
- * FASHION INVENTORY CONTROLLER (fashion.js)
- * Implements:
- * - Multi-size and multi-colour product variants table
- * - Supplier Purchase Orders & Goods Received confirmation
- * - Size & Colour exchanges with stock adjustments
- * - Configurable fashion categories
- * - Fashion dashboard stats
+ * CLOTHING, SHOES & FASHION INVENTORY CONTROLLER (fashion.js)
+ * Implements simplified product registration and stock management:
+ * - Each item is an ordinary product with name, category, buying price, selling price,
+ *   quantity, min stock, supplier, image, description, size, and colour.
+ * - Integrates directly with existing stock management, purchases, and sales.
+ * - Real-time metrics from actual user records (Total products, Stock units, Stock value, Low stock).
  */
 
-let allProductsList = [];
-let allVariantsList = [];
-let categoriesList = [];
-
-function showFashionTab(tabName) {
-  const tabs = ['inventory', 'purchases', 'exchanges', 'categories'];
-  tabs.forEach(t => {
-    const btn = document.getElementById(`tab-${t}-btn`);
-    const pane = document.getElementById(`pane-${t}`);
-    if (t === tabName) {
-      btn?.classList.add('active');
-      if (pane) pane.style.display = 'block';
-    } else {
-      btn?.classList.remove('active');
-      if (pane) pane.style.display = 'none';
-    }
-  });
-
-  if (tabName === 'purchases') loadPurchaseOrders();
-  if (tabName === 'exchanges') loadExchanges();
-  if (tabName === 'categories') loadCategories();
-}
+let fashionProducts = [];
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await loadCategories();
-  await loadFashionDashboard();
+  await loadFashionInventory();
 
   // Search input filter
   const searchInput = document.getElementById('fashion-search-input');
-  searchInput?.addEventListener('input', (e) => {
-    const term = e.target.value.toLowerCase().trim();
-    filterVariantsTable(term);
+  searchInput?.addEventListener('input', () => {
+    filterFashionTable();
+  });
+
+  const categoryFilter = document.getElementById('fashion-category-filter');
+  categoryFilter?.addEventListener('change', () => {
+    filterFashionTable();
   });
 });
 
-async function loadFashionDashboard() {
-  const tbody = document.getElementById('fashion-variants-tbody');
+const FASHION_CATEGORIES = [
+  "Men's Clothing",
+  "Women's Clothing",
+  "Children's Clothing",
+  "Shoes & Sneakers",
+  "Sandals & Slippers",
+  "School Shoes",
+  "Sportswear",
+  "Jackets & Coats",
+  "Handbags & Backpacks",
+  "Belts & Accessories",
+  "Other Fashion"
+];
+
+function isFashionProduct(product) {
+  if (!product) return false;
+  if (product.isFashionProduct) return true;
+  if (product.size || product.color) return true;
+  const cat = (product.category || '').toLowerCase();
+  return cat.includes('cloth') || cat.includes('shoe') || cat.includes('wear') ||
+         cat.includes('jacket') || cat.includes('sandal') || cat.includes('slipper') ||
+         cat.includes('handbag') || cat.includes('backpack') || cat.includes('belt') ||
+         cat.includes('cap') || cat.includes('fashion') || cat.includes('trouser') ||
+         cat.includes('shirt') || cat.includes('dress') || cat.includes('sneaker');
+}
+
+async function loadFashionInventory() {
+  const tbody = document.getElementById('fashion-inventory-tbody');
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div> Loading fashion stock...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div> Loading fashion inventory...</td></tr>`;
   }
 
   try {
-    // Load stats
-    const stats = await window.API.getFashionDashboard();
-    document.getElementById('stat-fashion-variants').textContent = stats.totalVariants || 0;
-    document.getElementById('stat-fashion-stock-qty').textContent = stats.totalStockQuantity || 0;
-    document.getElementById('stat-fashion-stock-val').textContent = formatCurrency(stats.totalStockValueKsh || 0);
-    document.getElementById('stat-fashion-low-stock').textContent = (stats.lowStockCount || 0) + (stats.outOfStockCount || 0);
+    const allProducts = await window.API.getProducts();
+    fashionProducts = allProducts.filter(isFashionProduct);
 
-    // Load all products and fetch their variants
-    allProductsList = await window.API.getProducts();
-    const fashionProducts = allProductsList.filter(p => p.isFashionProduct || isFashionCategory(p.category));
+    // Compute live metrics
+    let totalUnits = 0;
+    let totalVal = 0;
+    let lowStockCount = 0;
 
-    allVariantsList = [];
-    for (const p of fashionProducts) {
-      try {
-        const variants = await window.API.getProductVariants(p.id);
-        variants.forEach(v => {
-          v._productName = p.name;
-          v._productCategory = p.category;
-          allVariantsList.push(v);
-        });
-      } catch (err) {
-        console.warn('Error fetching variants for', p.id, err);
+    fashionProducts.forEach(p => {
+      const qty = Number(p.remainingQuantity) || 0;
+      const price = Number(p.unitPrice) || 0;
+      const minStock = Number(p.minStockThreshold) || 5;
+
+      totalUnits += qty;
+      totalVal += (qty * price);
+      if (qty <= minStock) {
+        lowStockCount++;
       }
-    }
+    });
 
-    renderVariantsTable(allVariantsList);
+    document.getElementById('stat-fashion-count').textContent = fashionProducts.length;
+    document.getElementById('stat-fashion-units').textContent = totalUnits;
+    document.getElementById('stat-fashion-val').textContent = formatCurrency(totalVal);
+    document.getElementById('stat-fashion-low').textContent = lowStockCount;
+
+    renderFashionTable(fashionProducts);
   } catch (err) {
-    console.error('Error loading fashion dashboard:', err);
+    console.error('Error loading fashion inventory:', err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-4">No fashion variants registered yet. Click <strong>"Register Variant"</strong> above to add clothes or shoes.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-4">No clothing, shoes or fashion items registered yet. Click <strong>"Register Fashion Item"</strong> above to add one.</td></tr>`;
     }
   }
 }
 
-function isFashionCategory(cat) {
-  if (!cat) return false;
-  const c = cat.toLowerCase();
-  return c.includes('cloth') || c.includes('shoe') || c.includes('wear') || 
-         c.includes('jacket') || c.includes('sandal') || c.includes('slipper') || 
-         c.includes('handbag') || c.includes('belt') || c.includes('cap') || c.includes('fashion');
+function filterFashionTable() {
+  const term = document.getElementById('fashion-search-input')?.value.toLowerCase().trim() || '';
+  const selectedCat = document.getElementById('fashion-category-filter')?.value || '';
+
+  const filtered = fashionProducts.filter(p => {
+    const nameMatch = (p.name || '').toLowerCase().includes(term);
+    const catMatch = (p.category || '').toLowerCase().includes(term);
+    const sizeMatch = (p.size || '').toLowerCase().includes(term);
+    const colorMatch = (p.color || '').toLowerCase().includes(term);
+    const supplierMatch = (p.supplier || '').toLowerCase().includes(term);
+
+    const matchesSearch = !term || nameMatch || catMatch || sizeMatch || colorMatch || supplierMatch;
+    const matchesCategory = !selectedCat || (p.category && p.category.toLowerCase() === selectedCat.toLowerCase());
+
+    return matchesSearch && matchesCategory;
+  });
+
+  renderFashionTable(filtered);
 }
 
-function renderVariantsTable(variants) {
-  const tbody = document.getElementById('fashion-variants-tbody');
+function renderFashionTable(items) {
+  const tbody = document.getElementById('fashion-inventory-tbody');
   if (!tbody) return;
 
-  if (!variants || variants.length === 0) {
+  if (!items || items.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="10" class="text-center py-5 text-muted">
-          <i class="bi bi-tag fs-2 d-block mb-2 text-secondary"></i>
-          No fashion stock variants found. Click <strong>"Register Variant"</strong> to set sizes and colours.
+          <i class="bi bi-tag fs-2 text-secondary d-block mb-2"></i>
+          No fashion products match your filter criteria.<br>
+          <button class="btn btn-primary btn-sm mt-3" onclick="openNewFashionProductModal()">
+            <i class="bi bi-plus-circle me-1"></i> Register New Fashion Item
+          </button>
         </td>
-      </tr>`;
+      </tr>
+    `;
     return;
   }
 
-  tbody.innerHTML = variants.map(v => {
-    const isOut = v.quantity <= 0;
-    const isLow = v.quantity <= (v.minStockAlert || 2) && !isOut;
+  tbody.innerHTML = items.map(p => {
+    const qty = Number(p.remainingQuantity) || 0;
+    const minThreshold = Number(p.minStockThreshold) || 5;
+    const buyingPrice = Number(p.buyingPrice) || 0;
+    const sellingPrice = Number(p.unitPrice) || 0;
 
-    let badge = `<span class="badge bg-success-subtle text-success">IN STOCK</span>`;
-    if (isOut) badge = `<span class="badge bg-danger-subtle text-danger">OUT OF STOCK</span>`;
-    else if (isLow) badge = `<span class="badge bg-warning-subtle text-warning">LOW STOCK</span>`;
+    let statusBadge = '<span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">IN STOCK</span>';
+    if (qty === 0) {
+      statusBadge = '<span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25">SOLD OUT</span>';
+    } else if (qty <= minThreshold) {
+      statusBadge = '<span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-25">LOW STOCK</span>';
+    }
+
+    const imgDisplay = p.imageUrl
+      ? `<img src="${p.imageUrl}" class="fashion-item-thumb" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\\'fashion-item-thumb\\'><i class=\\'bi bi-tag\\'></i></div>';">`
+      : `<div class="fashion-item-thumb"><i class="bi bi-tag"></i></div>`;
+
+    const sizeDisplay = p.size ? `<span class="fashion-pill pill-size">${escapeHtml(p.size)}</span>` : '<span class="text-muted small">—</span>';
+    const colorDisplay = p.color ? `<span class="fashion-pill pill-color">${escapeHtml(p.color)}</span>` : '<span class="text-muted small">—</span>';
 
     return `
       <tr>
-        <td class="ps-4 fw-bold text-white">${escapeHtml(v._productName || 'Product #' + v.productId)}</td>
-        <td><span class="badge bg-dark border border-secondary">${escapeHtml(v._productCategory || 'Fashion')}</span></td>
-        <td><span class="badge bg-primary bg-opacity-25 text-info fw-bold">${escapeHtml(v.size)}</span></td>
-        <td>
-          <span class="badge-variant-pill">
-            <span class="color-dot" style="background-color: ${getColorHex(v.colour)};"></span>
-            ${escapeHtml(v.colour)}
-          </span>
+        <td class="ps-4">
+          <div class="d-flex align-items-center gap-3">
+            ${imgDisplay}
+            <div>
+              <div class="fw-bold text-white">${escapeHtml(p.name)}</div>
+              <small class="text-muted">${escapeHtml(p.brand || p.description || '')}</small>
+            </div>
+          </div>
         </td>
-        <td><code>${escapeHtml(v.sku || '—')}</code></td>
-        <td class="text-muted">${formatCurrency(v.buyingPrice || 0)}</td>
-        <td class="text-info fw-bold">${formatCurrency(v.sellingPrice || 0)}</td>
-        <td class="fw-bold ${isOut ? 'text-danger' : (isLow ? 'text-warning' : 'text-white')}">${v.quantity}</td>
-        <td>${badge}</td>
+        <td><span class="badge bg-secondary bg-opacity-25 text-light">${escapeHtml(p.category || 'Fashion')}</span></td>
+        <td>${sizeDisplay}</td>
+        <td>${colorDisplay}</td>
+        <td class="text-muted small">${escapeHtml(p.supplier || '—')}</td>
+        <td class="text-muted">${formatCurrency(buyingPrice)}</td>
+        <td class="fw-bold text-success">${formatCurrency(sellingPrice)}</td>
+        <td class="fw-bold fs-6">${qty}</td>
+        <td>${statusBadge}</td>
         <td class="text-end pe-4">
-          <button class="btn btn-sm btn-outline-info me-1" onclick="openSaleModal(${v.product?.id || v.productId}, ${v.id}, '${escapeHtml(v.size)}', '${escapeHtml(v.colour)}', ${v.sellingPrice}, ${v.quantity})">
-            <i class="bi bi-cart-plus me-1"></i> Sell
-          </button>
+          <div class="btn-group btn-group-sm">
+            <button class="btn btn-outline-info" title="Add Stock / Replenish" onclick="openReplenishModal(${p.id}, '${escapeHtml(p.name)}')">
+              <i class="bi bi-plus-lg"></i>
+            </button>
+            <button class="btn btn-outline-light" title="Sell Item" onclick="sellFashionItemDirect(${p.id})">
+              <i class="bi bi-cart-check"></i>
+            </button>
+            <button class="btn btn-outline-danger" title="Delete / Deactivate" onclick="deleteFashionItem(${p.id}, '${escapeHtml(p.name)}')">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
         </td>
       </tr>
     `;
   }).join('');
 }
 
-function filterVariantsTable(term) {
-  if (!term) {
-    renderVariantsTable(allVariantsList);
-    return;
-  }
-  const filtered = allVariantsList.filter(v => {
-    const name = (v._productName || '').toLowerCase();
-    const size = (v.size || '').toLowerCase();
-    const colour = (v.colour || '').toLowerCase();
-    const sku = (v.sku || '').toLowerCase();
-    return name.includes(term) || size.includes(term) || colour.includes(term) || sku.includes(term);
-  });
-  renderVariantsTable(filtered);
-}
-
-function getColorHex(colourName) {
-  if (!colourName) return '#94A3B8';
-  const c = colourName.toLowerCase();
-  if (c.includes('black')) return '#000000';
-  if (c.includes('white')) return '#FFFFFF';
-  if (c.includes('blue')) return '#2563EB';
-  if (c.includes('red')) return '#EF4444';
-  if (c.includes('green')) return '#10B981';
-  if (c.includes('yellow')) return '#F59E0B';
-  if (c.includes('brown')) return '#854D0E';
-  if (c.includes('grey') || c.includes('gray')) return '#64748B';
-  if (c.includes('pink')) return '#EC4899';
-  if (c.includes('purple')) return '#8B5CF6';
-  return '#94A3B8';
-}
-
-// =========================================================================
-// ACTION MODALS
-// =========================================================================
-
-window.openNewCategoryModal = async function() {
-  const { value: formValues } = await Swal.fire({
-    title: 'Create Fashion Category',
-    background: '#0F172A',
-    color: '#F8FAFC',
-    html: `
-      <div class="text-start p-2">
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Category Name</label>
-          <input id="swal-cat-name" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Sports Jackets" required>
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Target Gender / Age</label>
-          <select id="swal-cat-gender" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
-            <option value="UNISEX" selected>Unisex</option>
-            <option value="MEN">Men</option>
-            <option value="WOMEN">Women</option>
-            <option value="KIDS">Kids</option>
-          </select>
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Description</label>
-          <input id="swal-cat-desc" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Athletic and casual sports jackets">
-        </div>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Save Category',
-    confirmButtonColor: '#2563EB',
-    cancelButtonColor: '#64748B',
-    preConfirm: () => {
-      const name = document.getElementById('swal-cat-name').value.trim();
-      const gender = document.getElementById('swal-cat-gender').value;
-      const desc = document.getElementById('swal-cat-desc').value.trim();
-      if (!name) {
-        Swal.showValidationMessage('Category name is required.');
-        return false;
-      }
-      return { name, genderTarget: gender, description: desc };
-    }
-  });
-
-  if (formValues) {
-    try {
-      await window.API.createFashionCategory(formValues);
-      Swal.fire({
-        toast: true,
-        position: 'top',
-        icon: 'success',
-        title: `Category "${formValues.name}" created!`,
-        timer: 2000
-      });
-      await loadCategories();
-    } catch (err) {
-      Swal.fire('Error', err.message, 'error');
-    }
-  }
-};
-
-window.openNewPOModal = async function() {
-  if (allProductsList.length === 0) {
-    allProductsList = await window.API.getProducts();
-  }
-
-  let suppliers = [];
-  try {
-    suppliers = await window.API.getFashionSuppliers();
-  } catch (err) {}
-
-  let supplierOptions = '';
-  if (suppliers.length > 0) {
-    supplierOptions = suppliers.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
-  } else {
-    // If no supplier registered, allow instant auto-creation
-    supplierOptions = '<option value="1">Primary Wholesale Supplier</option>';
-  }
-
-  const productOptions = allProductsList.map(p => 
-    `<option value="${p.id}">${escapeHtml(p.name)}</option>`
-  ).join('');
+/**
+ * Register a fashion item using the simple product registration form.
+ * Contains: Product name, Category, Buying price, Selling price, Quantity, Minimum stock level, Supplier, Size, Colour, Image, Description.
+ */
+async function openNewFashionProductModal() {
+  const categoryOptions = FASHION_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('');
 
   const { value: formValues } = await Swal.fire({
-    title: 'Create Supplier Purchase Order',
+    title: 'Register Clothing / Shoes / Fashion Item',
     background: '#0F172A',
     color: '#F8FAFC',
+    width: '640px',
     html: `
       <div class="text-start p-2">
+        <div class="row g-2 mb-3">
+          <div class="col-md-7">
+            <label class="form-label small fw-bold text-white">Product Name <span class="text-danger">*</span></label>
+            <input id="swal-f-name" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. Men's Casual Shirt, Nike Sneakers" required>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-bold text-white">Category <span class="text-danger">*</span></label>
+            <select id="swal-f-cat" class="form-select" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;">
+              ${categoryOptions}
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-white">Size <span class="text-info">(e.g. 42, 44, XL, M)</span></label>
+            <input id="swal-f-size" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. 42 or XL">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-white">Colour <span class="text-info">(e.g. Black, Navy Blue)</span></label>
+            <input id="swal-f-color" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. Black, Blue">
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-white">Buying Price (KSh) <span class="text-danger">*</span></label>
+            <input id="swal-f-buy" type="number" step="0.01" min="0" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. 1500" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-white">Selling Price (KSh) <span class="text-danger">*</span></label>
+            <input id="swal-f-sell" type="number" step="0.01" min="0.01" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. 2000" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-white">Initial Quantity <span class="text-danger">*</span></label>
+            <input id="swal-f-qty" type="number" min="0" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. 10" value="10" required>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-white">Supplier / Brand</label>
+            <input id="swal-f-supplier" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. Eastleigh Wholesalers, Gikomba">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-bold text-white">Min Stock Alert Level</label>
+            <input id="swal-f-min" type="number" min="0" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" value="3">
+          </div>
+        </div>
+
         <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Supplier</label>
-          <select id="swal-po-sup" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
-            ${supplierOptions}
-          </select>
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Invoice / Receipt Reference</label>
-          <input id="swal-po-inv" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. INV-2026-001">
-        </div>
-        <hr class="border-secondary my-2">
-        <h6 class="text-info fw-bold mb-2">Order Line Item</h6>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Product</label>
-          <select id="swal-po-prod" class="form-select" style="background:#17223B; color:#fff; border:1px solid #334155;">
-            ${productOptions}
-          </select>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Size</label>
-            <input id="swal-po-size" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. 42 or L" required>
-          </div>
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Colour</label>
-            <input id="swal-po-colour" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. Black" required>
-          </div>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Quantity</label>
-            <input id="swal-po-qty" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" value="10" min="1">
-          </div>
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Buying Cost per Unit (KSh)</label>
-            <input id="swal-po-cost" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #334155;" placeholder="e.g. 800">
-          </div>
-        </div>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Submit Purchase Order',
-    confirmButtonColor: '#2563EB',
-    cancelButtonColor: '#64748B',
-    preConfirm: () => {
-      const supId = document.getElementById('swal-po-sup').value;
-      const inv = document.getElementById('swal-po-inv').value.trim();
-      const prodId = document.getElementById('swal-po-prod').value;
-      const size = document.getElementById('swal-po-size').value.trim();
-      const colour = document.getElementById('swal-po-colour').value.trim();
-      const qty = parseInt(document.getElementById('swal-po-qty').value, 10);
-      const cost = parseFloat(document.getElementById('swal-po-cost').value);
-
-      if (!size || !colour || !qty || isNaN(cost) || cost <= 0) {
-        Swal.showValidationMessage('Please provide size, colour, quantity, and valid buying price.');
-        return false;
-      }
-
-      return {
-        supplierId: supId ? parseInt(supId, 10) : 1,
-        invoiceReference: inv || 'INV-' + Date.now(),
-        notes: `Purchase batch size ${size} ${colour}`,
-        items: [{
-          productId: parseInt(prodId, 10),
-          size,
-          colour,
-          quantity: qty,
-          buyingPrice: cost
-        }]
-      };
-    }
-  });
-
-  if (formValues) {
-    try {
-      // Ensure at least one supplier exists
-      if (suppliers.length === 0) {
-        try {
-          const sup = await window.API.saveFashionSupplier({
-            name: 'Primary Wholesale Supplier',
-            phone: '0700000000',
-            location: 'Nairobi CBD'
-          });
-          formValues.supplierId = sup.id;
-        } catch (e) {}
-      }
-
-      const po = await window.API.createFashionPurchase(formValues);
-      Swal.fire({
-        title: 'Purchase Order Created!',
-        html: `PO: <strong>${po.orderNumber}</strong><br>Total Cost: <strong>${formatCurrency(po.totalCost)}</strong><br><small class="text-muted">Click "Receive Stock" when delivery arrives to update size inventory.</small>`,
-        icon: 'success',
-        confirmButtonColor: '#2563EB'
-      });
-      loadPurchaseOrders();
-    } catch (err) {
-      Swal.fire('PO Failed', err.message, 'error');
-    }
-  }
-};
-
-window.openNewVariantModal = async function() {
-  if (allProductsList.length === 0) {
-    allProductsList = await window.API.getProducts();
-  }
-
-  const productOptions = allProductsList.map(p => 
-    `<option value="${p.id}">${escapeHtml(p.name)} (${escapeHtml(p.category || 'General')})</option>`
-  ).join('');
-
-  const { value: formValues } = await Swal.fire({
-    title: 'Register Fashion Variant',
-    background: '#0F172A',
-    color: '#F8FAFC',
-    html: `
-      <div class="text-start p-2">
-        <p class="small text-muted mb-3">Add exact size and colour stock combinations to your catalog.</p>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Select Product</label>
-          <select id="swal-var-product" class="form-select" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;">
-            ${productOptions}
-          </select>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Size (e.g. 42, XL, S)</label>
-            <input id="swal-var-size" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. 42 or XL" required>
-          </div>
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Colour</label>
-            <input id="swal-var-colour" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. Black or Navy" required>
-          </div>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Buying Price (KSh)</label>
-            <input id="swal-var-buy" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="0.00" value="0">
-          </div>
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Selling Price (KSh)</label>
-            <input id="swal-var-sell" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="Selling Price">
-          </div>
-        </div>
-        <div class="row g-2 mb-2">
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Initial Quantity</label>
-            <input id="swal-var-qty" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" value="1" min="0">
-          </div>
-          <div class="col-6">
-            <label class="form-label small fw-bold text-white">Low Stock Alert Level</label>
-            <input id="swal-var-min" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" value="2" min="1">
-          </div>
+          <label class="form-label small fw-bold text-white">Description / Notes</label>
+          <textarea id="swal-f-desc" class="form-control" rows="2" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="Product description, style, or notes"></textarea>
         </div>
       </div>
     `,
     focusConfirm: false,
     showCancelButton: true,
-    confirmButtonText: 'Save Variant',
+    confirmButtonText: '<i class="bi bi-check-circle me-1"></i> Save Fashion Item',
+    cancelButtonText: 'Cancel',
     confirmButtonColor: '#2563EB',
     cancelButtonColor: '#64748B',
     preConfirm: () => {
-      const pid = document.getElementById('swal-var-product').value;
-      const size = document.getElementById('swal-var-size').value.trim();
-      const colour = document.getElementById('swal-var-colour').value.trim();
-      const buy = document.getElementById('swal-var-buy').value;
-      const sell = document.getElementById('swal-var-sell').value;
-      const qty = document.getElementById('swal-var-qty').value;
-      const min = document.getElementById('swal-var-min').value;
+      const name = document.getElementById('swal-f-name').value.trim();
+      const category = document.getElementById('swal-f-cat').value;
+      const size = document.getElementById('swal-f-size').value.trim();
+      const color = document.getElementById('swal-f-color').value.trim();
+      const buyPrice = parseFloat(document.getElementById('swal-f-buy').value) || 0;
+      const sellPrice = parseFloat(document.getElementById('swal-f-sell').value) || 0;
+      const qty = parseInt(document.getElementById('swal-f-qty').value, 10) || 0;
+      const supplier = document.getElementById('swal-f-supplier').value.trim();
+      const minStock = parseInt(document.getElementById('swal-f-min').value, 10) || 3;
+      const description = document.getElementById('swal-f-desc').value.trim();
 
-      if (!size || !colour) {
-        Swal.showValidationMessage('Please provide both size and colour.');
+      if (!name) {
+        Swal.showValidationMessage('Product name is required.');
+        return false;
+      }
+      if (sellPrice <= 0) {
+        Swal.showValidationMessage('Selling price must be greater than 0.');
         return false;
       }
       return {
-        productId: pid,
+        name,
+        category,
         size,
-        colour,
-        buyingPrice: parseFloat(buy) || 0,
-        sellingPrice: parseFloat(sell) || null,
-        quantity: parseInt(qty, 10) || 0,
-        minStockAlert: parseInt(min, 10) || 2
+        color,
+        buyingPrice: buyPrice,
+        unitPrice: sellPrice,
+        initialQuantity: qty,
+        remainingQuantity: qty,
+        supplier,
+        brand: supplier,
+        minStockThreshold: minStock,
+        description,
+        isFashionProduct: true
       };
     }
   });
 
   if (formValues) {
     try {
-      await window.API.addProductVariant(formValues.productId, formValues);
       Swal.fire({
+        title: 'Saving Item...',
+        background: '#0F172A',
+        color: '#F8FAFC',
+        didOpen: () => Swal.showLoading()
+      });
+
+      await window.API.createProduct(formValues);
+
+      await Swal.fire({
         toast: true,
         position: 'top',
         icon: 'success',
-        title: `Variant Size ${formValues.size} (${formValues.colour}) registered!`,
-        timer: 2000
+        title: 'Fashion item registered successfully!',
+        timer: 2000,
+        showConfirmButton: false
       });
-      await loadFashionDashboard();
+
+      await loadFashionInventory();
     } catch (err) {
-      Swal.fire('Error', err.message, 'error');
-    }
-  }
-};
-
-window.openSaleModal = async function(productId, variantId, size, colour, sellingPrice, maxQty) {
-  const { value: formValues } = await Swal.fire({
-    title: `Sell Size ${size} (${colour})`,
-    background: '#0F172A',
-    color: '#F8FAFC',
-    html: `
-      <div class="text-start p-2">
-        <p class="small text-muted mb-3">Available stock: <strong>${maxQty} units</strong></p>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Quantity</label>
-          <input id="swal-sale-qty" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" value="1" min="1" max="${maxQty}">
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Selling Price (KSh)</label>
-          <input id="swal-sale-price" type="number" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" value="${sellingPrice}">
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Payment Method</label>
-          <select id="swal-sale-method" class="form-select" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;">
-            <option value="CASH" selected>Cash</option>
-            <option value="MPESA">M-Pesa</option>
-            <option value="BANK">Bank Transfer</option>
-          </select>
-        </div>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Complete Sale',
-    confirmButtonColor: '#10B981',
-    cancelButtonColor: '#64748B',
-    preConfirm: () => {
-      const q = parseInt(document.getElementById('swal-sale-qty').value, 10);
-      const p = parseFloat(document.getElementById('swal-sale-price').value);
-      const m = document.getElementById('swal-sale-method').value;
-      if (!q || q <= 0 || q > maxQty) {
-        Swal.showValidationMessage(`Please choose a quantity between 1 and ${maxQty}.`);
-        return false;
-      }
-      return { quantitySold: q, unitPrice: p, paymentMethod: m };
-    }
-  });
-
-  if (formValues) {
-    try {
-      const payload = {
-        productId,
-        variantId,
-        quantitySold: formValues.quantitySold,
-        unitPrice: formValues.unitPrice,
-        paymentMethod: formValues.paymentMethod,
-        notes: `Fashion sale Size ${size} ${colour}`
-      };
-      const sale = await window.API.recordFashionSale(payload);
       Swal.fire({
-        title: 'Sale Completed!',
-        html: `Receipt: <strong>${sale.receiptNo}</strong><br>Total: <strong>${formatCurrency(sale.totalAmount)}</strong>`,
-        icon: 'success',
-        confirmButtonColor: '#10B981'
+        title: 'Error Saving Item',
+        text: err.message || 'Failed to save product.',
+        icon: 'error',
+        background: '#0F172A',
+        color: '#F8FAFC',
+        confirmButtonColor: '#2563EB'
       });
-      await loadFashionDashboard();
-    } catch (err) {
-      Swal.fire('Sale Failed', err.message, 'error');
     }
-  }
-};
-
-window.openExchangeModal = async function() {
-  if (allVariantsList.length === 0) {
-    Swal.fire('No Variants Available', 'Please register fashion variants before recording exchanges.', 'info');
-    return;
-  }
-
-  const options = allVariantsList.map(v => 
-    `<option value="${v.id}">${escapeHtml(v._productName)} - Size ${escapeHtml(v.size)} (${escapeHtml(v.colour)}) [Qty: ${v.quantity}]</option>`
-  ).join('');
-
-  const { value: formValues } = await Swal.fire({
-    title: 'Customer Return & Size Exchange',
-    background: '#0F172A',
-    color: '#F8FAFC',
-    html: `
-      <div class="text-start p-2">
-        <p class="small text-muted mb-3">Customer returns a wrong size or colour and receives replacement item.</p>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Returned Item (Restocked)</label>
-          <select id="swal-exch-ret" class="form-select" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;">
-            ${options}
-          </select>
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Replacement Item (Deducted)</label>
-          <select id="swal-exch-rep" class="form-select" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;">
-            <option value="">-- Pure Return / Refund (No replacement) --</option>
-            ${options}
-          </select>
-        </div>
-        <div class="mb-2">
-          <label class="form-label small fw-bold text-white">Reason for Exchange</label>
-          <input id="swal-exch-reason" class="form-control" style="background:#17223B; color:#fff; border:1px solid #2B3A5E;" placeholder="e.g. Size 40 too small, exchanged for Size 42">
-        </div>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Confirm Exchange',
-    confirmButtonColor: '#38BDF8',
-    cancelButtonColor: '#64748B',
-    preConfirm: () => {
-      const retId = document.getElementById('swal-exch-ret').value;
-      const repId = document.getElementById('swal-exch-rep').value;
-      const reason = document.getElementById('swal-exch-reason').value.trim();
-
-      if (!retId) {
-        Swal.showValidationMessage('Please select the returned item.');
-        return false;
-      }
-      return {
-        returnedVariantId: retId,
-        returnedQuantity: 1,
-        replacementVariantId: repId ? repId : null,
-        replacementQuantity: repId ? 1 : 0,
-        reason: reason || 'Customer size/colour exchange'
-      };
-    }
-  });
-
-  if (formValues) {
-    try {
-      const exchange = await window.API.recordFashionExchange(formValues);
-      Swal.fire({
-        title: 'Exchange Recorded!',
-        text: `Exchange reference: ${exchange.exchangeNumber}`,
-        icon: 'success',
-        confirmButtonColor: '#38BDF8'
-      });
-      await loadFashionDashboard();
-    } catch (err) {
-      Swal.fire('Exchange Failed', err.message, 'error');
-    }
-  }
-};
-
-async function loadCategories() {
-  try {
-    categoriesList = await window.API.getFashionCategories();
-    const select = document.getElementById('fashion-category-filter');
-    if (select && categoriesList) {
-      select.innerHTML = '<option value="">All Fashion Categories</option>' + 
-        categoriesList.map(c => `<option value="${c.name}">${escapeHtml(c.name)}</option>`).join('');
-    }
-    const container = document.getElementById('categories-cards-container');
-    if (container && categoriesList) {
-      container.innerHTML = categoriesList.map(c => `
-        <div class="col-sm-6 col-md-4">
-          <div class="p-3 rounded-3 border" style="background: var(--navy-surface, #14213D);">
-            <div class="d-flex align-items-center gap-2 mb-1">
-              <i class="bi ${c.iconClass || 'bi-tag'} text-info fs-5"></i>
-              <h6 class="mb-0 text-white fw-bold">${escapeHtml(c.name)}</h6>
-            </div>
-            <small class="text-muted d-block">${escapeHtml(c.description || 'Fashion category')}</small>
-          </div>
-        </div>
-      `).join('');
-    }
-  } catch (err) {
-    console.warn('Could not load categories:', err);
   }
 }
 
-async function loadPurchaseOrders() {
-  const tbody = document.getElementById('fashion-po-tbody');
-  if (!tbody) return;
-  try {
-    const orders = await window.API.getFashionPurchases();
-    if (!orders || orders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No purchase orders found.</td></tr>`;
-      return;
+/**
+ * Add stock / Replenish fashion products (Buying integration)
+ */
+async function openReplenishModal(productId, productName) {
+  const { value: qty } = await Swal.fire({
+    title: `Add Stock: ${productName}`,
+    input: 'number',
+    inputLabel: 'Quantity of units received from supplier:',
+    inputValue: 10,
+    inputAttributes: { min: 1, step: 1 },
+    background: '#0F172A',
+    color: '#F8FAFC',
+    showCancelButton: true,
+    confirmButtonText: 'Add to Stock',
+    confirmButtonColor: '#2563EB',
+    cancelButtonColor: '#64748B',
+    preConfirm: (val) => {
+      const parsed = parseInt(val, 10);
+      if (!parsed || parsed <= 0) {
+        Swal.showValidationMessage('Please enter a valid quantity of 1 or more.');
+        return false;
+      }
+      return parsed;
     }
-    tbody.innerHTML = orders.map(po => `
-      <tr>
-        <td class="ps-4 fw-bold"><code>${escapeHtml(po.orderNumber)}</code></td>
-        <td>${escapeHtml(po.supplier?.name || 'Supplier')}</td>
-        <td class="text-info fw-bold">${formatCurrency(po.totalCost)}</td>
-        <td><span class="badge ${po.status === 'CONFIRMED_RECEIVED' ? 'bg-success' : 'bg-warning'}">${po.status}</span></td>
-        <td><small class="text-muted">${new Date(po.createdAt).toLocaleDateString()}</small></td>
-        <td class="text-end pe-4">
-          ${po.status === 'PENDING' ? `
-            <button class="btn btn-sm btn-outline-success" onclick="confirmPOReceipt(${po.id})">
-              <i class="bi bi-check-lg me-1"></i> Receive Stock
-            </button>
-          ` : '<span class="text-muted small">Received</span>'}
-        </td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Error loading orders.</td></tr>`;
+  });
+
+  if (qty) {
+    try {
+      await window.API.replenishStock(productId, qty, 'Stock purchased from supplier');
+      await Swal.fire({
+        toast: true,
+        position: 'top',
+        icon: 'success',
+        title: `Added ${qty} units to stock!`,
+        timer: 2000,
+        showConfirmButton: false
+      });
+      await loadFashionInventory();
+    } catch (err) {
+      Swal.fire('Replenishment Failed', err.message || 'Could not update stock.', 'error');
+    }
   }
 }
 
-window.confirmPOReceipt = async function(poId) {
-  try {
-    await window.API.confirmFashionPurchaseReceipt(poId);
-    Swal.fire({
-      toast: true,
-      position: 'top',
-      icon: 'success',
-      title: 'Goods received and variant stock updated!',
-      timer: 2000
-    });
-    loadPurchaseOrders();
-    loadFashionDashboard();
-  } catch (err) {
-    Swal.fire('Error', err.message, 'error');
-  }
-};
+/**
+ * Quick direct link to sell fashion item in checkout
+ */
+function sellFashionItemDirect(productId) {
+  window.location.href = `record-sale.html?productId=${productId}`;
+}
 
-async function loadExchanges() {
-  const tbody = document.getElementById('fashion-exchanges-tbody');
-  if (!tbody) return;
-  try {
-    const stats = await window.API.getFashionDashboard();
-    const list = stats.recentExchanges || [];
-    if (list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No customer exchanges recorded yet.</td></tr>`;
-      return;
+/**
+ * Deactivate / Delete fashion product
+ */
+async function deleteFashionItem(productId, productName) {
+  const result = await Swal.fire({
+    title: 'Delete Fashion Item?',
+    text: `Are you sure you want to remove "${productName}" from the system?`,
+    icon: 'warning',
+    background: '#0F172A',
+    color: '#F8FAFC',
+    showCancelButton: true,
+    confirmButtonText: 'Yes, Delete',
+    cancelButtonText: 'Cancel',
+    confirmButtonColor: '#EF4444',
+    cancelButtonColor: '#64748B'
+  });
+
+  if (result.isConfirmed) {
+    try {
+      await window.API.deleteProduct(productId);
+      await Swal.fire({
+        toast: true,
+        position: 'top',
+        icon: 'success',
+        title: 'Item removed from inventory.',
+        timer: 2000,
+        showConfirmButton: false
+      });
+      await loadFashionInventory();
+    } catch (err) {
+      Swal.fire('Delete Failed', err.message || 'Could not delete product.', 'error');
     }
-    tbody.innerHTML = list.map(e => `
-      <tr>
-        <td class="ps-4"><code>${escapeHtml(e.exchangeNumber)}</code></td>
-        <td>${escapeHtml(e.receiptNo || '—')}</td>
-        <td>Size ${escapeHtml(e.returnedVariant?.size || '—')} (${escapeHtml(e.returnedVariant?.colour || '—')})</td>
-        <td>${e.replacementVariant ? `Size ${escapeHtml(e.replacementVariant.size)} (${escapeHtml(e.replacementVariant.colour)})` : '<span class="text-danger">Refund</span>'}</td>
-        <td class="fw-bold ${e.priceDifference > 0 ? 'text-success' : (e.priceDifference < 0 ? 'text-danger' : 'text-muted')}">${formatCurrency(e.priceDifference)}</td>
-        <td><small class="text-muted">${escapeHtml(e.authorizedBy?.username || 'Staff')}</small></td>
-        <td><small class="text-muted">${new Date(e.createdAt).toLocaleDateString()}</small></td>
-      </tr>
-    `).join('');
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">Error loading exchanges.</td></tr>`;
   }
+}
+
+function openFashionPurchaseModal() {
+  openNewFashionProductModal();
 }
