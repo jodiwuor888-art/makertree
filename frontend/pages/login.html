@@ -4,7 +4,7 @@
   <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign In &amp; Security Portal | MAMA VELMA SMART SHOP</title>
+  <title>Admin Authentication | MAMA VELMA SMART SHOP</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,10 +50,10 @@
     /* Ambient Lighting Background */
     .ambient-glow-top {
       position: absolute;
-      top: -200px;
+      top: -150px;
       right: -100px;
-      width: 600px;
-      height: 600px;
+      width: 500px;
+      height: 500px;
       background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 65%);
       pointer-events: none;
       z-index: 1;
@@ -61,222 +61,68 @@
 
     .ambient-glow-bottom {
       position: absolute;
-      bottom: -200px;
+      bottom: -150px;
       left: -100px;
-      width: 600px;
-      height: 600px;
+      width: 500px;
+      height: 500px;
       background: radial-gradient(circle, rgba(56, 189, 248, 0.12) 0%, transparent 65%);
       pointer-events: none;
       z-index: 1;
     }
 
-    /* Outer Wrapper Container (Split Layout) */
-    .auth-portal-wrapper {
+    /* Centered Clean Card Layout */
+    .auth-single-card {
       position: relative;
       z-index: 10;
       width: 100%;
-      max-width: 1100px;
+      max-width: 440px;
       margin: auto;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border: 1px solid var(--navy-card-border);
-      border-radius: 28px;
-      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
-      overflow: hidden;
+      border-radius: 24px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      padding: 2.5rem 2rem;
     }
 
-    .auth-split-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      min-height: 680px;
-    }
-
-    /* LEFT SECTION: Visual, Branding & Security Credentials */
-    .auth-showcase-panel {
-      background: linear-gradient(145deg, #0B132B 0%, #111E38 100%);
-      padding: 3.5rem 3rem;
+    .brand-header-center {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      border-right: 1px solid rgba(255, 255, 255, 0.06);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .auth-showcase-panel::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 2px;
-      background: linear-gradient(180deg, transparent, #2563EB, #38BDF8, transparent);
-      opacity: 0.6;
-    }
-
-    .brand-hero-badge {
-      display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.35rem 0.85rem;
-      background: rgba(37, 99, 235, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 30px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: #38BDF8;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 1.5rem;
-    }
-
-    .brand-header-group {
-      display: flex;
-      align-items: center;
-      gap: 1.1rem;
-      margin-bottom: 1.25rem;
+      text-align: center;
+      margin-bottom: 2rem;
     }
 
     .brand-logo-hex {
-      width: 58px;
-      height: 58px;
+      width: 60px;
+      height: 60px;
       background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 60%, #06B6D4 100%);
       border-radius: 18px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.9rem;
+      font-size: 2rem;
       color: #FFFFFF;
       box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
-      flex-shrink: 0;
+      margin-bottom: 1rem;
     }
 
-    .brand-heading-text h1 {
-      font-size: 1.6rem;
+    .brand-header-center h1 {
+      font-size: 1.4rem;
       font-weight: 800;
       color: #FFFFFF;
       margin: 0;
-      letter-spacing: -0.025em;
-      line-height: 1.15;
+      letter-spacing: -0.02em;
     }
 
-    .brand-heading-text span {
-      font-size: 0.82rem;
+    .brand-header-center span {
+      font-size: 0.8rem;
       font-weight: 600;
       color: #38BDF8;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-    }
-
-    .brand-manifesto {
-      color: #94A3B8;
-      font-size: 0.92rem;
-      line-height: 1.6;
-      margin-bottom: 2rem;
-    }
-
-    /* Abstract Stock Management Illustration */
-    .illustration-card {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-radius: 20px;
-      padding: 1.5rem;
-      position: relative;
-      margin-bottom: 2rem;
-      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
-    }
-
-    .illustration-stock-chart {
-      width: 100%;
-      height: 130px;
-    }
-
-    .illustration-pills {
-      display: flex;
-      gap: 0.75rem;
-      margin-top: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .ill-pill {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 8px;
-      padding: 0.35rem 0.65rem;
-      font-size: 0.76rem;
-      color: #CBD5E1;
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-    }
-
-    .ill-pill i {
-      color: #38BDF8;
-    }
-
-    /* Security Badges at bottom */
-    .security-badges-container {
-      border-top: 1px solid rgba(255, 255, 255, 0.07);
-      padding-top: 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-    }
-
-    .security-badge-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      font-size: 0.8rem;
-      color: #94A3B8;
-    }
-
-    .security-badge-item i {
-      font-size: 1.05rem;
-      color: #10B981;
-    }
-
-    /* RIGHT SECTION: Modern Authentication Card */
-    .auth-form-panel {
-      padding: 3.5rem 3.5rem;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      background: #0F172A;
-      position: relative;
-    }
-
-    .auth-tabs-header {
-      display: flex;
-      background: rgba(0, 0, 0, 0.25);
-      padding: 4px;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      margin-bottom: 2rem;
-    }
-
-    .auth-tab-trigger {
-      flex: 1;
-      padding: 0.65rem 0.75rem;
-      border: none;
-      background: transparent;
-      color: var(--text-muted-dark);
-      font-weight: 600;
-      font-size: 0.85rem;
-      border-radius: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.45rem;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .auth-tab-trigger.active {
-      color: #FFFFFF;
-      background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      margin-top: 0.25rem;
     }
 
     .form-group-custom {
@@ -285,7 +131,7 @@
 
     .form-label-custom {
       display: block;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       font-weight: 600;
       color: #E2E8F0;
       margin-bottom: 0.45rem;
@@ -309,12 +155,12 @@
     .input-field-custom {
       width: 100%;
       height: 48px;
-      padding: 0.65rem 2.75rem 0.65rem 2.75rem;
+      padding: 0.65rem 2.75rem;
       background: #17223B;
       border: 1px solid #2B3A5E;
       border-radius: 12px;
       color: #FFFFFF;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
       font-family: inherit;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -352,7 +198,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 1.4rem;
+      margin-bottom: 1.25rem;
       font-size: 0.84rem;
     }
 
@@ -372,22 +218,10 @@
       border-radius: 4px;
     }
 
-    .forgot-link {
-      color: #38BDF8;
-      text-decoration: none;
-      font-weight: 500;
-      transition: color 0.15s;
-    }
-
-    .forgot-link:hover {
-      color: #60A5FA;
-      text-decoration: underline;
-    }
-
     /* Buttons */
     .btn-auth-primary-submit {
       width: 100%;
-      height: 50px;
+      height: 48px;
       background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
       color: #FFFFFF;
       border: none;
@@ -414,7 +248,7 @@
       cursor: not-allowed;
     }
 
-    /* Passkey Button */
+    /* Biometric / Passkey Button */
     .btn-passkey-biometric {
       width: 100%;
       height: 48px;
@@ -422,7 +256,7 @@
       border: 1.5px solid rgba(56, 189, 248, 0.4);
       color: #38BDF8;
       border-radius: 12px;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       font-weight: 600;
       cursor: pointer;
       display: flex;
@@ -451,55 +285,25 @@
       margin-bottom: 1.25rem;
     }
 
-    /* System Status Pill */
-    .backend-status-pill {
-      font-size: 0.75rem;
-      padding: 0.3rem 0.75rem;
-      border-radius: 20px;
-      display: inline-flex;
+    .auth-divider {
+      display: flex;
       align-items: center;
-      gap: 0.4rem;
+      margin: 1.5rem 0 1.25rem;
+    }
+
+    .auth-divider hr {
+      flex-grow: 1;
+      border-color: rgba(255, 255, 255, 0.12);
+      margin: 0;
+    }
+
+    .auth-divider span {
+      padding: 0 0.85rem;
+      font-size: 0.74rem;
+      color: #64748B;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
       font-weight: 600;
-    }
-
-    .status-online {
-      background: rgba(16, 185, 129, 0.12);
-      color: #10B981;
-      border: 1px solid rgba(16, 185, 129, 0.3);
-    }
-
-    .status-offline {
-      background: rgba(245, 158, 11, 0.12);
-      color: #F59E0B;
-      border: 1px solid rgba(245, 158, 11, 0.3);
-    }
-
-    /* Responsive Breakpoints */
-    @media (max-width: 992px) {
-      .auth-portal-wrapper {
-        max-width: 520px;
-      }
-      .auth-split-grid {
-        grid-template-columns: 1fr;
-      }
-      .auth-showcase-panel {
-        display: none; /* Hide heavy illustration on mobile/tablet to avoid scrolling */
-      }
-      .auth-form-panel {
-        padding: 2.25rem 1.75rem;
-      }
-      .mobile-brand-bar {
-        display: flex !important;
-        align-items: center;
-        gap: 0.9rem;
-        margin-bottom: 1.5rem;
-      }
-    }
-
-    @media (min-width: 993px) {
-      .mobile-brand-bar {
-        display: none !important;
-      }
     }
   </style>
 </head>
@@ -508,237 +312,81 @@
 <div class="ambient-glow-top"></div>
 <div class="ambient-glow-bottom"></div>
 
-<div class="auth-portal-wrapper">
-  <div class="auth-split-grid">
-    
-    <!-- ========================================================
-         LEFT SECTION: BRANDING & ABSTRACT STOCK VISUAL (Desktop)
-         ======================================================== -->
-    <div class="auth-showcase-panel">
+<div class="auth-single-card">
+  <!-- Brand Header -->
+  <div class="brand-header-center">
+    <div class="brand-logo-hex">
+      <i class="bi bi-shield-lock-fill"></i>
+    </div>
+    <h1>MAMA VELMA SMART SHOP</h1>
+    <span>Admin Authentication</span>
+  </div>
+
+  <!-- Lockout Alert Banner -->
+  <div id="login-lockout-banner" class="lockout-alert">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
       <div>
-        <div class="brand-hero-badge">
-          <i class="bi bi-shield-lock-fill"></i> Enterprise Business Suite
-        </div>
-
-        <div class="brand-header-group">
-          <div class="brand-logo-hex">
-            <i class="bi bi-shop"></i>
-          </div>
-          <div class="brand-heading-text">
-            <h1>MAMA VELMA</h1>
-            <span>Smart Shop OS • Ke</span>
-          </div>
-        </div>
-
-        <p class="brand-manifesto">
-          High-performance Point of Sale, intelligent inventory forecasting, and secure multi-tier administrative subscription management.
-        </p>
-
-        <!-- Abstract Stock Management Illustration (Clean SVG) -->
-        <div class="illustration-card">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="text-white small fw-bold"><i class="bi bi-activity text-info me-1"></i> Stock Flow Analytics</span>
-            <span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25" style="font-size: 0.7rem;">LIVE REPLENISHMENT</span>
-          </div>
-          
-          <svg class="illustration-stock-chart" viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.35"/>
-                <stop offset="100%" stop-color="#2563EB" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <path d="M 0 85 Q 50 65 90 75 T 180 40 T 270 50 T 360 15 L 360 110 L 0 110 Z" fill="url(#chartGradient)"/>
-            <path d="M 0 85 Q 50 65 90 75 T 180 40 T 270 50 T 360 15" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="180" cy="40" r="4" fill="#38BDF8" stroke="#0F172A" stroke-width="2"/>
-            <circle cx="360" cy="15" r="5" fill="#10B981" stroke="#0F172A" stroke-width="2"/>
-          </svg>
-
-          <div class="illustration-pills">
-            <div class="ill-pill"><i class="bi bi-box-seam"></i> 100% Audited Movements</div>
-            <div class="ill-pill"><i class="bi bi-cpu"></i> AI Category Match</div>
-            <div class="ill-pill"><i class="bi bi-shield-check"></i> FIDO2 Passkeys</div>
-          </div>
-        </div>
+        <strong>Account Protected:</strong> <span id="lockout-message-text">Too many failed attempts. Try again in 15 minutes.</span>
       </div>
+    </div>
+  </div>
 
-      <!-- Reliability and Security Badges -->
-      <div class="security-badges-container">
-        <div class="security-badge-item">
-          <i class="bi bi-fingerprint"></i>
-          <span>W3C WebAuthn Biometric &amp; Hardware Key authentication</span>
-        </div>
-        <div class="security-badge-item">
-          <i class="bi bi-lock-fill"></i>
-          <span>BCrypt salted password hashing with brute-force lockout</span>
-        </div>
-        <div class="security-badge-item">
-          <i class="bi bi-wallet2"></i>
-          <span>Tiered Junior Admin monthly subscription billing (KSh)</span>
-        </div>
+  <!-- Password Authentication Form -->
+  <form id="login-form">
+    <div class="form-group-custom">
+      <label class="form-label-custom" for="login-username">Username or Email</label>
+      <div class="input-wrapper-icon">
+        <i class="bi bi-person input-icon-left"></i>
+        <input type="text" id="login-username" class="input-field-custom" placeholder="Enter username or email" required autofocus autocomplete="username">
       </div>
     </div>
 
-    <!-- ========================================================
-         RIGHT SECTION: MODERN AUTHENTICATION CARD
-         ======================================================== -->
-    <div class="auth-form-panel">
-      <!-- Mobile Brand Header (Visible only on < 992px) -->
-      <div class="mobile-brand-bar">
-        <div class="brand-logo-hex" style="width: 48px; height: 48px; font-size: 1.5rem;">
-          <i class="bi bi-shop"></i>
-        </div>
-        <div>
-          <h2 class="h5 mb-0 fw-bold text-white">MAMA VELMA SMART SHOP</h2>
-          <small class="text-muted">POS &amp; Stock Management Portal</small>
-        </div>
-      </div>
-
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <h2 class="h4 text-white fw-bold mb-1">Sign In to Workspace</h2>
-          <p class="text-muted small mb-0">Authorized personnel &amp; store managers</p>
-        </div>
-        <span id="backend-status-badge" class="backend-status-pill status-offline">
-          <i class="bi bi-circle-fill" style="font-size: 0.45rem;"></i> Checking...
-        </span>
-      </div>
-
-      <!-- Auth Navigation Tabs (Sign In vs Initial Setup) -->
-      <div class="auth-tabs-header">
-        <button class="auth-tab-trigger active" id="tab-login-btn" onclick="showAuthTab('login')">
-          <i class="bi bi-box-arrow-in-right"></i> Staff Sign In
-        </button>
-        <button class="auth-tab-trigger" id="tab-setup-btn" onclick="showAuthTab('setup')">
-          <i class="bi bi-shield-plus"></i> Admin Registration
+    <div class="form-group-custom">
+      <label class="form-label-custom" for="login-password">Password</label>
+      <div class="input-wrapper-icon">
+        <i class="bi bi-lock input-icon-left"></i>
+        <input type="password" id="login-password" class="input-field-custom" placeholder="Enter your password" required autocomplete="current-password">
+        <button type="button" class="btn-toggle-pwd" id="btn-toggle-password" title="Show or hide password" aria-label="Toggle password visibility">
+          <i class="bi bi-eye" id="pwd-toggle-icon"></i>
         </button>
       </div>
+    </div>
 
-      <!-- Lockout Alert Banner -->
-      <div id="login-lockout-banner" class="lockout-alert">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
-          <div>
-            <strong>Account Protected:</strong> <span id="lockout-message-text">Too many failed attempts. Try again in 15 minutes.</span>
-          </div>
-        </div>
-      </div>
+    <!-- Remember Me Checkbox -->
+    <div class="auth-checkbox-row">
+      <label class="custom-check-label">
+        <input type="checkbox" id="login-remember-me" checked>
+        <span>Remember me on this device</span>
+      </label>
+    </div>
 
-      <!-- Setup Notice Banner -->
-      <div id="setup-required-notice" class="alert alert-info py-2 px-3 small d-flex align-items-center mb-3 d-none" style="background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #38BDF8; border-radius: 12px;">
-        <i class="bi bi-shield-lock-fill fs-5 me-2"></i>
-        <div><strong>Initial Setup Required:</strong> No administrator is registered yet. Register your master Super Admin account below to gain ownership.</div>
-      </div>
+    <!-- Inline Error Feedback -->
+    <div id="login-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
+      <i class="bi bi-exclamation-circle me-1"></i> <span id="login-inline-error-text">Invalid credentials.</span>
+    </div>
 
-      <!-- ==============================================
-           1. SIGN IN FORM
-           ============================================== -->
-      <div class="auth-tab-pane active" id="pane-login">
-        <form id="login-form">
-          <div class="form-group-custom">
-            <label class="form-label-custom" for="login-username">Username, Email, or Staff ID</label>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-person input-icon-left"></i>
-              <input type="text" id="login-username" class="input-field-custom" placeholder="e.g. admin or john" required autofocus autocomplete="username">
-            </div>
-          </div>
+    <!-- Password Submit Button -->
+    <button type="submit" class="btn-auth-primary-submit" id="btn-login-submit">
+      <i class="bi bi-box-arrow-in-right fs-5"></i>
+      <span>Sign In with Password</span>
+    </button>
+  </form>
 
-          <div class="form-group-custom">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <label class="form-label-custom mb-0" for="login-password">Password</label>
-              <a href="javascript:void(0)" onclick="openResetPasswordModal()" class="forgot-link small">Forgot Password?</a>
-            </div>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-lock input-icon-left"></i>
-              <input type="password" id="login-password" class="input-field-custom" placeholder="Enter your password" required autocomplete="current-password">
-              <button type="button" class="btn-toggle-pwd" id="btn-toggle-password" title="Show or hide password" aria-label="Toggle password visibility">
-                <i class="bi bi-eye" id="pwd-toggle-icon"></i>
-              </button>
-            </div>
-          </div>
+  <!-- Biometric Authentication Section -->
+  <div id="biometric-login-container">
+    <div class="auth-divider">
+      <hr>
+      <span>Or</span>
+      <hr>
+    </div>
 
-          <!-- Remember Me Checkbox -->
-          <div class="auth-checkbox-row">
-            <label class="custom-check-label">
-              <input type="checkbox" id="login-remember-me" checked>
-              <span>Remember me on this terminal</span>
-            </label>
-          </div>
-
-          <!-- Inline Error Feedback -->
-          <div id="login-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
-            <i class="bi bi-exclamation-circle me-1"></i> <span id="login-inline-error-text">Invalid credentials.</span>
-          </div>
-
-          <!-- Primary Submit Button -->
-          <button type="submit" class="btn-auth-primary-submit" id="btn-login-submit">
-            <i class="bi bi-box-arrow-in-right fs-5"></i>
-            <span>Sign In to Workspace</span>
-          </button>
-
-          <!-- Biometric Passkey Button (W3C WebAuthn) -->
-          <div class="mt-3 text-center" id="biometric-login-container">
-            <div class="d-flex align-items-center my-3">
-              <hr class="flex-grow-1 border-secondary border-opacity-25 my-0">
-              <span class="px-3 text-muted small" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em;">Or Biometric Verification</span>
-              <hr class="flex-grow-1 border-secondary border-opacity-25 my-0">
-            </div>
-
-            <button type="button" class="btn-passkey-biometric" id="btn-biometric-login">
-              <i class="bi bi-fingerprint fs-5"></i>
-              <span>Sign in with Passkey / Biometrics</span>
-            </button>
-            <div id="biometric-status-hint" class="text-muted small mt-1" style="font-size: 0.72rem;">
-              Supports Android Fingerprint, Apple Touch ID / Face ID, Windows Hello &amp; USB Keys
-            </div>
-          </div>
-        </form>
-
-        <div class="mt-4 pt-3 text-center border-top border-secondary border-opacity-25" id="login-setup-link-container">
-          <p class="text-muted small mb-0">
-            First time setting up? Switch to <a href="javascript:void(0)" onclick="showAuthTab('setup')" class="text-info text-decoration-none fw-semibold">Admin Registration</a>.
-          </p>
-        </div>
-      </div>
-
-      <!-- ==============================================
-           2. FIRST-RUN SUPER ADMIN SETUP TAB
-           ============================================== -->
-      <div class="auth-tab-pane" id="pane-setup" style="display: none;">
-        <div class="p-3 mb-3 rounded" style="background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);">
-          <small class="text-info d-block">
-            <i class="bi bi-shield-check me-1"></i> <strong>Zero Hardcoded Credentials</strong>: Register your master Super Admin account with full ownership of Junior Admins &amp; subscription tariffs.
-          </small>
-        </div>
-
-        <form id="setup-admin-form">
-          <div class="form-group-custom mb-2">
-            <label class="form-label-custom" for="setup-fullname">Full Name</label>
-            <input type="text" id="setup-fullname" class="input-field-custom" style="padding-left: 1rem;" placeholder="e.g. Jodi Wuor" required>
-          </div>
-
-          <div class="form-group-custom mb-2">
-            <label class="form-label-custom" for="setup-email">Email Address <span class="text-muted small">(for recovery &amp; notices)</span></label>
-            <input type="email" id="setup-email" class="input-field-custom" style="padding-left: 1rem;" placeholder="e.g. admin@smartshop.ke">
-          </div>
-
-          <div class="form-group-custom mb-2">
-            <label class="form-label-custom" for="setup-username">Super Admin Username</label>
-            <input type="text" id="setup-username" class="input-field-custom" style="padding-left: 1rem;" placeholder="e.g. superadmin" required>
-          </div>
-
-          <div class="form-group-custom mb-3">
-            <label class="form-label-custom" for="setup-password">Master Password (min. 8 characters)</label>
-            <input type="password" id="setup-password" class="input-field-custom" style="padding-left: 1rem;" placeholder="Create a secure master password" minlength="8" required>
-          </div>
-
-          <button type="submit" class="btn-auth-primary-submit" id="btn-setup-submit">
-            <i class="bi bi-shield-lock-fill fs-5"></i>
-            <span>Register Master Super Admin</span>
-          </button>
-        </form>
-      </div>
-
+    <button type="button" class="btn-passkey-biometric" id="btn-biometric-login">
+      <i class="bi bi-fingerprint fs-5"></i>
+      <span>Sign in with Biometrics / Passkey</span>
+    </button>
+    <div id="biometric-status-hint" class="text-center text-muted small mt-2" style="font-size: 0.74rem;">
+      Supports Android Fingerprint, Apple Face/Touch ID, Windows Hello &amp; Security Keys
     </div>
   </div>
 </div>
