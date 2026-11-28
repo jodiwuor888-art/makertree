@@ -42,6 +42,20 @@ public class Sale {
     @Column(name = "payment_method", length = 30)
     private String paymentMethod = "CASH";
 
+    // ---- Fashion Variant details ----
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
+    private FashionVariant variant;
+
+    @Column(name = "variant_size", length = 50)
+    private String variantSize;
+
+    @Column(name = "variant_colour", length = 50)
+    private String variantColour;
+
+    @Column(name = "cost_price", precision = 15, scale = 2)
+    private BigDecimal costPrice;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cashier_id")
     private User cashier;
@@ -145,6 +159,18 @@ public class Sale {
 
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+
+    public FashionVariant getVariant() { return variant; }
+    public void setVariant(FashionVariant variant) { this.variant = variant; }
+
+    public String getVariantSize() { return variantSize; }
+    public void setVariantSize(String variantSize) { this.variantSize = variantSize; }
+
+    public String getVariantColour() { return variantColour; }
+    public void setVariantColour(String variantColour) { this.variantColour = variantColour; }
+
+    public BigDecimal getCostPrice() { return costPrice; }
+    public void setCostPrice(BigDecimal costPrice) { this.costPrice = costPrice; }
 
     public User getCashier() { return cashier; }
     public void setCashier(User cashier) { this.cashier = cashier; }

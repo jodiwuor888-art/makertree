@@ -95,6 +95,16 @@ public class Product {
     @Column(name = "product_approval_status", length = 30)
     private String productApprovalStatus = "APPROVED"; // APPROVED, PENDING, DRAFT
 
+    // ---- Fashion Module Extensions ----
+    @Column(name = "is_fashion_product", nullable = false)
+    private Boolean isFashionProduct = false;
+
+    @Column(name = "model_style", length = 100)
+    private String modelStyle;
+
+    @Column(name = "gender_target", length = 50)
+    private String genderTarget; // MEN, WOMEN, KIDS, UNISEX
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "selected_by")
     private User selectedBy;
@@ -244,4 +254,13 @@ public class Product {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Boolean getIsFashionProduct() { return isFashionProduct; }
+    public void setIsFashionProduct(Boolean fashionProduct) { isFashionProduct = fashionProduct; }
+
+    public String getModelStyle() { return modelStyle; }
+    public void setModelStyle(String modelStyle) { this.modelStyle = modelStyle; }
+
+    public String getGenderTarget() { return genderTarget; }
+    public void setGenderTarget(String genderTarget) { this.genderTarget = genderTarget; }
 }

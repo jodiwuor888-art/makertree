@@ -20,7 +20,10 @@ public class StockMovement {
         CUSTOMER_RETURN,
         DAMAGED,
         EXPIRED,
-        CONDITION_REMOVAL
+        CONDITION_REMOVAL,
+        FASHION_PURCHASE_RECEIPT,
+        FASHION_EXCHANGE_IN,
+        FASHION_EXCHANGE_OUT
     }
 
     @Id
@@ -30,6 +33,16 @@ public class StockMovement {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
+    private FashionVariant variant;
+
+    @Column(name = "variant_size", length = 50)
+    private String variantSize;
+
+    @Column(name = "variant_colour", length = 50)
+    private String variantColour;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "movement_type", nullable = false, length = 30)
@@ -131,4 +144,13 @@ public class StockMovement {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public FashionVariant getVariant() { return variant; }
+    public void setVariant(FashionVariant variant) { this.variant = variant; }
+
+    public String getVariantSize() { return variantSize; }
+    public void setVariantSize(String variantSize) { this.variantSize = variantSize; }
+
+    public String getVariantColour() { return variantColour; }
+    public void setVariantColour(String variantColour) { this.variantColour = variantColour; }
 }
