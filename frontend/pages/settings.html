@@ -369,6 +369,38 @@
           </div>
         </div>
 
+        <!-- Biometric & Fingerprint Security Card -->
+        <div class="app-card mb-4" id="biometric-settings-card">
+          <div class="app-card-header d-flex justify-content-between align-items-center">
+            <div>
+              <h3 class="app-card-title"><i class="bi bi-fingerprint text-emerald"></i> Biometric &amp; Fingerprint Security</h3>
+              <p class="app-card-subtitle">Manage one-touch fingerprint, Windows Hello, and Apple Touch/Face ID login on this device</p>
+            </div>
+            <span class="badge bg-success-subtle text-success border border-success-subtle" id="biometric-badge">FIDO2 WebAuthn</span>
+          </div>
+          <div class="app-card-body">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 p-3 rounded-3 border" style="background: rgba(16, 185, 129, 0.04);">
+              <div class="d-flex align-items-center gap-3">
+                <div class="d-flex align-items-center justify-content-center bg-white rounded-circle shadow-sm border" style="width: 52px; height: 52px;">
+                  <i class="bi bi-fingerprint fs-2 text-emerald"></i>
+                </div>
+                <div>
+                  <h6 class="fw-bold mb-1 text-navy" id="biometric-status-title">Biometric Authentication</h6>
+                  <p class="small text-muted mb-0" id="biometric-status-desc">Checking device biometric sensor...</p>
+                </div>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-danger" id="btn-remove-biometric" style="display: none;">
+                  <i class="bi bi-trash3 me-1"></i> Remove Fingerprint
+                </button>
+                <button type="button" class="btn btn-sm btn-success d-inline-flex align-items-center gap-1.5" id="btn-enroll-biometric" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+                  <i class="bi bi-plus-circle"></i> Register Device Fingerprint
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Database Backup & Restore -->
         <div class="app-card">
           <div class="app-card-header">
@@ -412,6 +444,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../js/api.js"></script>
+<script src="../js/biometric.js"></script>
 <script src="../js/app.js"></script>
 
 <script>
@@ -445,6 +478,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Always load Pinterest status (shows connection state for any authenticated user)
   await loadPinterestStatus();
+
+  // Load Biometric Settings
+  await initBiometricSettings();
 
   // Load staff members if user is admin
   if (window.API.isAdmin()) {
@@ -739,6 +775,88 @@ async function disconnectPinterestAccount() {
       Swal.fire('Action Failed', err.message, 'error');
     }
   }
+}
+
+// Biometric & Fingerprint Security Settings Handler
+async function initBiometricSettings() {
+  const title = document.getElementById('biometric-status-title');
+  const desc = document.getElementById('biometric-status-desc');
+  const btnEnroll = document.getElementById('btn-enroll-biometric');
+  const btnRemove = document.getElementById('btn-remove-biometric');
+  const card = document.getElementById('biometric-settings-card');
+
+  if (!window.BiometricAuth) return;
+
+  const supported = await window.BiometricAuth.isAvailable();
+  if (!supported) {
+    if (desc) desc.textContent = 'Biometric sensor / WebAuthn is not supported or enabled on this browser.';
+    if (btnEnroll) btnEnroll.disabled = true;
+    return;
+  }
+
+  const updateUI = () => {
+    const isEnrolled = window.BiometricAuth.hasEnrolledCredential();
+    const enrolledUser = window.BiometricAuth.getEnrolledUser();
+
+    if (isEnrolled && enrolledUser) {
+      if (title) title.textContent = 'Fingerprint / Biometric Active';
+      if (desc) desc.innerHTML = `Registered on this device for <strong>${enrolledUser.displayName || enrolledUser.username}</strong>. Enabled since ${new Date(enrolledUser.enrolledAt).toLocaleDateString()}.`;
+      if (btnEnroll) btnEnroll.style.display = 'none';
+      if (btnRemove) btnRemove.style.display = 'inline-flex';
+    } else {
+      if (title) title.textContent = 'Biometric Authentication (Not Enrolled)';
+      if (desc) desc.textContent = 'Enable Windows Hello, Android Fingerprint, or Apple Touch/Face ID for instant sign in.';
+      if (btnEnroll) btnEnroll.style.display = 'inline-flex';
+      if (btnRemove) btnRemove.style.display = 'none';
+    }
+  };
+
+  updateUI();
+
+  btnEnroll?.addEventListener('click', async () => {
+    const currentUser = window.API.getCurrentUser();
+    if (!currentUser) {
+      Swal.fire('Sign In Required', 'Please ensure you are signed in before registering biometrics.', 'warning');
+      return;
+    }
+
+    try {
+      btnEnroll.disabled = true;
+      btnEnroll.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Touch Sensor...';
+      const token = window.API.getAuthToken();
+      await window.BiometricAuth.enroll(currentUser.username, token, currentUser.name || currentUser.username);
+      
+      Swal.fire({
+        title: 'Fingerprint Enrolled!',
+        text: 'You can now sign in using your fingerprint or Face ID on this device.',
+        icon: 'success',
+        confirmButtonColor: '#10B981'
+      });
+      updateUI();
+    } catch (err) {
+      Swal.fire('Enrollment Notice', err.message || 'Fingerprint registration was cancelled.', 'warning');
+    } finally {
+      btnEnroll.disabled = false;
+      btnEnroll.innerHTML = '<i class="bi bi-plus-circle"></i> Register Device Fingerprint';
+    }
+  });
+
+  btnRemove?.addEventListener('click', async () => {
+    const confirm = await Swal.fire({
+      title: 'Remove Fingerprint Login?',
+      text: 'You will need to use your password to sign in next time on this device.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#EF4444',
+      confirmButtonText: 'Yes, Remove'
+    });
+
+    if (confirm.isConfirmed) {
+      window.BiometricAuth.removeEnrollment();
+      showToast('Device fingerprint credentials removed.');
+      updateUI();
+    }
+  });
 }
 </script>
 

@@ -141,7 +141,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const user = await window.API.login(username, password);
 
-      if (window.Swal) {
+      // Offer biometric/fingerprint enrollment on this device if supported and not yet registered
+      if (window.BiometricAuth && await window.BiometricAuth.isAvailable() && !window.BiometricAuth.hasEnrolledCredential()) {
+        try {
+          const enrollPrompt = await Swal.fire({
+            title: 'Enable Fingerprint Sign In?',
+            html: `<div class="text-center">
+                     <i class="bi bi-fingerprint text-emerald" style="font-size: 2.5rem;"></i>
+                     <p class="mt-2 mb-0 small text-muted">Use your fingerprint, Face ID, or Windows Hello for instant one-touch login next time on this device.</p>
+                   </div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Enable Now',
+            cancelButtonText: 'Skip for now',
+            confirmButtonColor: '#10B981',
+            cancelButtonColor: '#6B7280'
+          });
+
+          if (enrollPrompt.isConfirmed) {
+            const token = window.API.getAuthToken();
+            await window.BiometricAuth.enroll(user.username, token, user.name || user.username);
+            await Swal.fire({
+              toast: true,
+              position: 'top',
+              icon: 'success',
+              title: 'Fingerprint enabled on this device!',
+              timer: 2000,
+              showConfirmButton: false
+            });
+          }
+        } catch (bErr) {
+          console.warn('Biometric enrollment skipped/failed:', bErr.message);
+        }
+      } else if (window.Swal) {
         await Swal.fire({
           toast: true,
           position: 'top',
@@ -321,6 +352,90 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally {
       submitBtn.disabled = false;
       submitBtn.innerHTML = '<i class="bi bi-shield-check fs-5"></i><span>Register Administrator</span>';
+    }
+  });
+
+  // 4. Biometric / Fingerprint One-Touch Sign In
+  const bioBtn = document.getElementById('btn-biometric-login');
+  const bioContainer = document.getElementById('biometric-login-container');
+  const bioHint = document.getElementById('biometric-status-hint');
+
+  const checkBiometricSupport = async () => {
+    if (!window.BiometricAuth || !(await window.BiometricAuth.isAvailable())) {
+      if (bioContainer) bioContainer.style.display = 'none';
+      return;
+    }
+
+    if (window.BiometricAuth.hasEnrolledCredential()) {
+      const enrolled = window.BiometricAuth.getEnrolledUser();
+      if (bioHint && enrolled) {
+        bioHint.innerHTML = `<span class="text-emerald fw-semibold">Ready:</span> Quick sign in as <strong>${enrolled.displayName || enrolled.username}</strong>`;
+      }
+      if (bioBtn) {
+        bioBtn.innerHTML = '<i class="bi bi-fingerprint fs-5"></i><span>Quick Sign In with Fingerprint</span>';
+      }
+    } else {
+      if (bioHint) {
+        bioHint.textContent = 'Sign in with password once to enroll your fingerprint on this device.';
+      }
+    }
+  };
+
+  checkBiometricSupport();
+
+  bioBtn?.addEventListener('click', async () => {
+    if (!window.BiometricAuth) return;
+
+    if (!window.BiometricAuth.hasEnrolledCredential()) {
+      if (window.Swal) {
+        Swal.fire({
+          title: 'Fingerprint Not Enrolled',
+          html: `<p class="small text-muted mb-0">Please sign in with your username and password first. You will be prompted to enable one-touch Fingerprint login for this device.</p>`,
+          icon: 'info',
+          confirmButtonColor: '#10B981',
+          confirmButtonText: 'Got It'
+        });
+      }
+      return;
+    }
+
+    try {
+      bioBtn.disabled = true;
+      bioBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span><span>Scanning Fingerprint...</span>';
+
+      const enrolled = await window.BiometricAuth.authenticate();
+
+      // Restore session with stored token
+      if (enrolled.token) {
+        window.API.setAuthToken(enrolled.token);
+      }
+
+      if (window.Swal) {
+        await Swal.fire({
+          toast: true,
+          position: 'top',
+          icon: 'success',
+          title: `Fingerprint verified! Welcome back, ${enrolled.displayName || enrolled.username}`,
+          timer: 1500,
+          showConfirmButton: false
+        });
+      }
+
+      window.location.replace('../index.html');
+    } catch (err) {
+      if (window.Swal) {
+        Swal.fire({
+          toast: true,
+          position: 'top',
+          icon: 'warning',
+          title: err.message || 'Fingerprint verification cancelled or failed.',
+          timer: 3500,
+          showConfirmButton: false
+        });
+      }
+    } finally {
+      bioBtn.disabled = false;
+      await checkBiometricSupport();
     }
   });
 });
