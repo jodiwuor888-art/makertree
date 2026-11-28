@@ -1,0 +1,403 @@
+package ke.smartshop.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ke.smartshop.entity.Debt;
+import ke.smartshop.entity.Product;
+import ke.smartshop.entity.Sale;
+import ke.smartshop.repository.DebtRepository;
+import ke.smartshop.repository.ProductRepository;
+import ke.smartshop.repository.SaleRepository;
+import okhttp3.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+
+/**
+ * BusinessAssistantService — AI Business Intelligence Assistant for Shop Admin.
+ * Queries actual database records (sales, inventory velocity, debts, low-stock, zero-movement items)
+ * and generates accurate, grounded financial and managerial responses.
+ */
+@Service
+public class BusinessAssistantService {
+
+    private static final Logger log = LoggerFactory.getLogger(BusinessAssistantService.class);
+
+    private final ProductRepository productRepository;
+    private final SaleRepository saleRepository;
+    private final DebtRepository debtRepository;
+    private final GeminiAIService geminiAIService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Value("${app.ai.gemini.api-key:}")
+    private String apiKey;
+
+    @Value("${app.ai.gemini.base-url}")
+    private String baseUrl;
+
+    @Value("${app.ai.gemini.text-model}")
+    private String textModel;
+
+    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build();
+
+    public BusinessAssistantService(ProductRepository productRepository,
+                                    SaleRepository saleRepository,
+                                    DebtRepository debtRepository,
+                                    GeminiAIService geminiAIService) {
+        this.productRepository = productRepository;
+        this.saleRepository = saleRepository;
+        this.debtRepository = debtRepository;
+        this.geminiAIService = geminiAIService;
+    }
+
+    /**
+     * Answers an admin's business question using live system data.
+     */
+    public Map<String, Object> askAssistant(String question, String adminUsername) {
+        if (question == null || question.trim().isBlank()) {
+            return Map.of("error", "Question is required");
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalDate yesterday = today.minusDays(1);
+        LocalDate startOfWeek = today.minusDays(6); // Last 7 days
+
+        // 1. Gather Live Real-time System Metrics
+        List<Product> allProducts = productRepository.findAll();
+        List<Product> lowStockProducts = productRepository.findLowStockProducts();
+        List<Product> soldOutProducts = productRepository.findByRemainingQuantity(0);
+
+        // Sales data
+        List<Sale> allSales = saleRepository.findByIsReversedFalse();
+        List<Sale> thisWeekSales = allSales.stream()
+                .filter(s -> !s.getCreatedAt().toLocalDate().isBefore(startOfWeek))
+                .collect(Collectors.toList());
+
+        List<Sale> yesterdaySales = allSales.stream()
+                .filter(s -> s.getCreatedAt().toLocalDate().isEqual(yesterday))
+                .collect(Collectors.toList());
+
+        BigDecimal yesterdayTotal = yesterdaySales.stream()
+                .map(Sale::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        List<Sale> todaySales = allSales.stream()
+                .filter(s -> s.getCreatedAt().toLocalDate().isEqual(today))
+                .collect(Collectors.toList());
+
+        BigDecimal todayTotal = todaySales.stream()
+                .map(Sale::getTotalAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Best sellers this week (by quantity sold)
+        Map<Long, Integer> qtyPerProductThisWeek = new HashMap<>();
+        Map<Long, BigDecimal> revenuePerProductThisWeek = new HashMap<>();
+        Map<Long, String> productNames = new HashMap<>();
+
+        for (Sale s : thisWeekSales) {
+            if (s.getProduct() != null) {
+                Long pid = s.getProduct().getId();
+                qtyPerProductThisWeek.put(pid, qtyPerProductThisWeek.getOrDefault(pid, 0) + s.getQuantitySold());
+                revenuePerProductThisWeek.put(pid, revenuePerProductThisWeek.getOrDefault(pid, BigDecimal.ZERO).add(s.getTotalAmount()));
+                productNames.put(pid, s.getProduct().getName());
+            }
+        }
+
+        List<Map<String, Object>> bestSellersWeek = qtyPerProductThisWeek.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                .limit(5)
+                .map(e -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("productId", e.getKey());
+                    m.put("productName", productNames.get(e.getKey()));
+                    m.put("unitsSold", e.getValue());
+                    m.put("totalRevenue", revenuePerProductThisWeek.get(e.getKey()));
+                    return m;
+                })
+                .collect(Collectors.toList());
+
+        // Products that haven't sold recently (in last 14 days or never)
+        LocalDate fourteenDaysAgo = today.minusDays(14);
+        Set<Long> soldRecentlyProductIds = allSales.stream()
+                .filter(s -> !s.getCreatedAt().toLocalDate().isBefore(fourteenDaysAgo))
+                .filter(s -> s.getProduct() != null)
+                .map(s -> s.getProduct().getId())
+                .collect(Collectors.toSet());
+
+        List<Map<String, Object>> slowMovingProducts = allProducts.stream()
+                .filter(p -> !soldRecentlyProductIds.contains(p.getId()) && (p.getRemainingQuantity() != null && p.getRemainingQuantity() > 0))
+                .limit(7)
+                .map(p -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", p.getId());
+                    m.put("name", p.getName());
+                    m.put("remainingQuantity", p.getRemainingQuantity());
+                    m.put("unitPrice", p.getUnitPrice());
+                    m.put("category", p.getCategory());
+                    return m;
+                })
+                .collect(Collectors.toList());
+
+        // Debt data
+        BigDecimal totalOutstandingDebt = debtRepository.getTotalOutstandingBalance();
+        if (totalOutstandingDebt == null) totalOutstandingDebt = BigDecimal.ZERO;
+        long activeDebtorsCount = debtRepository.countActiveDebtors();
+        List<Debt> overdueDebts = debtRepository.findOverdueDebts(today);
+
+        // Total inventory valuation
+        BigDecimal totalStockValue = allProducts.stream()
+                .map(Product::getTotalRemainingValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        int totalUnitsInStock = allProducts.stream()
+                .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
+                .sum();
+
+        // 2. Build Deterministic Fast Fallback Answer (in case AI key is missing or offline)
+        String fallbackAnswer = generateHeuristicAnswer(
+                question, today, yesterday, totalUnitsInStock, totalStockValue,
+                todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
+                soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
+                overdueDebts, slowMovingProducts
+        );
+
+        // 3. If Gemini AI is enabled and key is present, generate natural response enriched with data
+        String aiAnswer = null;
+        if (geminiAIService.isAiEnabled() && apiKey != null && !apiKey.isBlank()) {
+            aiAnswer = callGeminiAssistant(
+                    question, today, yesterday, totalUnitsInStock, totalStockValue,
+                    todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
+                    soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
+                    overdueDebts, slowMovingProducts, fallbackAnswer
+            );
+        }
+
+        String finalAnswer = (aiAnswer != null && !aiAnswer.isBlank()) ? aiAnswer : fallbackAnswer;
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("question", question);
+        result.put("answer", finalAnswer);
+        result.put("generatedAt", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        result.put("dataGrounded", true);
+        result.put("quickMetrics", Map.of(
+                "todaySalesKSh", todayTotal,
+                "yesterdaySalesKSh", yesterdayTotal,
+                "totalOutstandingDebtKSh", totalOutstandingDebt,
+                "lowStockCount", lowStockProducts.size(),
+                "totalStockValueKSh", totalStockValue
+        ));
+
+        return result;
+    }
+
+    private String generateHeuristicAnswer(
+            String q, LocalDate today, LocalDate yesterday,
+            int totalUnits, BigDecimal stockValue,
+            BigDecimal todayTotal, BigDecimal yesterdayTotal,
+            List<Map<String, Object>> bestSellers,
+            List<Product> lowStock, List<Product> soldOut,
+            BigDecimal totalDebt, long debtorsCount,
+            List<Debt> overdueDebts,
+            List<Map<String, Object>> slowMoving) {
+
+        String lower = q.toLowerCase();
+
+        // Question: Which products sold most this week / best sellers?
+        if (lower.contains("sold most") || lower.contains("best sell") || lower.contains("top sell") || lower.contains("popular")) {
+            if (bestSellers.isEmpty()) {
+                return "No sales transactions have been recorded in the past 7 days yet. Once cashiers record sales at POS, your top sellers will appear here.";
+            }
+            StringBuilder sb = new StringBuilder("Here are the top-selling products for the past 7 days:\n\n");
+            int rank = 1;
+            for (Map<String, Object> item : bestSellers) {
+                sb.append(String.format("%d. **%s**: %d units sold (Revenue: KSh %s)\n",
+                        rank++, item.get("productName"), item.get("unitsSold"), item.get("totalRevenue")));
+            }
+            return sb.toString();
+        }
+
+        // Question: Which items are running low / low stock?
+        if (lower.contains("low") || lower.contains("run out") || lower.contains("threshold") || lower.contains("deplet")) {
+            if (lowStock.isEmpty() && soldOut.isEmpty()) {
+                return "Good news! All catalogue items are currently above their minimum threshold. No products are running critically low right now.";
+            }
+            StringBuilder sb = new StringBuilder();
+            if (!lowStock.isEmpty()) {
+                sb.append(String.format("You have **%d product(s) running low on stock**:\n\n", lowStock.size()));
+                for (Product p : lowStock) {
+                    sb.append(String.format("- **%s**: Only **%d unit(s) remaining** (Minimum threshold: %d)\n",
+                            p.getName(), p.getRemainingQuantity(), p.getMinStockThreshold()));
+                }
+            }
+            if (!soldOut.isEmpty()) {
+                sb.append(String.format("\nAdditionally, **%d product(s) are completely sold out (0 units)**:\n", soldOut.size()));
+                for (Product p : soldOut) {
+                    sb.append(String.format("- **%s** (0 remaining)\n", p.getName()));
+                }
+            }
+            sb.append("\nTip: You can replenish units directly from the **My Stock** page by clicking the `+Units` icon.");
+            return sb.toString();
+        }
+
+        // Question: How much debt is still outstanding?
+        if (lower.contains("debt") || lower.contains("owe") || lower.contains("credit") || lower.contains("madeni")) {
+            BigDecimal overdueAmt = overdueDebts.stream()
+                    .map(Debt::getRemainingBalance)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            return String.format(
+                    "Total outstanding debt owed to your business is **KSh %s** across **%d active debtor(s)**.\n\n" +
+                    "- **Overdue Balances**: %d debt record(s) totaling **KSh %s** have passed their repayment due date.\n" +
+                    "- You can manage customer debtors, issue payment receipts, and send reminder statements on the **Debt Management** page.",
+                    totalDebt.toPlainString(), debtorsCount, overdueDebts.size(), overdueAmt.toPlainString()
+            );
+        }
+
+        // Question: Which products have not sold recently / slow moving?
+        if (lower.contains("not sold") || lower.contains("slow") || lower.contains("idle") || lower.contains("dormant") || lower.contains("stagnant")) {
+            if (slowMoving.isEmpty()) {
+                return "All products in your catalogue with remaining stock have recorded sales in the last 14 days, or you have no excess idle stock.";
+            }
+            StringBuilder sb = new StringBuilder("Here are products with remaining stock that **have not recorded any sales in the last 14 days**:\n\n");
+            for (Map<String, Object> p : slowMoving) {
+                sb.append(String.format("- **%s** (%s): %d units currently idle (Selling price: KSh %s)\n",
+                        p.get("name"), p.get("category"), p.get("remainingQuantity"), p.get("unitPrice")));
+            }
+            sb.append("\nRecommendation: Consider running a promotional discount or bundling these items with fast-moving staples.");
+            return sb.toString();
+        }
+
+        // Question: What were my total sales yesterday?
+        if (lower.contains("yesterday")) {
+            return String.format(
+                    "Total verified sales recorded yesterday (%s) were **KSh %s**.\n" +
+                    "For comparison, today's sales currently stand at **KSh %s**.",
+                    yesterday.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")),
+                    yesterdayTotal.toPlainString(),
+                    todayTotal.toPlainString()
+            );
+        }
+
+        // Question: Total sales today / revenue?
+        if (lower.contains("today") || lower.contains("revenue") || lower.contains("sales")) {
+            return String.format(
+                    "Today's total sales currently amount to **KSh %s**.\n" +
+                    "Total current shop stock valuation is **KSh %s** across **%d units** in inventory.",
+                    todayTotal.toPlainString(), stockValue.toPlainString(), totalUnits
+            );
+        }
+
+        // General shop health summary
+        return String.format(
+                "Here is your current shop business summary as of today (%s):\n\n" +
+                "- **Today's Sales**: KSh %s\n" +
+                "- **Yesterday's Sales**: KSh %s\n" +
+                "- **Total Shop Stock Value**: KSh %s (%d units across %d products)\n" +
+                "- **Outstanding Customer Debt**: KSh %s (%d active debtors)\n" +
+                "- **Low Stock Alert**: %d item(s) running low, %d item(s) sold out\n\n" +
+                "You can ask me specific questions like: *'Which products sold most this week?'*, *'Which items are running low?'*, *'How much debt is still outstanding?'*, or *'What were my total sales yesterday?'*.",
+                today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")),
+                todayTotal.toPlainString(), yesterdayTotal.toPlainString(),
+                stockValue.toPlainString(), totalUnits, (lowStock.size() + soldOut.size()),
+                totalDebt.toPlainString(), debtorsCount, lowStock.size(), soldOut.size()
+        );
+    }
+
+    private String callGeminiAssistant(
+            String question, LocalDate today, LocalDate yesterday,
+            int totalUnits, BigDecimal stockValue,
+            BigDecimal todayTotal, BigDecimal yesterdayTotal,
+            List<Map<String, Object>> bestSellers,
+            List<Product> lowStock, List<Product> soldOut,
+            BigDecimal totalDebt, long debtorsCount,
+            List<Debt> overdueDebts,
+            List<Map<String, Object>> slowMoving,
+            String heuristicFallback) {
+
+        try {
+            String url = baseUrl + "/models/" + textModel + ":generateContent?key=" + apiKey;
+
+            String prompt = String.format("""
+                You are the AI Business Assistant for a Kenyan retail shop/duka/supermarket management system.
+                The shop administrator has asked: "%s"
+                
+                Use ONLY the following factual, real-time verified data from the database to formulate your response:
+                - Date Today: %s
+                - Date Yesterday: %s
+                - Today's Total Sales: KSh %s
+                - Yesterday's Total Sales: KSh %s
+                - Total Remaining Inventory: %d units across catalogue
+                - Total Shop Inventory Valuation: KSh %s
+                - Products Running Low: %s
+                - Products Sold Out (0 stock): %s
+                - Top Selling Products This Week: %s
+                - Slow Moving Products (0 sales in last 14 days): %s
+                - Total Outstanding Debt: KSh %s across %d active debtors
+                - Overdue Debts Count: %d
+                
+                Guidelines:
+                1. Answer directly and concisely with clear bullet points where appropriate.
+                2. Use Kenyan Shillings (KSh) currency format.
+                3. Ground all answers strictly in the provided data. Do not invent products or numbers.
+                4. Offer a short, practical business insight or recommendation at the end if relevant.
+                """,
+                question,
+                today,
+                yesterday,
+                todayTotal,
+                yesterdayTotal,
+                totalUnits,
+                stockValue,
+                lowStock.stream().map(p -> p.getName() + " (" + p.getRemainingQuantity() + " left, min: " + p.getMinStockThreshold() + ")").collect(Collectors.joining(", ")),
+                soldOut.stream().map(Product::getName).collect(Collectors.joining(", ")),
+                bestSellers.toString(),
+                slowMoving.toString(),
+                totalDebt,
+                debtorsCount,
+                overdueDebts.size()
+            );
+
+            String requestBody = objectMapper.writeValueAsString(Map.of(
+                    "contents", List.of(Map.of(
+                            "parts", List.of(Map.of("text", prompt))
+                    )),
+                    "generationConfig", Map.of(
+                            "temperature", 0.3,
+                            "maxOutputTokens", 600
+                    )
+            ));
+
+            Request request = new Request.Builder()
+                    .url(url)
+                    .post(RequestBody.create(requestBody, MediaType.parse("application/json")))
+                    .build();
+
+            try (Response response = httpClient.newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    log.warn("Gemini Assistant API returned code {}", response.code());
+                    return heuristicFallback;
+                }
+                String body = response.body().string();
+                JsonNode root = objectMapper.readTree(body);
+                String text = root.path("candidates").get(0).path("content").path("parts").get(0).path("text").asText();
+                return (text != null && !text.isBlank()) ? text.trim() : heuristicFallback;
+            }
+        } catch (Exception e) {
+            log.error("Error invoking Gemini AI for business assistant: {}", e.getMessage());
+            return heuristicFallback;
+        }
+    }
+}

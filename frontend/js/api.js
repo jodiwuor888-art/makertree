@@ -1373,6 +1373,81 @@ class ApiService {
   }
 
   // =========================================================================
+  // AI BUSINESS ASSISTANT (ADMIN ADVISORY)
+  // =========================================================================
+
+  async askBusinessAssistant(question) {
+    this.assertAdmin('consult AI Business Assistant');
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/ai/ask-assistant`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({ question })
+        });
+        if (res.ok) {
+          return await res.json();
+        }
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || 'AI assistant request failed');
+      } catch (err) {
+        console.warn('Backend AI assistant offline or failed, calculating local intelligence:', err);
+      }
+    }
+
+    // Local intelligence fallback using offline local database
+    const products = await this.getProducts();
+    const sales = await this.getSales({ includeReversed: false });
+    const debts = (await this.getDebts?.()) || [];
+    const qLower = question.toLowerCase();
+
+    const lowStock = products.filter(p => p.remainingQuantity > 0 && p.remainingQuantity <= (p.minStockThreshold || 5));
+    const soldOut = products.filter(p => !p.remainingQuantity || p.remainingQuantity === 0);
+    const totalStockVal = products.reduce((acc, p) => acc + (p.unitPrice * (p.remainingQuantity || 0)), 0);
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const yesterdayDate = new Date();
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterdayStr = yesterdayDate.toISOString().slice(0, 10);
+
+    const todaySales = sales.filter(s => (s.createdAt || '').startsWith(todayStr));
+    const yesterdaySales = sales.filter(s => (s.createdAt || '').startsWith(yesterdayStr));
+    const todayTotal = todaySales.reduce((acc, s) => acc + (s.totalAmount || 0), 0);
+    const yesterdayTotal = yesterdaySales.reduce((acc, s) => acc + (s.totalAmount || 0), 0);
+
+    let answer = `Here is your shop data overview:\n- Today Sales: KSh ${todayTotal.toLocaleString()}\n- Yesterday Sales: KSh ${yesterdayTotal.toLocaleString()}\n- Stock Value: KSh ${totalStockVal.toLocaleString()}`;
+
+    if (qLower.includes('yesterday')) {
+      answer = `Total verified sales recorded yesterday were **KSh ${yesterdayTotal.toLocaleString()}** (${yesterdaySales.length} receipt transactions).`;
+    } else if (qLower.includes('debt') || qLower.includes('owe') || qLower.includes('credit')) {
+      const totalDebt = debts.reduce((acc, d) => acc + (d.remainingBalance || 0), 0);
+      answer = `Total outstanding debt is **KSh ${totalDebt.toLocaleString()}** across ${debts.length} active credit record(s).`;
+    } else if (qLower.includes('low') || qLower.includes('run out')) {
+      if (lowStock.length === 0 && soldOut.length === 0) {
+        answer = 'All inventory items are currently well-stocked above minimum thresholds.';
+      } else {
+        answer = `You have **${lowStock.length} items running low** and **${soldOut.length} items sold out**:\n` +
+          lowStock.map(p => `- **${p.name}**: ${p.remainingQuantity} remaining (Min: ${p.minStockThreshold})`).join('\n');
+      }
+    } else if (qLower.includes('sold most') || qLower.includes('best sell') || qLower.includes('popular')) {
+      const countMap = {};
+      sales.forEach(s => {
+        countMap[s.productName] = (countMap[s.productName] || 0) + (s.quantitySold || 1);
+      });
+      const top = Object.entries(countMap).sort((a,b) => b[1] - a[1]).slice(0, 5);
+      answer = top.length ? 'Top products sold:\n' + top.map((t, i) => `${i+1}. **${t[0]}**: ${t[1]} units`).join('\n') : 'No sales recorded yet.';
+    }
+
+    return {
+      question,
+      answer,
+      dataGrounded: true,
+      generatedAt: new Date().toLocaleTimeString()
+    };
+  }
+
+  // =========================================================================
   // INTERNAL STORAGE HELPERS
   // =========================================================================
 

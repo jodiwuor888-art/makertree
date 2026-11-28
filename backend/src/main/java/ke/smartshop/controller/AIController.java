@@ -2,11 +2,13 @@ package ke.smartshop.controller;
 
 import ke.smartshop.entity.Product;
 import ke.smartshop.repository.ProductRepository;
+import ke.smartshop.service.BusinessAssistantService;
 import ke.smartshop.service.ExternalProductImageService;
 import ke.smartshop.service.GeminiAIService;
 import ke.smartshop.service.ProductSimilarityService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -19,15 +21,36 @@ public class AIController {
     private final ExternalProductImageService externalImageService;
     private final ProductRepository productRepository;
     private final ProductSimilarityService similarityService;
+    private final BusinessAssistantService businessAssistantService;
 
     public AIController(GeminiAIService geminiService,
                         ExternalProductImageService externalImageService,
                         ProductRepository productRepository,
-                        ProductSimilarityService similarityService) {
+                        ProductSimilarityService similarityService,
+                        BusinessAssistantService businessAssistantService) {
         this.geminiService = geminiService;
         this.externalImageService = externalImageService;
         this.productRepository = productRepository;
         this.similarityService = similarityService;
+        this.businessAssistantService = businessAssistantService;
+    }
+
+    // =========================================================================
+    // POST /api/ai/ask-assistant (Authorized Admin AI Business Intelligence)
+    // =========================================================================
+    @PostMapping("/ask-assistant")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> askAssistant(
+            @RequestBody Map<String, String> body,
+            Authentication auth) {
+        String question = body.get("question");
+        if (question == null || question.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Question is required"));
+        }
+
+        String adminUser = (auth != null && auth.getName() != null) ? auth.getName() : "ADMIN";
+        Map<String, Object> response = businessAssistantService.askAssistant(question.trim(), adminUser);
+        return ResponseEntity.ok(response);
     }
 
     // =========================================================================
