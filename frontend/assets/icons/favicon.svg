@@ -1,21 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!--
+  MAMA VELMA SMART SHOP — Browser Tab Favicon
+  Design: MV monogram on deep navy rounded square, emerald-green accent,
+          upward trend-line detail. Rendered as pure paths — no font dependency.
+  Sizes: Scales cleanly from 16×16 (tab) to 512×512 (PWA splash).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="geometricPrecision">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#14213D" />
-      <stop offset="100%" stop-color="#10B981" />
+
+    <!-- Background: deep navy → electric blue diagonal -->
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#0A1628"/>
+      <stop offset="60%"  stop-color="#12235A"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
     </linearGradient>
+
+    <!-- Emerald green for accent stripe + chart bars -->
+    <linearGradient id="green" x1="0" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#047857"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+
+    <!-- White-to-sky gradient for letterform fill -->
+    <linearGradient id="letter" x1="0" y1="8" x2="0" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+
+    <!-- Soft blue shadow for depth -->
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.3"/>
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#1D4ED8" flood-opacity="0.5"/>
     </filter>
+
+    <!-- clip to rounded square -->
+    <clipPath id="clip">
+      <rect width="64" height="64" rx="14" ry="14"/>
+    </clipPath>
+
   </defs>
-  <!-- Background Rounded Shield -->
-  <rect width="64" height="64" rx="16" fill="url(#grad)" filter="url(#shadow)" />
-  <!-- Store Front / Retail POS Icon -->
-  <path d="M14 26 L18 16 L46 16 L50 26 Z" fill="#FFFFFF" fill-opacity="0.95" />
-  <path d="M12 26 L52 26 L50 48 C50 49.1 49.1 50 48 50 L16 50 C14.9 50 14 49.1 14 48 Z" fill="#FFFFFF" />
-  <!-- Door / Register Window -->
-  <rect x="26" y="32" width="12" height="18" rx="2" fill="#14213D" />
-  <!-- Emerald Verification Accent -->
-  <circle cx="48" cy="18" r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2" />
-  <path d="M45.5 18 L47.5 20 L50.5 16.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+
+  <!-- ═══════════════════════════════════════
+       LAYER 1 — Background
+  ════════════════════════════════════════ -->
+  <rect width="64" height="64" rx="14" ry="14" fill="url(#bg)" filter="url(#shadow)"/>
+
+  <!-- Subtle radial highlight top-left (glass-like sheen) -->
+  <ellipse cx="16" cy="10" rx="28" ry="16"
+           fill="#FFFFFF" fill-opacity="0.07" clip-path="url(#clip)"/>
+
+  <!-- ═══════════════════════════════════════
+       LAYER 2 — Emerald accent stripe bottom
+  ════════════════════════════════════════ -->
+  <rect x="0" y="53" width="64" height="11"
+        fill="url(#green)" clip-path="url(#clip)"/>
+
+  <!-- thin white rim above stripe -->
+  <line x1="0" y1="53" x2="64" y2="53"
+        stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="0.75"
+        clip-path="url(#clip)"/>
+
+  <!-- ═══════════════════════════════════════
+       LAYER 3 — Upward trend chart bars
+       (simple column bars + rising line)
+  ════════════════════════════════════════ -->
+  <!-- bar 1 (shortest) -->
+  <rect x="10" y="43" width="5" height="8" rx="1.5"
+        fill="#10B981" fill-opacity="0.80" clip-path="url(#clip)"/>
+  <!-- bar 2 -->
+  <rect x="18" y="38" width="5" height="13" rx="1.5"
+        fill="#10B981" fill-opacity="0.90" clip-path="url(#clip)"/>
+  <!-- bar 3 (tallest) -->
+  <rect x="26" y="34" width="5" height="17" rx="1.5"
+        fill="#10B981" fill-opacity="1" clip-path="url(#clip)"/>
+
+  <!-- rising trend line + dots -->
+  <polyline points="12.5,43 20.5,38 28.5,34 38,29 48,24"
+            fill="none" stroke="#38BDF8" stroke-width="1.6"
+            stroke-linecap="round" stroke-linejoin="round"
+            clip-path="url(#clip)"/>
+  <circle cx="38" cy="29" r="2" fill="#38BDF8" clip-path="url(#clip)"/>
+  <circle cx="48" cy="24" r="2.5" fill="#FFFFFF" clip-path="url(#clip)"/>
+
+  <!-- ═══════════════════════════════════════
+       LAYER 4 — "MV" Monogram (pure paths, no font)
+       Built on a 64×64 grid. Baseline ~y=48, cap-height ~y=10.
+
+       M:  two vertical strokes + a centre chevron pointing down
+       V:  two diagonal strokes meeting at a sharp bottom point
+       Kerning gap between M and V is narrow so they read as one unit.
+  ════════════════════════════════════════ -->
+
+  <!-- ── M letter ── -->
+  <!-- Left stem of M -->
+  <rect x="5.5" y="10" width="4.5" height="34" rx="1.5" fill="url(#letter)"/>
+  <!-- Right stem of M -->
+  <rect x="22" y="10" width="4.5" height="34" rx="1.5" fill="url(#letter)"/>
+  <!-- Left diagonal of M (top-left → centre-bottom) -->
+  <polygon points="5.5,10 10,10 18,27 13.5,27" fill="url(#letter)"/>
+  <!-- Right diagonal of M (top-right → centre-bottom) -->
+  <polygon points="26.5,10 22,10 18,27 22.5,27" fill="url(#letter)"/>
+
+  <!-- ── V letter ── -->
+  <!-- Left stroke of V (top-left → tip) -->
+  <polygon points="33,10 37.5,10 46.5,44 42,44" fill="url(#letter)"/>
+  <!-- Right stroke of V (top-right → tip) -->
+  <polygon points="58.5,10 54,10 46.5,44 51,44" fill="url(#letter)"/>
+
+  <!-- ═══════════════════════════════════════
+       LAYER 5 — Emerald verified badge (top-right corner)
+  ════════════════════════════════════════ -->
+  <!-- Badge circle with dark ring -->
+  <circle cx="52" cy="12" r="9" fill="#0A1628" clip-path="url(#clip)"/>
+  <circle cx="52" cy="12" r="8" fill="#10B981" clip-path="url(#clip)"/>
+  <!-- Checkmark tick — adjusted to sit inside 8px circle -->
+  <polyline points="48.5,12.2 51.3,15 55.8,8.5"
+            fill="none" stroke="#FFFFFF" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"
+            clip-path="url(#clip)"/>
+
 </svg>

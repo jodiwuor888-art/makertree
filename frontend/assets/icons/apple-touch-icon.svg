@@ -1,0 +1,60 @@
+<!--
+  MAMA VELMA SMART SHOP — Apple Touch Icon / PWA Icon
+  180×180 optimised version: larger padding, bolder letterform,
+  no chart detail (too small at mobile icon size), cleaner shapes.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" shape-rendering="geometricPrecision">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#0A1628"/>
+      <stop offset="55%"  stop-color="#12235A"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#047857"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="letter" x1="0" y1="20" x2="0" y2="130" gradientUnits="userSpaceOnUse">
+      <stop offset="0%"   stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect width="180" height="180" rx="40" ry="40"/>
+    </clipPath>
+  </defs>
+
+  <!-- Background -->
+  <rect width="180" height="180" rx="40" ry="40" fill="url(#bg)"/>
+
+  <!-- Subtle sheen top-left -->
+  <ellipse cx="50" cy="30" rx="80" ry="45" fill="#FFFFFF" fill-opacity="0.07" clip-path="url(#clip)"/>
+
+  <!-- Bottom emerald stripe -->
+  <rect x="0" y="145" width="180" height="35" fill="url(#green)" clip-path="url(#clip)"/>
+  <line x1="0" y1="145" x2="180" y2="145" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2" clip-path="url(#clip)"/>
+
+  <!-- M letter paths (scaled ~3× from 64px version) -->
+  <!-- Left stem -->
+  <rect x="16" y="28" width="13" height="96" rx="4" fill="url(#letter)"/>
+  <!-- Right stem -->
+  <rect x="62" y="28" width="13" height="96" rx="4" fill="url(#letter)"/>
+  <!-- Left chevron diagonal -->
+  <polygon points="16,28 29,28 52,76 39,76" fill="url(#letter)"/>
+  <!-- Right chevron diagonal -->
+  <polygon points="75,28 62,28 52,76 65,76" fill="url(#letter)"/>
+
+  <!-- V letter paths -->
+  <!-- Left stroke -->
+  <polygon points="93,28 106,28 131,124 118,124" fill="url(#letter)"/>
+  <!-- Right stroke -->
+  <polygon points="164,28 151,28 131,124 144,124" fill="url(#letter)"/>
+
+  <!-- Emerald checkmark badge (top-right) -->
+  <circle cx="148" cy="36" r="26" fill="#0A1628" clip-path="url(#clip)"/>
+  <circle cx="148" cy="36" r="23" fill="#10B981" clip-path="url(#clip)"/>
+  <!-- Tick -->
+  <polyline points="137,36 145,44 160,24"
+            fill="none" stroke="#FFFFFF" stroke-width="5.5"
+            stroke-linecap="round" stroke-linejoin="round"
+            clip-path="url(#clip)"/>
+</svg>
