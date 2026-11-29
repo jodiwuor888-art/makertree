@@ -185,6 +185,7 @@ function renderSalesView() {
         </td>
         <td class="text-center">
           <span class="badge bg-light text-dark border px-2 py-1">${s.quantitySold}</span>
+          ${s.unitName ? `<div class="small text-muted mt-1" style="font-size:0.72rem;">${typeof escapeHtml === 'function' ? escapeHtml(s.unitName) : s.unitName}</div>` : ''}
         </td>
         <td class="align-number text-secondary fw-semibold">
           ${formatCurrency(s.unitPrice, true)}

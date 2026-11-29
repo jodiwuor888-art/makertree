@@ -151,6 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
   imageInput?.addEventListener('input', updateLivePreview);
 
   updateLivePreview();
+  initFashionSellingUnitsManager();
 
   // Form Submission
   form?.addEventListener('submit', async (e) => {
@@ -232,7 +233,9 @@ document.addEventListener('DOMContentLoaded', () => {
       imageApproved: finalImageApproved,
       imageBase64: imgData?.base64 || null,
       isFashion: true,
-      isFashionProduct: true
+      isFashionProduct: true,
+      baseUnit: document.getElementById('fashion-base-unit')?.value || 'Piece',
+      sellingUnits: getFashionSellingUnitsPayload()
     };
 
     const submitBtn = document.getElementById('btn-save-fashion');
@@ -359,4 +362,148 @@ function handleFashionPhotoUpload(input) {
     }
   };
   reader.readAsDataURL(file);
+}
+
+// ============================================================
+// FASHION MULTIPLE SELLING UNITS & PACK PRICING CONTROLLER
+// ============================================================
+let customFashionSellingUnits = [];
+
+function initFashionSellingUnitsManager() {
+  const tbody = document.getElementById('selling-units-tbody');
+  const addBtn = document.getElementById('btn-add-unit-row');
+  const baseUnitSelect = document.getElementById('fashion-base-unit');
+  const priceInput = document.getElementById('fashion-sell-price');
+
+  function renderRows() {
+    if (!tbody) return;
+    const baseUnit = baseUnitSelect ? baseUnitSelect.value : 'Piece';
+    const basePrice = parseFloat(priceInput ? priceInput.value : 0) || 0;
+    const baseLabel = document.getElementById('base-unit-label');
+    if (baseLabel) baseLabel.textContent = `${baseUnit}s`;
+
+    let html = `
+      <tr class="table-light">
+        <td>
+          <div class="fw-semibold text-dark">Single ${escapeHtml(baseUnit)} <span class="badge bg-primary bg-opacity-10 text-primary ms-1">Base Unit</span></div>
+        </td>
+        <td>
+          <input type="number" class="form-control form-control-sm" value="1" disabled readonly>
+        </td>
+        <td>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light">KSh</span>
+            <input type="number" class="form-control form-control-sm fw-bold" id="base-unit-row-price" value="${basePrice}" disabled readonly>
+          </div>
+        </td>
+        <td class="text-center text-muted small">—</td>
+      </tr>
+    `;
+
+    customFashionSellingUnits.forEach((unit, idx) => {
+      html += `
+        <tr>
+          <td>
+            <input type="text" class="form-control form-control-sm unit-name-input" data-idx="${idx}" value="${escapeHtml(unit.unitName)}" placeholder="e.g. Pack of 3, Half Dozen, Bale (50 pcs)">
+          </td>
+          <td>
+            <div class="input-group input-group-sm">
+              <input type="number" step="any" min="0.001" class="form-control form-control-sm unit-factor-input" data-idx="${idx}" value="${unit.conversionFactor}" placeholder="e.g. 3">
+              <span class="input-group-text bg-light small">${escapeHtml(baseUnit)}s</span>
+            </div>
+          </td>
+          <td>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-light">KSh</span>
+              <input type="number" step="any" min="0" class="form-control form-control-sm unit-price-input fw-bold" data-idx="${idx}" value="${unit.sellingPrice}" placeholder="e.g. 4800">
+            </div>
+          </td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-unit" data-idx="${idx}" title="Remove this pack option">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = html;
+
+    // Attach row events
+    tbody.querySelectorAll('.unit-name-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customFashionSellingUnits[i]) customFashionSellingUnits[i].unitName = e.target.value;
+      });
+    });
+    tbody.querySelectorAll('.unit-factor-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customFashionSellingUnits[i]) customFashionSellingUnits[i].conversionFactor = parseFloat(e.target.value) || 1;
+      });
+    });
+    tbody.querySelectorAll('.unit-price-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customFashionSellingUnits[i]) customFashionSellingUnits[i].sellingPrice = parseFloat(e.target.value) || 0;
+      });
+    });
+    tbody.querySelectorAll('.btn-del-unit').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const i = parseInt(e.currentTarget.dataset.idx, 10);
+        customFashionSellingUnits.splice(i, 1);
+        renderRows();
+      });
+    });
+  }
+
+  addBtn?.addEventListener('click', () => {
+    const baseUnit = baseUnitSelect ? baseUnitSelect.value : 'Piece';
+    const basePrice = parseFloat(priceInput ? priceInput.value : 0) || 0;
+    const isFirst = customFashionSellingUnits.length === 0;
+    const factor = isFirst ? 3 : 12;
+    const discount = isFirst ? 0.95 : 0.90;
+    customFashionSellingUnits.push({
+      unitName: isFirst ? `Pack of 3 (${baseUnit}s)` : `Dozen (12 ${baseUnit}s)`,
+      conversionFactor: factor,
+      sellingPrice: (basePrice * factor * discount).toFixed(0),
+      isBaseUnit: false
+    });
+    renderRows();
+  });
+
+  baseUnitSelect?.addEventListener('change', renderRows);
+  priceInput?.addEventListener('input', () => {
+    const basePriceInput = document.getElementById('base-unit-row-price');
+    if (basePriceInput) basePriceInput.value = priceInput.value;
+  });
+
+  renderRows();
+}
+
+function getFashionSellingUnitsPayload() {
+  const baseUnit = document.getElementById('fashion-base-unit')?.value || 'Piece';
+  const basePrice = parseFloat(document.getElementById('fashion-sell-price')?.value || 0) || 0;
+
+  const result = [
+    {
+      unitName: `Single ${baseUnit}`,
+      conversionFactor: 1.0,
+      sellingPrice: basePrice,
+      isBaseUnit: true
+    }
+  ];
+
+  customFashionSellingUnits.forEach(u => {
+    if (u.unitName && u.unitName.trim()) {
+      result.push({
+        unitName: u.unitName.trim(),
+        conversionFactor: Number(u.conversionFactor) || 1.0,
+        sellingPrice: Number(u.sellingPrice) || basePrice,
+        isBaseUnit: false
+      });
+    }
+  });
+
+  return result;
 }

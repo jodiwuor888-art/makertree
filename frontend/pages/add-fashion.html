@@ -366,7 +366,7 @@
                       <div class="form-feedback-invalid d-none" id="sell-feedback">Enter selling price > 0.</div>
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                       <label class="form-label-custom" for="fashion-quantity">
                         Initial Quantity <span class="text-danger">*</span>
                       </label>
@@ -374,10 +374,55 @@
                         <span class="input-group-text bg-light"><i class="bi bi-layers text-muted"></i></span>
                         <input type="number" id="fashion-quantity" class="form-control form-control-custom fw-bold fs-5"
                           placeholder="10" min="1" step="1" value="10" required>
-                        <span class="input-group-text bg-light text-muted">Pieces</span>
                       </div>
-                      <div class="form-feedback-invalid d-none" id="qty-feedback">Enter at least 1 piece.</div>
+                      <div class="form-feedback-invalid d-none" id="qty-feedback">Enter at least 1 unit.</div>
                     </div>
+
+                    <div class="col-md-3">
+                      <label class="form-label-custom" for="fashion-base-unit">
+                        Base Stock Unit <span class="text-danger">*</span>
+                      </label>
+                      <select id="fashion-base-unit" class="form-select form-control-custom fw-semibold">
+                        <option value="Piece" selected>Piece(s) / Pcs</option>
+                        <option value="Pair">Pair(s) (Shoes/Socks)</option>
+                        <option value="Set">Set(s) / Suits</option>
+                        <option value="Bundle">Bundle(s)</option>
+                        <option value="Packet">Packet(s)</option>
+                        <option value="Meter">Meter(s) (Fabric)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Field 5B: Multiple Selling Units & Pack Pricing Section -->
+                  <div class="card p-3 mb-3 border bg-light rounded-3" style="border-left: 4px solid #2563EB !important;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <div>
+                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-boxes text-primary me-1"></i> Multiple Selling Units &amp; Pack Pricing</h6>
+                        <small class="text-muted" style="font-size: 0.78rem;">Sell individually, in 3-packs, dozens, or wholesale bales. Deducts from base stock automatically.</small>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-unit-row" style="font-size: 0.75rem;">
+                        <i class="bi bi-plus-circle me-1"></i> Add Pack Option
+                      </button>
+                    </div>
+
+                    <div class="table-responsive">
+                      <table class="table table-sm table-bordered bg-white align-middle mb-1" id="selling-units-table">
+                        <thead class="table-light small text-muted">
+                          <tr>
+                            <th>Selling Option Name</th>
+                            <th style="width: 170px;">Conversion Qty <span class="badge bg-secondary-subtle text-secondary" id="base-unit-label">Pieces</span></th>
+                            <th style="width: 180px;">Selling Price (KSh)</th>
+                            <th style="width: 50px;" class="text-center">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody id="selling-units-tbody">
+                          <!-- Populated dynamically via add-fashion.js -->
+                        </tbody>
+                      </table>
+                    </div>
+                    <small class="text-muted" id="units-help-text" style="font-size: 0.72rem;">
+                      Example: "Single Item" (1 pc @ KSh 1,800), "Pack of 3" (3 pcs @ KSh 4,800), "Bale (50 pcs)" (50 pcs @ KSh 60,000).
+                    </small>
                   </div>
 
                   <!-- Field 6: Min Stock Alert & Expiry/Condition Row -->

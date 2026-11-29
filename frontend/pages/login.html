@@ -3,11 +3,11 @@
 <head>
   <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
   <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.svg">
-  <meta name="theme-color" content="#0A1628">
+  <meta name="theme-color" content="#070D1E">
   <link rel="manifest" href="../site.webmanifest">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Authentication | MAMA VELMA SMART SHOP</title>
+  <title>Smart Access • Enterprise Authentication | MAMA VELMA SMART SHOP</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,21 +24,20 @@
     :root {
       --navy-deep: #070D1E;
       --navy-card: #0F172A;
-      --navy-card-border: rgba(255, 255, 255, 0.08);
+      --navy-card-border: rgba(56, 189, 248, 0.15);
       --electric-blue: #2563EB;
       --electric-blue-light: #38BDF8;
-      --electric-blue-glow: rgba(37, 99, 235, 0.35);
+      --electric-blue-glow: rgba(37, 99, 235, 0.4);
       --emerald-accent: #10B981;
+      --purple-accent: #8B5CF6;
       --text-muted-dark: #94A3B8;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       background-color: var(--navy-deep);
-      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       min-height: 100vh;
       margin: 0;
       color: #F8FAFC;
@@ -47,46 +46,64 @@
       justify-content: center;
       position: relative;
       overflow-x: hidden;
-      padding: 1.5rem 1rem;
+      padding: 2rem 1rem;
     }
 
-    /* Ambient Lighting Background */
+    /* Ambient Lighting Background with dynamic orbs */
     .ambient-glow-top {
       position: absolute;
-      top: -150px;
+      top: -160px;
       right: -100px;
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 65%);
+      width: 550px;
+      height: 550px;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(14, 165, 233, 0.08) 45%, transparent 70%);
       pointer-events: none;
       z-index: 1;
+      animation: float-orb 12s ease-in-out infinite alternate;
     }
 
     .ambient-glow-bottom {
       position: absolute;
-      bottom: -150px;
+      bottom: -160px;
       left: -100px;
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.12) 0%, transparent 65%);
+      width: 550px;
+      height: 550px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, rgba(139, 92, 246, 0.08) 45%, transparent 70%);
+      pointer-events: none;
+      z-index: 1;
+      animation: float-orb 14s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes float-orb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, 30px) scale(1.08); }
+    }
+
+    /* Grid background effect */
+    .auth-bg-grid {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 32px 32px;
       pointer-events: none;
       z-index: 1;
     }
 
-    /* Centered Clean Card Layout */
+    /* Centered Premium Glass Card */
     .auth-single-card {
       position: relative;
       z-index: 10;
       width: 100%;
-      max-width: 500px;
+      max-width: 540px;
       margin: auto;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
       border: 1px solid var(--navy-card-border);
-      border-radius: 24px;
-      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
-      padding: 2.5rem 2rem;
+      border-radius: 28px;
+      box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.07);
+      padding: 2.75rem 2.25rem;
+      transition: all 0.3s ease;
     }
 
     .brand-header-center {
@@ -98,42 +115,157 @@
     }
 
     .brand-logo-hex {
-      width: 60px;
-      height: 60px;
-      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 60%, #06B6D4 100%);
-      border-radius: 18px;
+      width: 66px;
+      height: 66px;
+      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 50%, #06B6D4 100%);
+      border-radius: 20px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 2rem;
+      font-size: 2.2rem;
       color: #FFFFFF;
-      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      box-shadow: 0 12px 30px rgba(37, 99, 235, 0.45);
       margin-bottom: 1rem;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.2);
     }
 
     .brand-header-center h1 {
-      font-size: 1.4rem;
+      font-size: 1.55rem;
       font-weight: 800;
       color: #FFFFFF;
       margin: 0;
       letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 60%, #94A3B8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
     .brand-header-center span {
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      font-weight: 700;
       color: #38BDF8;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      margin-top: 0.25rem;
+      margin-top: 0.35rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
     }
 
-    .form-group-custom {
-      margin-bottom: 1.25rem;
+    /* Biometric Holographic Scanner — The Masterpiece */
+    .biometric-scanner-card {
+      background: linear-gradient(180deg, rgba(37, 99, 235, 0.12) 0%, rgba(15, 23, 42, 0.6) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 22px;
+      padding: 1.75rem 1.5rem;
+      margin-bottom: 1.75rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 0 20px rgba(37, 99, 235, 0.15);
     }
+
+    .scanner-halo {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      margin: 0 auto 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .scanner-circle {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px dashed rgba(56, 189, 248, 0.6);
+      animation: rotate-scanner 12s linear infinite;
+    }
+
+    @keyframes rotate-scanner {
+      100% { transform: rotate(360deg); }
+    }
+
+    .scanner-pulse {
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, transparent 70%);
+      animation: pulse-ring 2.4s ease-out infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.8; }
+      50% { transform: scale(1.2); opacity: 0.3; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+
+    .scanner-icon-btn {
+      position: relative;
+      z-index: 2;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1E3A8A 0%, #0F172A 100%);
+      border: 2px solid #38BDF8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      color: #38BDF8;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.5);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .scanner-halo:hover .scanner-icon-btn {
+      transform: scale(1.06);
+      color: #FFFFFF;
+      box-shadow: 0 0 35px rgba(56, 189, 248, 0.8);
+      border-color: #67E8F9;
+    }
+
+    .scanner-status-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #FFFFFF;
+      margin-bottom: 0.35rem;
+    }
+
+    .scanner-status-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted-dark);
+      margin-bottom: 0.85rem;
+    }
+
+    .supported-platforms-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 1.15rem;
+      color: #64748B;
+    }
+
+    .supported-platforms-bar i {
+      transition: color 0.2s, transform 0.2s;
+    }
+    .supported-platforms-bar i:hover {
+      color: #38BDF8;
+      transform: translateY(-2px);
+    }
+
+    /* Form Fields */
+    .form-group-custom { margin-bottom: 1.25rem; }
 
     .form-label-custom {
-      display: block;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 0.85rem;
       font-weight: 600;
       color: #E2E8F0;
@@ -148,9 +280,9 @@
 
     .input-icon-left {
       position: absolute;
-      left: 1rem;
+      left: 1.1rem;
       color: #64748B;
-      font-size: 1.05rem;
+      font-size: 1.1rem;
       pointer-events: none;
       transition: color 0.2s;
     }
@@ -175,10 +307,6 @@
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
     }
 
-    .input-field-custom:focus + .input-icon-left {
-      color: #38BDF8;
-    }
-
     .btn-toggle-pwd {
       position: absolute;
       right: 0.75rem;
@@ -190,93 +318,92 @@
       padding: 0.4rem;
       display: flex;
       align-items: center;
-      transition: color 0.2s;
     }
+    .btn-toggle-pwd:hover { color: #38BDF8; }
 
-    .btn-toggle-pwd:hover {
-      color: #38BDF8;
-    }
-
-    .auth-checkbox-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1.25rem;
-      font-size: 0.84rem;
-    }
-
-    .custom-check-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: #CBD5E1;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .custom-check-label input {
-      accent-color: #2563EB;
-      width: 16px;
-      height: 16px;
-      border-radius: 4px;
-    }
-
-    /* Buttons */
+    /* Primary Submit Button */
     .btn-auth-primary-submit {
       width: 100%;
-      height: 48px;
+      height: 50px;
       background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
       color: #FFFFFF;
       border: none;
-      border-radius: 12px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
-    }
-
-    .btn-auth-primary-submit:hover:not(:disabled) {
-      background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.45);
-    }
-
-    .btn-auth-primary-submit:disabled {
-      opacity: 0.7;
-      cursor: not-allowed;
-    }
-
-    /* Biometric / Passkey Button */
-    .btn-passkey-biometric {
-      width: 100%;
-      height: 48px;
-      background: rgba(37, 99, 235, 0.08);
-      border: 1.5px solid rgba(56, 189, 248, 0.4);
-      color: #38BDF8;
-      border-radius: 12px;
-      font-size: 0.92rem;
-      font-weight: 600;
+      border-radius: 13px;
+      font-size: 0.98rem;
+      font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 0.6rem;
       transition: all 0.2s;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
     }
 
-    .btn-passkey-biometric:hover {
-      background: rgba(37, 99, 235, 0.16);
-      border-color: #38BDF8;
+    .btn-auth-primary-submit:hover:not(:disabled) {
+      background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.5);
+    }
+
+    /* Tab Switcher Pills */
+    .auth-nav-pills {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 4px;
+      margin-bottom: 1.75rem;
+      display: flex;
+      gap: 4px;
+    }
+
+    .auth-nav-pills .nav-link {
+      color: var(--text-muted-dark);
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.55rem 0.85rem;
+      border: none;
+      flex: 1;
+      text-align: center;
+      transition: all 0.2s;
+    }
+
+    .auth-nav-pills .nav-link.active {
+      background: #2563EB;
       color: #FFFFFF;
-      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
     }
 
-    /* Lockout Banner */
+    /* MFA Code Input Boxes */
+    .mfa-digit-container {
+      display: flex;
+      gap: 0.6rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+    }
+
+    .mfa-digit-input {
+      width: 48px;
+      height: 56px;
+      font-size: 1.6rem;
+      font-weight: 800;
+      text-align: center;
+      background: #17223B;
+      border: 2px solid #2B3A5E;
+      border-radius: 12px;
+      color: #38BDF8;
+      transition: all 0.2s;
+    }
+
+    .mfa-digit-input:focus {
+      outline: none;
+      border-color: #38BDF8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.3);
+      background: #192745;
+    }
+
+    /* Lockout Alert Banner */
     .lockout-alert {
       display: none;
       background: rgba(239, 68, 68, 0.12);
@@ -284,34 +411,26 @@
       color: #FCA5A5;
       padding: 0.85rem 1rem;
       border-radius: 12px;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       margin-bottom: 1.25rem;
     }
 
-    .auth-divider {
+    .auth-footer-badge {
       display: flex;
       align-items: center;
-      margin: 1.5rem 0 1.25rem;
-    }
-
-    .auth-divider hr {
-      flex-grow: 1;
-      border-color: rgba(255, 255, 255, 0.12);
-      margin: 0;
-    }
-
-    .auth-divider span {
-      padding: 0 0.85rem;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 0.74rem;
       color: #64748B;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      font-weight: 600;
     }
   </style>
 </head>
 <body>
 
+<div class="auth-bg-grid"></div>
 <div class="ambient-glow-top"></div>
 <div class="ambient-glow-bottom"></div>
 
@@ -322,64 +441,106 @@
       <i class="bi bi-shield-lock-fill"></i>
     </div>
     <h1>MAMA VELMA SMART SHOP</h1>
-    <span>Admin Authentication</span>
+    <span><i class="bi bi-patch-check-fill text-info"></i> Universal Access Portal</span>
   </div>
 
   <!-- Lockout Alert Banner -->
   <div id="login-lockout-banner" class="lockout-alert">
     <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+      <i class="bi bi-shield-exclamation fs-4 text-danger"></i>
       <div>
-        <strong>Account Protected:</strong> <span id="lockout-message-text">Too many failed attempts. Try again in 15 minutes.</span>
+        <strong>Security Lockout:</strong> <span id="lockout-message-text">Account locked for 15 minutes.</span>
       </div>
     </div>
   </div>
 
-  <!-- Tab Nav: Sign In / Register New Shop -->
-  <ul class="nav nav-pills nav-fill mb-4 gap-1" id="loginTabs" role="tablist">
-    <li class="nav-item">
-      <button class="nav-link active rounded-pill" id="tab-signin-btn" data-bs-toggle="pill" data-bs-target="#tab-signin" type="button">
-        <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+  <!-- Tab Selector: Sign In / MFA / Register Shop / Reset Password -->
+  <ul class="nav auth-nav-pills" id="loginTabs" role="tablist">
+    <li class="nav-item flex-fill">
+      <button class="nav-link active" id="tab-signin-btn" data-bs-toggle="pill" data-bs-target="#tab-signin" type="button">
+        <i class="bi bi-fingerprint me-1"></i> Sign In
       </button>
     </li>
-    <li class="nav-item">
-      <button class="nav-link rounded-pill" id="tab-register-btn" data-bs-toggle="pill" data-bs-target="#tab-register" type="button">
-        <i class="bi bi-shop me-1"></i> Register New Shop
+    <li class="nav-item flex-fill">
+      <button class="nav-link" id="tab-register-btn" data-bs-toggle="pill" data-bs-target="#tab-register" type="button">
+        <i class="bi bi-shop me-1"></i> New Shop
+      </button>
+    </li>
+    <li class="nav-item flex-fill">
+      <button class="nav-link" id="tab-reset-btn" data-bs-toggle="pill" data-bs-target="#tab-reset" type="button">
+        <i class="bi bi-key me-1"></i> Reset
       </button>
     </li>
   </ul>
 
   <div class="tab-content" id="loginTabsContent">
 
-    <!-- Sign In Tab -->
+    <!-- 1. SIGN IN TAB (Biometrics + Password) -->
     <div class="tab-pane fade show active" id="tab-signin" role="tabpanel">
+
+      <!-- Centerpiece Biometric Scanner Section -->
+      <div class="biometric-scanner-card" id="biometric-hero-box">
+        <div class="scanner-halo" id="scanner-trigger" title="Click to verify with biometrics">
+          <div class="scanner-pulse"></div>
+          <div class="scanner-circle"></div>
+          <div class="scanner-icon-btn">
+            <i class="bi bi-fingerprint" id="scanner-icon"></i>
+          </div>
+        </div>
+        <div class="scanner-status-title" id="scanner-title">Biometric Passkey Sign-In</div>
+        <div class="scanner-status-sub" id="scanner-subtitle">
+          Touch sensor for Face ID, Fingerprint, or Windows Hello
+        </div>
+
+        <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 py-1 mb-2 fw-semibold" id="btn-touch-biometric">
+          <i class="bi bi-shield-check me-1"></i> Instant Biometric Sign In
+        </button>
+
+        <div class="supported-platforms-bar" title="Supported hardware standards">
+          <i class="bi bi-fingerprint" title="Android / Touch ID"></i>
+          <i class="bi bi-person-bounding-box" title="Apple Face ID"></i>
+          <i class="bi bi-windows" title="Windows Hello"></i>
+          <i class="bi bi-usb-symbol" title="FIDO2 Hardware USB Keys"></i>
+        </div>
+      </div>
+
+      <div class="text-center my-3 position-relative">
+        <hr class="border-secondary opacity-25">
+        <span class="position-absolute top-50 start-50 translate-middle px-3 text-muted small" style="background: #0F172A;">or sign in with password</span>
+      </div>
+
       <!-- Password Authentication Form -->
       <form id="login-form">
         <div class="form-group-custom">
-          <label class="form-label-custom" for="login-username">Username or Email</label>
+          <label class="form-label-custom" for="login-username">
+            <span>Username or Email</span>
+          </label>
           <div class="input-wrapper-icon">
             <i class="bi bi-person input-icon-left"></i>
-            <input type="text" id="login-username" class="input-field-custom" placeholder="Enter username or email" required autofocus autocomplete="username">
+            <input type="text" id="login-username" class="input-field-custom" placeholder="e.g. joash or admin@smartshop.ke" required autocomplete="username">
           </div>
         </div>
 
         <div class="form-group-custom">
-          <label class="form-label-custom" for="login-password">Password</label>
+          <label class="form-label-custom" for="login-password">
+            <span>Password</span>
+            <a href="javascript:void(0)" class="text-info text-decoration-none small" onclick="document.getElementById('tab-reset-btn').click()">Forgot?</a>
+          </label>
           <div class="input-wrapper-icon">
             <i class="bi bi-lock input-icon-left"></i>
             <input type="password" id="login-password" class="input-field-custom" placeholder="Enter your password" required autocomplete="current-password">
-            <button type="button" class="btn-toggle-pwd" id="btn-toggle-password" title="Show or hide password" aria-label="Toggle password visibility">
+            <button type="button" class="btn-toggle-pwd" id="btn-toggle-password" title="Show/hide password" aria-label="Toggle password">
               <i class="bi bi-eye" id="pwd-toggle-icon"></i>
             </button>
           </div>
         </div>
 
-        <!-- Remember Me Checkbox -->
-        <div class="auth-checkbox-row">
-          <label class="custom-check-label">
-            <input type="checkbox" id="login-remember-me" checked>
-            <span>Remember me on this device</span>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <label class="d-flex align-items-center gap-2 text-muted small cursor-pointer">
+            <input type="checkbox" id="login-remember-me" checked class="form-check-input mt-0">
+            <span>Remember this device</span>
           </label>
+          <span class="badge bg-primary-subtle text-info border border-primary-subtle small">BCrypt Secured</span>
         </div>
 
         <!-- Inline Error Feedback -->
@@ -387,44 +548,60 @@
           <i class="bi bi-exclamation-circle me-1"></i> <span id="login-inline-error-text">Invalid credentials.</span>
         </div>
 
-        <!-- Password Submit Button -->
         <button type="submit" class="btn-auth-primary-submit" id="btn-login-submit">
           <i class="bi bi-box-arrow-in-right fs-5"></i>
-          <span>Sign In with Password</span>
+          <span>Sign In to Platform</span>
         </button>
       </form>
-
-      <!-- Biometric Authentication Section -->
-      <div id="biometric-login-container">
-        <div class="auth-divider">
-          <hr>
-          <span>Or</span>
-          <hr>
-        </div>
-
-        <button type="button" class="btn-passkey-biometric" id="btn-biometric-login">
-          <i class="bi bi-fingerprint fs-5"></i>
-          <span>Sign in with Biometrics / Passkey</span>
-        </button>
-        <div id="biometric-status-hint" class="text-center text-muted small mt-2" style="font-size: 0.74rem;">
-          Supports Android Fingerprint, Apple Face/Touch ID, Windows Hello &amp; Security Keys
-        </div>
-      </div>
     </div>
 
-    <!-- Register New Shop Tab -->
-    <div class="tab-pane fade" id="tab-register" role="tabpanel">
-      <div class="text-center mb-4">
-        <div class="d-inline-flex align-items-center justify-content-center bg-primary bg-opacity-10 rounded-3 mb-2" style="width:48px;height:48px;">
-          <i class="bi bi-shop-window fs-4 text-primary"></i>
+    <!-- 2. MFA / 2FA VERIFICATION CARD (Dynamic View) -->
+    <div class="tab-pane fade" id="tab-mfa" role="tabpanel">
+      <div class="text-center mb-3">
+        <div class="d-inline-flex align-items-center justify-content-center bg-info bg-opacity-10 rounded-circle mb-2" style="width:60px;height:60px;">
+          <i class="bi bi-shield-lock-fill fs-2 text-info"></i>
         </div>
-        <h5 class="text-white fw-bold mb-1">Register Your Business</h5>
-        <p class="text-muted small mb-0">Create a new tenant shop account and start managing your stock</p>
+        <h5 class="text-white fw-bold mb-1">Two-Factor Authentication</h5>
+        <p class="text-muted small">Enter the 6-digit verification code from your Google Authenticator or Authy app.</p>
+      </div>
+
+      <form id="mfa-verify-form">
+        <div class="mfa-digit-container">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-1" autofocus inputmode="numeric">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-2" inputmode="numeric">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-3" inputmode="numeric">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-4" inputmode="numeric">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-5" inputmode="numeric">
+          <input type="text" maxlength="1" class="mfa-digit-input" id="mfa-6" inputmode="numeric">
+        </div>
+
+        <div id="mfa-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
+          <i class="bi bi-exclamation-circle me-1"></i> <span id="mfa-inline-error-text">Invalid code.</span>
+        </div>
+
+        <button type="submit" class="btn-auth-primary-submit" id="btn-mfa-submit">
+          <i class="bi bi-check-circle-fill fs-5"></i>
+          <span>Verify &amp; Continue</span>
+        </button>
+
+        <div class="text-center mt-3">
+          <button type="button" class="btn btn-link btn-sm text-muted text-decoration-none" id="btn-cancel-mfa">
+            <i class="bi bi-arrow-left me-1"></i> Return to regular sign-in
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 3. REGISTER SHOP TAB -->
+    <div class="tab-pane fade" id="tab-register" role="tabpanel">
+      <div class="text-center mb-3">
+        <h5 class="text-white fw-bold mb-1">Onboard Your Store</h5>
+        <p class="text-muted small">Create your shop tenant account with 14 days full starter access.</p>
       </div>
 
       <form id="register-shop-form">
         <div class="form-group-custom">
-          <label class="form-label-custom">Business / Shop Name *</label>
+          <label class="form-label-custom">Shop / Business Name *</label>
           <div class="input-wrapper-icon">
             <i class="bi bi-shop input-icon-left"></i>
             <input type="text" id="reg-shop-name" class="input-field-custom" placeholder="e.g. Mama Velma Supermarket" required>
@@ -432,46 +609,47 @@
         </div>
 
         <div class="form-group-custom">
-          <label class="form-label-custom">Your Full Name *</label>
+          <label class="form-label-custom">Owner Full Name *</label>
           <div class="input-wrapper-icon">
             <i class="bi bi-person input-icon-left"></i>
-            <input type="text" id="reg-owner-name" class="input-field-custom" placeholder="e.g. Jane Wanjiku" required>
+            <input type="text" id="reg-owner-name" class="input-field-custom" placeholder="e.g. Joash Wanjiku" required>
           </div>
         </div>
 
-        <div class="form-group-custom">
-          <label class="form-label-custom">Your Email Address *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-envelope input-icon-left"></i>
-            <input type="email" id="reg-owner-email" class="input-field-custom" placeholder="jane@example.com" required>
+        <div class="row g-2">
+          <div class="col-6 form-group-custom">
+            <label class="form-label-custom">Email *</label>
+            <div class="input-wrapper-icon">
+              <i class="bi bi-envelope input-icon-left"></i>
+              <input type="email" id="reg-owner-email" class="input-field-custom" placeholder="owner@email.com" required>
+            </div>
+          </div>
+          <div class="col-6 form-group-custom">
+            <label class="form-label-custom">Phone *</label>
+            <div class="input-wrapper-icon">
+              <i class="bi bi-telephone input-icon-left"></i>
+              <input type="text" id="reg-owner-phone" class="input-field-custom" placeholder="0712345678" required>
+            </div>
           </div>
         </div>
 
-        <div class="form-group-custom">
-          <label class="form-label-custom">Phone Number *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-telephone input-icon-left"></i>
-            <input type="text" id="reg-owner-phone" class="input-field-custom" placeholder="0712345678" required>
+        <div class="row g-2">
+          <div class="col-6 form-group-custom">
+            <label class="form-label-custom">Username *</label>
+            <div class="input-wrapper-icon">
+              <i class="bi bi-at input-icon-left"></i>
+              <input type="text" id="reg-username" class="input-field-custom" placeholder="Choose username" required>
+            </div>
+          </div>
+          <div class="col-6 form-group-custom">
+            <label class="form-label-custom">Password (6+ chars) *</label>
+            <div class="input-wrapper-icon">
+              <i class="bi bi-lock input-icon-left"></i>
+              <input type="password" id="reg-password" class="input-field-custom" placeholder="Secure password" minlength="6" required>
+            </div>
           </div>
         </div>
 
-        <div class="form-group-custom">
-          <label class="form-label-custom">Choose a Username *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-at input-icon-left"></i>
-            <input type="text" id="reg-username" class="input-field-custom" placeholder="e.g. janewanjiku" required>
-          </div>
-        </div>
-
-        <div class="form-group-custom">
-          <label class="form-label-custom">Password (min 6 characters) *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-lock input-icon-left"></i>
-            <input type="password" id="reg-password" class="input-field-custom" placeholder="Choose a secure password" minlength="6" required>
-          </div>
-        </div>
-
-        <!-- Inline register feedback -->
         <div id="register-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
           <i class="bi bi-exclamation-circle me-1"></i> <span id="register-inline-error-text">Registration failed.</span>
         </div>
@@ -480,15 +658,64 @@
           <i class="bi bi-shop-window fs-5"></i>
           <span>Create My Shop Account</span>
         </button>
+      </form>
+    </div>
 
-        <p class="text-center text-muted small mt-3 mb-0">
-          Already have an account?
-          <button type="button" class="btn btn-link btn-sm text-info p-0" onclick="document.getElementById('tab-signin-btn').click()">Sign in here</button>
-        </p>
+    <!-- 4. SECURE PASSWORD RESET TAB -->
+    <div class="tab-pane fade" id="tab-reset" role="tabpanel">
+      <div class="text-center mb-3">
+        <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-2" style="width:50px;height:50px;">
+          <i class="bi bi-key-fill fs-3 text-warning"></i>
+        </div>
+        <h5 class="text-white fw-bold mb-1">Reset Your Password</h5>
+        <p class="text-muted small">Update your password securely with rate-limited protection.</p>
+      </div>
+
+      <form id="reset-password-form">
+        <div class="form-group-custom">
+          <label class="form-label-custom">Username or Email *</label>
+          <div class="input-wrapper-icon">
+            <i class="bi bi-person input-icon-left"></i>
+            <input type="text" id="reset-identifier" class="input-field-custom" placeholder="Your username or email" required>
+          </div>
+        </div>
+
+        <div class="form-group-custom">
+          <label class="form-label-custom">New Password (8-128 chars) *</label>
+          <div class="input-wrapper-icon">
+            <i class="bi bi-lock input-icon-left"></i>
+            <input type="password" id="reset-new-password" class="input-field-custom" placeholder="Min 8 characters" minlength="8" required>
+          </div>
+        </div>
+
+        <div class="form-group-custom">
+          <label class="form-label-custom">Confirm New Password *</label>
+          <div class="input-wrapper-icon">
+            <i class="bi bi-shield-lock input-icon-left"></i>
+            <input type="password" id="reset-confirm-password" class="input-field-custom" placeholder="Re-type new password" minlength="8" required>
+          </div>
+        </div>
+
+        <div id="reset-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
+          <i class="bi bi-exclamation-circle me-1"></i> <span id="reset-inline-error-text">Password reset failed.</span>
+        </div>
+
+        <button type="submit" class="btn-auth-primary-submit" id="btn-reset-submit">
+          <i class="bi bi-shield-check fs-5"></i>
+          <span>Update Password</span>
+        </button>
       </form>
     </div>
 
   </div>
+
+  <!-- Security Badges Footer -->
+  <div class="auth-footer-badge">
+    <span><i class="bi bi-shield-shaded text-info me-1"></i> FIDO2 / WebAuthn</span>
+    <span><i class="bi bi-lock-fill text-success me-1"></i> BCrypt 256</span>
+    <span><i class="bi bi-cpu text-primary me-1"></i> Multi-Role RBAC</span>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

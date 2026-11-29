@@ -92,9 +92,35 @@ public class SaleController {
             return ResponseEntity.badRequest().body(Map.of("error", "Product not found"));
         }
 
-        if (product.getRemainingQuantity() < qty) {
+        double conversionFactor = 1.0;
+        if (body.get("conversionFactor") instanceof Number n) {
+            conversionFactor = n.doubleValue();
+        }
+        if (conversionFactor <= 0) conversionFactor = 1.0;
+
+        String unitName = (String) body.get("unitName");
+        if (unitName == null || unitName.isBlank()) {
+            unitName = product.getBaseUnit();
+        }
+
+        BigDecimal sellingPrice = null;
+        if (body.get("unitPrice") instanceof Number n) {
+            sellingPrice = BigDecimal.valueOf(n.doubleValue());
+        } else if (body.get("unitPrice") instanceof String s && !s.isBlank()) {
+            try { sellingPrice = new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        }
+        if (sellingPrice == null || sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            sellingPrice = product.getUnitPrice();
+        }
+
+        int baseUnitsToDeduct = (int) Math.round(qty * conversionFactor);
+        if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
+
+        if (product.getRemainingQuantity() < baseUnitsToDeduct) {
             return ResponseEntity.badRequest().body(Map.of(
-                "error", "Insufficient stock. Available: " + product.getRemainingQuantity() + " units"
+                "error", "Insufficient stock. Selling " + qty + " " + unitName + 
+                         " requires " + baseUnitsToDeduct + " " + product.getBaseUnit() + "(s), but only " + 
+                         product.getRemainingQuantity() + " " + product.getBaseUnit() + "(s) available in stock."
             ));
         }
 
@@ -103,13 +129,17 @@ public class SaleController {
 
         // Generate receipt number
         String receiptNo = generateReceiptNo();
+        BigDecimal totalAmount = sellingPrice.multiply(BigDecimal.valueOf(qty));
 
         Sale sale = Sale.builder()
                 .receiptNo(receiptNo)
                 .product(product)
                 .quantitySold(qty)
-                .unitPrice(product.getUnitPrice())
-                .totalAmount(product.getUnitPrice().multiply(BigDecimal.valueOf(qty)))
+                .unitPrice(sellingPrice)
+                .totalAmount(totalAmount)
+                .unitName(unitName)
+                .conversionFactor(conversionFactor)
+                .baseUnitsDeducted(baseUnitsToDeduct)
                 .paymentMethod(paymentMethod.toUpperCase())
                 .cashier(cashier)
                 .isReversed(false)
@@ -118,20 +148,20 @@ public class SaleController {
         sale.setTenant(tenant);
 
         int previousQty = product.getRemainingQuantity();
-        product.setRemainingQuantity(previousQty - qty);
+        product.setRemainingQuantity(previousQty - baseUnitsToDeduct);
         productRepository.save(product);
 
         Sale saved = saleRepository.save(sale);
 
-        // Record SALE movement
+        // Record SALE movement with accurate base units deduction
         StockMovement movement = StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.SALE)
-                .quantityChange(-qty)
+                .quantityChange(-baseUnitsToDeduct)
                 .previousQty(previousQty)
                 .newQty(product.getRemainingQuantity())
                 .referenceId(saved.getId())
-                .reason("Sale — Receipt: " + receiptNo)
+                .reason("Sale — Receipt: " + receiptNo + " [" + qty + " " + unitName + " = " + baseUnitsToDeduct + " " + product.getBaseUnit() + "]")
                 .performedBy(cashier)
                 .build();
         movement.setTenant(tenant);
@@ -162,10 +192,14 @@ public class SaleController {
 
         User admin = userRepository.findByUsername(auth.getName()).orElse(null);
 
+        int restoredQty = sale.getBaseUnitsDeducted() != null ? sale.getBaseUnitsDeducted() : 
+                (int) Math.round(sale.getQuantitySold() * (sale.getConversionFactor() != null ? sale.getConversionFactor() : 1.0));
+        if (restoredQty <= 0) restoredQty = sale.getQuantitySold();
+
         // Restore stock
         Product product = sale.getProduct();
         int previousQty = product.getRemainingQuantity();
-        product.setRemainingQuantity(previousQty + sale.getQuantitySold());
+        product.setRemainingQuantity(previousQty + restoredQty);
         productRepository.save(product);
 
         // Mark sale as reversed
@@ -179,7 +213,7 @@ public class SaleController {
         movementRepository.save(StockMovement.builder()
                 .product(product)
                 .movementType(StockMovement.MovementType.SALE_REVERSAL)
-                .quantityChange(sale.getQuantitySold())
+                .quantityChange(restoredQty)
                 .previousQty(previousQty)
                 .newQty(product.getRemainingQuantity())
                 .referenceId(sale.getId())
@@ -205,6 +239,9 @@ public class SaleController {
         m.put("quantitySold", s.getQuantitySold());
         m.put("unitPrice", s.getUnitPrice());
         m.put("totalAmount", s.getTotalAmount());
+        m.put("unitName", s.getUnitName());
+        m.put("conversionFactor", s.getConversionFactor());
+        m.put("baseUnitsDeducted", s.getBaseUnitsDeducted());
         m.put("paymentMethod", s.getPaymentMethod());
         m.put("cashier", s.getCashier() != null ? s.getCashier().getFullName() : "Unknown");
         m.put("isReversed", s.getIsReversed());

@@ -238,16 +238,29 @@
                     <span class="fw-bold fs-6 text-navy" id="info-avail-stock">0 units</span>
                   </div>
                   <div class="d-flex justify-content-between align-items-center">
-                    <span class="text-muted small fw-bold text-uppercase">Selling Unit Price:</span>
+                    <span class="text-muted small fw-bold text-uppercase">Selected Pack Price:</span>
                     <span class="fw-bold text-success fs-6" id="info-unit-price">KSh 0.00</span>
                   </div>
                 </div>
 
-                <!-- Step 3 & 4: Enter Quantity Sold -->
+                <!-- Step 2: Selling Unit / Pack Tier Option -->
+                <div class="form-group-custom mb-3" id="sale-unit-wrapper">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label-custom mb-0" for="sale-unit-select">
+                      2. Selling Option / Pack Tier <span class="badge bg-light text-primary border ms-1" style="font-size:0.65rem;"><i class="bi bi-boxes me-1"></i>Pack Pricing</span>
+                    </label>
+                    <span class="badge bg-light text-secondary border font-monospace" id="unit-conversion-badge" style="font-size: 0.72rem;">1 pack = 1 unit</span>
+                  </div>
+                  <select id="sale-unit-select" class="form-select form-control-custom fw-bold" disabled>
+                    <option value="">-- Select a product first --</option>
+                  </select>
+                </div>
+
+                <!-- Step 3: Enter Quantity Sold -->
                 <div class="form-group-custom">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label-custom mb-0" for="sale-qty-input">
-                      2. Quantity Sold <span class="text-danger">*</span>
+                      3. Quantity Sold <span class="text-danger">*</span>
                     </label>
                     <div class="quick-qty-steppers" id="quick-steppers">
                       <button type="button" class="btn-stepper" onclick="setQuickQty(1)">+1</button>
@@ -312,12 +325,20 @@
                   <span class="calc-value" id="preview-sale-item">—</span>
                 </div>
                 <div class="calc-row">
-                  <span class="calc-label">Unit Price</span>
+                  <span class="calc-label">Selling Option</span>
+                  <span class="calc-value text-info" id="preview-sale-option">Base Unit</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Pack Price</span>
                   <span class="calc-value text-emerald currency-ksh" id="preview-sale-price">KSh 0.00</span>
                 </div>
                 <div class="calc-row">
-                  <span class="calc-label">Quantity Sold</span>
+                  <span class="calc-label">Packs Sold</span>
                   <span class="calc-value" id="preview-sale-qty">0 units</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Stock Deduction</span>
+                  <span class="calc-value text-warning" id="preview-sale-deduction">0 units</span>
                 </div>
               </div>
 

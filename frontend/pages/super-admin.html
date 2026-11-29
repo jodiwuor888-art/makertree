@@ -3,11 +3,11 @@
 <head>
   <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
   <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.svg">
-  <meta name="theme-color" content="#0A1628">
+  <meta name="theme-color" content="#070D1E">
   <link rel="manifest" href="../site.webmanifest">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Super Admin • Subscription &amp; Access Control | MAMA VELMA SMART SHOP</title>
+  <title>System Control Center • Super Admin | MAMA VELMA SMART SHOP</title>
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,75 +21,137 @@
   <link rel="stylesheet" href="../css/responsive.css">
 
   <style>
-    .super-admin-stat-card {
-      background: var(--navy-surface, #14213D);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 18px;
-      padding: 1.5rem;
+    :root {
+      --super-admin-bg: #070D1E;
+      --super-admin-card: #0F172A;
+      --super-admin-border: rgba(255, 255, 255, 0.08);
+      --electric-blue: #2563EB;
+      --electric-cyan: #38BDF8;
+      --emerald-green: #10B981;
+      --amber-warn: #F59E0B;
+      --rose-danger: #EF4444;
+    }
+
+    body {
+      background-color: var(--super-admin-bg);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: #F8FAFC;
+    }
+
+    .kpi-metric-card {
+      background: var(--super-admin-card);
+      border: 1px solid var(--super-admin-border);
+      border-radius: 20px;
+      padding: 1.35rem 1.25rem;
       position: relative;
       overflow: hidden;
-      transition: transform 0.2s, box-shadow 0.2s;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
     }
-    .super-admin-stat-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px rgba(0,0,0,0.25);
+    .kpi-metric-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.3);
+      box-shadow: 0 16px 32px -5px rgba(0, 0, 0, 0.6);
     }
-    .stat-icon-wrapper {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
+
+    .kpi-icon-pill {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.5rem;
+      font-size: 1.35rem;
     }
-    .stat-revenue {
-      background: rgba(16, 185, 129, 0.15);
-      color: #10B981;
+    .kpi-blue { background: rgba(37, 99, 235, 0.15); color: #38BDF8; }
+    .kpi-emerald { background: rgba(16, 185, 129, 0.15); color: #10B981; }
+    .kpi-purple { background: rgba(139, 92, 246, 0.15); color: #A78BFA; }
+    .kpi-rose { background: rgba(239, 68, 68, 0.15); color: #F87171; }
+    .kpi-amber { background: rgba(245, 158, 11, 0.15); color: #FBBF24; }
+    .kpi-cyan { background: rgba(6, 182, 212, 0.15); color: #22D3EE; }
+
+    .kpi-value-num {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1.2;
+      margin-top: 0.5rem;
+      letter-spacing: -0.02em;
     }
-    .stat-admins {
-      background: rgba(37, 99, 235, 0.15);
-      color: #38BDF8;
-    }
-    .stat-active {
-      background: rgba(59, 130, 246, 0.15);
-      color: #60A5FA;
-    }
-    .stat-expired {
-      background: rgba(239, 68, 68, 0.15);
-      color: #EF4444;
-    }
-    .badge-status-active {
-      background: rgba(16, 185, 129, 0.15);
-      color: #10B981;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      font-size: 0.76rem;
-      padding: 0.35rem 0.65rem;
-      border-radius: 20px;
-    }
-    .badge-status-grace {
-      background: rgba(245, 158, 11, 0.15);
-      color: #F59E0B;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      font-size: 0.76rem;
-      padding: 0.35rem 0.65rem;
-      border-radius: 20px;
-    }
-    .badge-status-expired, .badge-status-suspended {
-      background: rgba(239, 68, 68, 0.15);
-      color: #EF4444;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      font-size: 0.76rem;
-      padding: 0.35rem 0.65rem;
-      border-radius: 20px;
-    }
-    .receipt-code {
-      font-family: monospace;
+
+    .kpi-label-text {
+      font-size: 0.78rem;
       font-weight: 700;
-      color: #38BDF8;
-      background: rgba(56, 189, 248, 0.1);
-      padding: 0.2rem 0.5rem;
-      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94A3B8;
+    }
+
+    .pulse-health-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10B981;
+      box-shadow: 0 0 10px #10B981;
+      animation: health-pulse 2s infinite;
+      margin-right: 0.4rem;
+    }
+    @keyframes health-pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .nav-super-tabs {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      padding: 0.35rem;
+      gap: 0.35rem;
+      margin-bottom: 1.75rem;
+    }
+    .nav-super-tabs .nav-link {
+      color: #94A3B8;
+      font-weight: 600;
+      font-size: 0.86rem;
+      border-radius: 12px;
+      padding: 0.65rem 1.15rem;
+      border: none;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .nav-super-tabs .nav-link:hover {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .nav-super-tabs .nav-link.active {
+      background: #2563EB;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    }
+
+    .data-table-card {
+      background: var(--super-admin-card);
+      border: 1px solid var(--super-admin-border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    .plan-pricing-box {
+      background: linear-gradient(180deg, #17223B 0%, #0F172A 100%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 20px;
+      padding: 1.75rem;
+      transition: all 0.25s;
+    }
+    .plan-pricing-box:hover {
+      border-color: #38BDF8;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.25);
+      transform: translateY(-2px);
     }
   </style>
 </head>
@@ -98,29 +160,37 @@
 <div id="app-wrapper">
   <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
-  <!-- Sidebar -->
+  <!-- Main System Sidebar -->
   <aside class="app-sidebar" id="app-sidebar">
     <div>
       <div class="sidebar-header">
         <a href="../index.html" class="brand-wrapper">
           <div class="brand-icon">
-            <i class="bi bi-shop"></i>
+            <i class="bi bi-shield-lock-fill text-info"></i>
           </div>
           <div>
-            <h1 class="brand-title">SMART SHOP</h1>
-            <span class="brand-subtitle">Kenya Retail POS</span>
+            <h1 class="brand-title">CONTROL CENTER</h1>
+            <span class="brand-subtitle">Platform Super Admin</span>
           </div>
         </a>
       </div>
 
       <div class="sidebar-menu-wrapper">
-        <div class="sidebar-menu-label">Main Menu</div>
+        <div class="sidebar-menu-label">Administration</div>
         <ul class="sidebar-nav">
+          <li>
+            <a href="super-admin.html" class="sidebar-link active">
+              <span class="sidebar-link-content">
+                <i class="bi bi-speedometer2 text-info"></i>
+                <span>Platform Dashboard</span>
+              </span>
+            </a>
+          </li>
           <li>
             <a href="../index.html" class="sidebar-link">
               <span class="sidebar-link-content">
-                <i class="bi bi-grid-1x2"></i>
-                <span>Dashboard</span>
+                <i class="bi bi-shop"></i>
+                <span>Shop POS View</span>
               </span>
             </a>
           </li>
@@ -128,72 +198,31 @@
             <a href="stock.html" class="sidebar-link">
               <span class="sidebar-link-content">
                 <i class="bi bi-box-seam"></i>
-                <span>General Stock</span>
-              </span>
-              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
-            </a>
-          </li>
-          <li>
-            <a href="fashion.html" class="sidebar-link">
-              <span class="sidebar-link-content">
-                <i class="bi bi-tag-fill text-info"></i>
-                <span>Clothing &amp; Fashion</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="add-fashion.html" class="sidebar-link" data-role-require="ADMIN">
-              <span class="sidebar-link-content">
-                <i class="bi bi-plus-circle-fill text-info"></i>
-                <span>Add Fashion Item</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="record-sale.html" class="sidebar-link">
-              <span class="sidebar-link-content">
-                <i class="bi bi-cart-check"></i>
-                <span>Record Sale</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="sales-history.html" class="sidebar-link">
-              <span class="sidebar-link-content">
-                <i class="bi bi-receipt"></i>
-                <span>Sales History</span>
-              </span>
-            </a>
-          </li>
-          <li>
-            <a href="reports.html" class="sidebar-link">
-              <span class="sidebar-link-content">
-                <i class="bi bi-file-earmark-bar-graph"></i>
-                <span>Stock Reports</span>
+                <span>Inventory Catalog</span>
               </span>
             </a>
           </li>
           <li>
             <a href="debts.html" class="sidebar-link">
               <span class="sidebar-link-content">
-                <i class="bi bi-person-lines-fill"></i>
-                <span>Debt Management</span>
+                <i class="bi bi-cash-coin"></i>
+                <span>Debt Records</span>
               </span>
             </a>
           </li>
           <li>
-            <a href="super-admin.html" class="sidebar-link active" data-role-require="ADMIN">
+            <a href="reports.html" class="sidebar-link">
               <span class="sidebar-link-content">
-                <i class="bi bi-shield-shaded text-info"></i>
-                <span>Super Admin Portal</span>
+                <i class="bi bi-graph-up-arrow"></i>
+                <span>Analytics &amp; Reports</span>
               </span>
             </a>
           </li>
           <li>
-            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+            <a href="settings.html" class="sidebar-link">
               <span class="sidebar-link-content">
-                <i class="bi bi-gear-fill"></i>
-                <span>Settings</span>
+                <i class="bi bi-gear-wide-connected"></i>
+                <span>System Settings</span>
               </span>
             </a>
           </li>
@@ -203,294 +232,431 @@
 
     <div class="sidebar-footer">
       <div class="user-profile-badge">
-        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-shield-check"></i></div>
         <div class="user-info">
-          <p class="user-name" id="sidebar-user-name-footer">Master Admin</p>
-          <span class="user-role" id="sidebar-user-role">SUPER_ADMIN</span>
+          <p class="user-name" id="sidebar-user-name-footer">Super Administrator</p>
+          <span class="user-role text-info fw-bold" id="sidebar-user-role">SUPER_ADMIN</span>
         </div>
+        <button class="btn btn-sm btn-outline-danger ms-auto p-1 px-2" onclick="logoutUser()" title="Logout">
+          <i class="bi bi-box-arrow-right"></i>
+        </button>
       </div>
     </div>
   </aside>
 
-  <!-- Main Content -->
+  <!-- App Main Content Surface -->
   <div class="app-main">
-    <header class="app-topbar">
-      <div class="topbar-left">
+    <header class="app-topbar px-4 py-3 d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-3">
         <button class="mobile-toggle-btn" id="mobile-menu-toggle">
-          <i class="bi bi-list"></i>
+          <i class="bi bi-list fs-4"></i>
         </button>
-        <div class="page-headline">
-          <h1>Super Admin Dashboard</h1>
-          <p>Monthly Junior Admin subscriptions, fee tariffs (KSh), and payment confirmations</p>
+        <div>
+          <h2 class="h5 fw-bold text-white mb-0 d-flex align-items-center gap-2">
+            System Control Center
+            <span class="badge bg-info-subtle text-info border border-info-subtle small fw-semibold">Live Real-time</span>
+          </h2>
+          <small class="text-muted">Master platform oversight, tenant subscriptions, multi-store tariffs, and security audits</small>
         </div>
       </div>
-      <div class="topbar-actions">
-        <button class="btn btn-primary btn-sm d-flex align-items-center gap-2" onclick="openCreateJuniorAdminModal()">
-          <i class="bi bi-person-plus-fill"></i>
-          <span>Add Junior Admin</span>
+
+      <div class="d-flex align-items-center gap-2">
+        <div class="d-none d-md-flex align-items-center bg-black bg-opacity-25 px-3 py-1 rounded-pill border border-secondary border-opacity-25 text-white small">
+          <span class="pulse-health-dot"></span>
+          <span id="topbar-status-text">Engine Online</span>
+        </div>
+        <button class="btn btn-outline-light btn-sm rounded-pill px-3" onclick="loadAllSuperAdminData()">
+          <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+        </button>
+        <button class="btn btn-primary btn-sm rounded-pill px-3 d-flex align-items-center gap-1" onclick="openCreateShopModal()">
+          <i class="bi bi-plus-circle-fill"></i>
+          <span>New Shop</span>
         </button>
       </div>
     </header>
 
     <div class="content-body p-4">
-      <!-- 4 Overview Metric Cards -->
-      <div class="row g-4 mb-4">
-        <div class="col-12 col-sm-6 col-xl-3">
-          <div class="super-admin-stat-card">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small text-uppercase fw-bold">Monthly Revenue</span>
-              <div class="stat-icon-wrapper stat-revenue"><i class="bi bi-cash-stack"></i></div>
+
+      <!-- ===================================================================== -->
+      <!-- 1. REAL DATABASE-BACKED KPI OVERVIEW TILES (NO FAKE / SEEDED NUMBERS)  -->
+      <!-- ===================================================================== -->
+      <div class="row g-3 mb-4">
+        <!-- Card 1: Registered Shops -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Total Shops</span>
+              <div class="kpi-icon-pill kpi-blue"><i class="bi bi-shop"></i></div>
             </div>
-            <h3 class="fw-bold mb-0 text-white" id="stat-revenue-value">KSh 0.00</h3>
-            <small class="text-success"><i class="bi bi-check-circle-fill me-1"></i> Active subscriptions</small>
+            <div class="kpi-value-num" id="stat-total-shops">0</div>
+            <small class="text-muted d-block mt-1">Tenant stores</small>
           </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-          <div class="super-admin-stat-card">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small text-uppercase fw-bold">Junior Admins</span>
-              <div class="stat-icon-wrapper stat-admins"><i class="bi bi-people-fill"></i></div>
+        <!-- Card 2: Active Shops -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Active Shops</span>
+              <div class="kpi-icon-pill kpi-emerald"><i class="bi bi-check-circle-fill"></i></div>
             </div>
-            <h3 class="fw-bold mb-0 text-white" id="stat-junior-admins-value">0</h3>
-            <small class="text-muted">Total managed client accounts</small>
+            <div class="kpi-value-num text-success" id="stat-active-shops">0</div>
+            <small class="text-success d-block mt-1"><i class="bi bi-activity me-1"></i>Operational</small>
           </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-          <div class="super-admin-stat-card">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small text-uppercase fw-bold">Active Licenses</span>
-              <div class="stat-icon-wrapper stat-active"><i class="bi bi-shield-check"></i></div>
+        <!-- Card 3: Suspended Shops -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Suspended</span>
+              <div class="kpi-icon-pill kpi-rose"><i class="bi bi-slash-circle-fill"></i></div>
             </div>
-            <h3 class="fw-bold mb-0 text-white" id="stat-active-subs-value">0</h3>
-            <small class="text-info">Fully paid &amp; operational</small>
+            <div class="kpi-value-num text-danger" id="stat-suspended-shops">0</div>
+            <small class="text-muted d-block mt-1">Blocked accounts</small>
           </div>
         </div>
 
-        <div class="col-12 col-sm-6 col-xl-3">
-          <div class="super-admin-stat-card">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="text-muted small text-uppercase fw-bold">Expired / Overdue</span>
-              <div class="stat-icon-wrapper stat-expired"><i class="bi bi-exclamation-octagon-fill"></i></div>
+        <!-- Card 4: Shop Owners -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Shop Owners</span>
+              <div class="kpi-icon-pill kpi-purple"><i class="bi bi-people-fill"></i></div>
             </div>
-            <h3 class="fw-bold mb-0 text-white" id="stat-expired-subs-value">0</h3>
-            <small class="text-danger">Action required</small>
+            <div class="kpi-value-num" id="stat-shop-owners">0</div>
+            <small class="text-muted d-block mt-1">Primary admins</small>
+          </div>
+        </div>
+
+        <!-- Card 5: Junior Admins -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Junior Admins</span>
+              <div class="kpi-icon-pill kpi-cyan"><i class="bi bi-person-badge-fill"></i></div>
+            </div>
+            <div class="kpi-value-num text-info" id="stat-junior-admins">0</div>
+            <small class="text-muted d-block mt-1">Assigned staff</small>
+          </div>
+        </div>
+
+        <!-- Card 6: Platform Revenue -->
+        <div class="col-6 col-md-4 col-xl-2">
+          <div class="kpi-metric-card">
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="kpi-label-text">Revenue</span>
+              <div class="kpi-icon-pill kpi-emerald"><i class="bi bi-cash-stack"></i></div>
+            </div>
+            <div class="kpi-value-num text-success fs-5" id="stat-platform-revenue">KSh 0.00</div>
+            <small class="text-success d-block mt-1">Total collections</small>
           </div>
         </div>
       </div>
 
-      <!-- Tab Navigation -->
-      <ul class="nav nav-pills mb-4 gap-2" id="superAdminTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active rounded-pill px-4" id="tab-shops-btn" data-bs-toggle="pill" data-bs-target="#tab-shops" type="button" role="tab">
-            <i class="bi bi-shop me-2"></i> Registered Shops
+      <!-- Second Row of Operational Metrics -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="kpi-metric-card py-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-pill kpi-emerald"><i class="bi bi-shield-check"></i></div>
+              <div>
+                <span class="kpi-label-text">Active Licenses</span>
+                <div class="h5 fw-bold text-white mb-0" id="stat-active-subs">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-metric-card py-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-pill kpi-rose"><i class="bi bi-exclamation-octagon"></i></div>
+              <div>
+                <span class="kpi-label-text">Expired Licenses</span>
+                <div class="h5 fw-bold text-danger mb-0" id="stat-expired-subs">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-metric-card py-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-pill kpi-amber"><i class="bi bi-hourglass-split"></i></div>
+              <div>
+                <span class="kpi-label-text">Pending Dues</span>
+                <div class="h5 fw-bold text-warning mb-0" id="stat-pending-payments">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-metric-card py-2">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-pill kpi-blue"><i class="bi bi-journal-shield"></i></div>
+              <div>
+                <span class="kpi-label-text">Security Audits</span>
+                <div class="h5 fw-bold text-info mb-0" id="stat-security-events">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================================== -->
+      <!-- 2. SYSTEM CONTROL TABS NAVIGATION                                     -->
+      <!-- ===================================================================== -->
+      <ul class="nav nav-super-tabs flex-wrap" id="superAdminTabs" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active" id="tab-shops-btn" data-bs-toggle="pill" data-bs-target="#tab-shops" type="button">
+            <i class="bi bi-shop"></i> Registered Shops
           </button>
         </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link rounded-pill px-4" id="tab-plans-btn" data-bs-toggle="pill" data-bs-target="#tab-plans" type="button" role="tab">
-            <i class="bi bi-tag-fill me-2"></i> Subscription Plans &amp; Pricing
+        <li class="nav-item">
+          <button class="nav-link" id="tab-plans-btn" data-bs-toggle="pill" data-bs-target="#tab-plans" type="button">
+            <i class="bi bi-tag-fill"></i> Subscription Plans &amp; Tariffs
           </button>
         </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link rounded-pill px-4" id="tab-junior-admins-btn" data-bs-toggle="pill" data-bs-target="#tab-junior-admins" type="button" role="tab">
-            <i class="bi bi-person-badge me-2"></i> Junior Admins &amp; Tariffs
+        <li class="nav-item">
+          <button class="nav-link" id="tab-junior-admins-btn" data-bs-toggle="pill" data-bs-target="#tab-junior-admins" type="button">
+            <i class="bi bi-person-badge"></i> Junior Admins &amp; Staff
           </button>
         </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link rounded-pill px-4" id="tab-payments-btn" data-bs-toggle="pill" data-bs-target="#tab-payments" type="button" role="tab">
-            <i class="bi bi-receipt-cutoff me-2"></i> Payment History
+        <li class="nav-item">
+          <button class="nav-link" id="tab-payments-btn" data-bs-toggle="pill" data-bs-target="#tab-payments" type="button">
+            <i class="bi bi-receipt-cutoff"></i> Payment Ledger
           </button>
         </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link rounded-pill px-4" id="tab-audit-btn" data-bs-toggle="pill" data-bs-target="#tab-audit" type="button" role="tab">
-            <i class="bi bi-journal-text me-2"></i> Audit Logs
+        <li class="nav-item">
+          <button class="nav-link" id="tab-security-btn" data-bs-toggle="pill" data-bs-target="#tab-security" type="button">
+            <i class="bi bi-shield-lock"></i> Login Activity &amp; MFA
           </button>
         </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link rounded-pill px-4" id="tab-health-btn" data-bs-toggle="pill" data-bs-target="#tab-health" type="button" role="tab">
-            <i class="bi bi-activity me-2"></i> System Health
+        <li class="nav-item">
+          <button class="nav-link" id="tab-audit-btn" data-bs-toggle="pill" data-bs-target="#tab-audit" type="button">
+            <i class="bi bi-journal-text"></i> Audit Trails
+          </button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link" id="tab-health-btn" data-bs-toggle="pill" data-bs-target="#tab-health" type="button">
+            <i class="bi bi-cpu"></i> System Health
           </button>
         </li>
       </ul>
 
+      <!-- ===================================================================== -->
+      <!-- 3. TAB CONTENT PANES                                                  -->
+      <!-- ===================================================================== -->
       <div class="tab-content" id="superAdminTabsContent">
-        <!-- Tab 1: Registered Shops -->
+
+        <!-- TAB 1: REGISTERED SHOPS -->
         <div class="tab-pane fade show active" id="tab-shops" role="tabpanel">
-          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div class="data-table-card">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
               <div>
-                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-shop text-primary me-2"></i> Tenant Shops Management</h5>
-                <small class="text-muted">Multi-tenant client stores, owner contact details, and account status</small>
+                <h6 class="text-white fw-bold mb-0"><i class="bi bi-shop text-primary me-2"></i> Tenant Stores Directory</h6>
+                <small class="text-muted">Live tenant accounts, owner details, subscription status, and suspension controls</small>
               </div>
-              <div class="d-flex gap-2">
-                <button class="btn btn-outline-light btn-sm" onclick="loadShops()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
-                <button class="btn btn-primary btn-sm" onclick="openCreateShopModal()"><i class="bi bi-plus-circle me-1"></i> Add New Shop</button>
-              </div>
+              <button class="btn btn-primary btn-sm rounded-pill" onclick="openCreateShopModal()">
+                <i class="bi bi-plus-lg me-1"></i> Provision Shop
+              </button>
             </div>
-            <div class="card-body p-0">
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 text-white">
-                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                    <tr>
-                      <th class="ps-4">Shop Name &amp; Code</th>
-                      <th>Owner / Contact</th>
-                      <th>Business Type</th>
-                      <th>Status</th>
-                      <th>Products</th>
-                      <th>Sales</th>
-                      <th>Created</th>
-                      <th class="text-end pe-4">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="shops-table-body">
-                    <tr>
-                      <td colspan="8" class="text-center py-4 text-muted">
-                        <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading shops...
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 text-white">
+                <thead class="bg-black bg-opacity-30 text-muted small text-uppercase">
+                  <tr>
+                    <th class="ps-4">Shop &amp; Code</th>
+                    <th>Owner / Contact</th>
+                    <th>Business Type</th>
+                    <th>Status</th>
+                    <th>Subscription</th>
+                    <th>Products</th>
+                    <th>Staff</th>
+                    <th>Created</th>
+                    <th class="text-end pe-4">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="shops-table-body">
+                  <tr>
+                    <td colspan="9" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm me-2"></div> Loading registered shops...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Tab 2: Subscription Plans -->
+        <!-- TAB 2: PLANS & TARIFFS -->
         <div class="tab-pane fade" id="tab-plans" role="tabpanel">
-          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
-              <div>
-                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-tag-fill text-warning me-2"></i> Platform Subscription Plans</h5>
-                <small class="text-muted">Configure pricing (KSh), included admin seats, and extra seat rates</small>
-              </div>
-              <div class="d-flex gap-2">
-                <button class="btn btn-outline-light btn-sm" onclick="loadPlans()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
-                <button class="btn btn-warning btn-sm" onclick="openCreatePlanModal()"><i class="bi bi-plus-circle me-1"></i> Add Plan</button>
-              </div>
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="text-white fw-bold mb-0"><i class="bi bi-tags-fill text-warning me-2"></i> Subscription Plans &amp; Pricing</h5>
+              <small class="text-muted">Manage tenant tier packages, monthly fees (KSh), seat allocations and extra rates</small>
             </div>
-            <div class="card-body p-4">
-              <div class="row g-4" id="plans-container">
-                <div class="col-12 text-center text-muted py-4">
-                  <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading plans...
-                </div>
-              </div>
+            <button class="btn btn-warning btn-sm rounded-pill text-dark fw-bold" onclick="openCreatePlanModal()">
+              <i class="bi bi-plus-lg me-1"></i> Add Plan
+            </button>
+          </div>
+          <div class="row g-4" id="plans-container">
+            <div class="col-12 text-center text-muted py-4">
+              <div class="spinner-border spinner-border-sm me-2"></div> Loading plans...
             </div>
           </div>
         </div>
 
-        <!-- Tab 3: Junior Admins Table Card -->
+        <!-- TAB 3: JUNIOR ADMINS & SUSPENSION CONTROLS -->
         <div class="tab-pane fade" id="tab-junior-admins" role="tabpanel">
-          <div class="card mb-4 border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div class="data-table-card">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
               <div>
-                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-person-badge text-info me-2"></i> Junior Admin Accounts &amp; Subscription Tariffs</h5>
-                <small class="text-muted">Set individual monthly prices (e.g. KSh 500, KSh 1,000, KSh 1,500) and verify payments</small>
+                <h6 class="text-white fw-bold mb-0"><i class="bi bi-people text-info me-2"></i> Junior Admins &amp; Staff Accounts</h6>
+                <small class="text-muted">Set assigned monthly tariffs, manage suspension and instant account unlocking</small>
               </div>
-              <button class="btn btn-outline-light btn-sm" onclick="loadJuniorAdmins()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+              <button class="btn btn-primary btn-sm rounded-pill" onclick="openCreateJuniorAdminModal()">
+                <i class="bi bi-person-plus-fill me-1"></i> Add Junior Admin
+              </button>
             </div>
-            <div class="card-body p-0">
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 text-white">
-                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                    <tr>
-                      <th class="ps-4">Admin Name / Username</th>
-                      <th>Contact Info</th>
-                      <th>Assigned Monthly Fee</th>
-                      <th>Status</th>
-                      <th>Expiry Date</th>
-                      <th>Days Left</th>
-                      <th class="text-end pe-4">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="junior-admins-table-body">
-                    <tr>
-                      <td colspan="7" class="text-center py-4 text-muted">
-                        <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading Junior Admins...
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 text-white">
+                <thead class="bg-black bg-opacity-30 text-muted small text-uppercase">
+                  <tr>
+                    <th class="ps-4">Admin Name / Username</th>
+                    <th>Contact Info</th>
+                    <th>Monthly Fee</th>
+                    <th>Status</th>
+                    <th>Expiry Date</th>
+                    <th>Days Remaining</th>
+                    <th class="text-end pe-4">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="junior-admins-table-body">
+                  <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm me-2"></div> Loading staff records...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Tab 4: Payment History & Generated Receipts -->
+        <!-- TAB 4: PAYMENT LEDGER & RECEIPTS -->
         <div class="tab-pane fade" id="tab-payments" role="tabpanel">
-          <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div class="data-table-card">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
               <div>
-                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-receipt-cutoff text-success me-2"></i> Subscription Payment Ledger &amp; Receipts</h5>
-                <small class="text-muted">Complete audit trail of monthly payments, M-Pesa STK push and manual confirmations</small>
+                <h6 class="text-white fw-bold mb-0"><i class="bi bi-receipt text-success me-2"></i> Subscription Payment Ledger</h6>
+                <small class="text-muted">Confirmed transactions, generated platform receipts, and manual billing confirmations</small>
               </div>
-              <button class="btn btn-outline-light btn-sm" onclick="loadPaymentHistory()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+              <button class="btn btn-outline-light btn-sm rounded-pill" onclick="loadPaymentHistory()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Ledger
+              </button>
             </div>
-            <div class="card-body p-0">
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 text-white">
-                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                    <tr>
-                      <th class="ps-4">Receipt #</th>
-                      <th>Shop / Admin</th>
-                      <th>Amount Paid</th>
-                      <th>Payment Method</th>
-                      <th>Reference / M-Pesa</th>
-                      <th>Confirmed By</th>
-                      <th>Date &amp; Time</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody id="payments-table-body">
-                    <tr>
-                      <td colspan="8" class="text-center py-4 text-muted">Loading payment records...</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 text-white">
+                <thead class="bg-black bg-opacity-30 text-muted small text-uppercase">
+                  <tr>
+                    <th class="ps-4">Receipt #</th>
+                    <th>Shop / Admin</th>
+                    <th>Amount Paid</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th>Confirmed By</th>
+                    <th>Date &amp; Time</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="payments-table-body">
+                  <tr>
+                    <td colspan="8" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm me-2"></div> Loading payments...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Tab 5: Audit Logs -->
+        <!-- TAB 5: LOGIN ACTIVITY & SECURITY MONITORING -->
+        <div class="tab-pane fade" id="tab-security" role="tabpanel">
+          <div class="data-table-card">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+              <div>
+                <h6 class="text-white fw-bold mb-0"><i class="bi bi-shield-check text-info me-2"></i> Real-time Authentication &amp; Login Monitoring</h6>
+                <small class="text-muted">Sign-in audits, Passkey authentications, rate limiting lockouts, and 2FA activities</small>
+              </div>
+              <button class="btn btn-outline-light btn-sm rounded-pill" onclick="loadSecurityActivity()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Logs
+              </button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 text-white">
+                <thead class="bg-black bg-opacity-30 text-muted small text-uppercase">
+                  <tr>
+                    <th class="ps-4">Timestamp</th>
+                    <th>User</th>
+                    <th>Event Type</th>
+                    <th>Status</th>
+                    <th>IP Address</th>
+                    <th>Device &amp; Browser</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="security-table-body">
+                  <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm me-2"></div> Loading security activity...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: AUDIT LOGS -->
         <div class="tab-pane fade" id="tab-audit" role="tabpanel">
-          <div class="card border-0 shadow-sm" style="background: var(--navy-surface, #14213D); border-radius: 18px;">
-            <div class="card-header bg-transparent border-bottom border-secondary border-opacity-25 py-3 d-flex justify-content-between align-items-center">
+          <div class="data-table-card">
+            <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
               <div>
-                <h5 class="mb-0 text-white fw-bold"><i class="bi bi-journal-text text-info me-2"></i> System Security &amp; Activity Audit Logs</h5>
-                <small class="text-muted">Chronological trail of administrative actions and security events</small>
+                <h6 class="text-white fw-bold mb-0"><i class="bi bi-journal-text text-primary me-2"></i> Administrative Activity Audit Trail</h6>
+                <small class="text-muted">Complete chronological record of all administrative, configuration, and data adjustments</small>
               </div>
-              <button class="btn btn-outline-light btn-sm" onclick="loadAuditLogs()"><i class="bi bi-arrow-clockwise me-1"></i> Refresh</button>
+              <button class="btn btn-outline-light btn-sm rounded-pill" onclick="loadAuditLogs()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Audits
+              </button>
             </div>
-            <div class="card-body p-0">
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0 text-white">
-                  <thead class="bg-black bg-opacity-25 text-muted small text-uppercase">
-                    <tr>
-                      <th class="ps-4">Timestamp</th>
-                      <th>User</th>
-                      <th>Action</th>
-                      <th>Entity</th>
-                      <th>Details</th>
-                      <th>IP Address</th>
-                    </tr>
-                  </thead>
-                  <tbody id="audit-logs-table-body">
-                    <tr>
-                      <td colspan="6" class="text-center py-4 text-muted">Loading audit logs...</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 text-white">
+                <thead class="bg-black bg-opacity-30 text-muted small text-uppercase">
+                  <tr>
+                    <th class="ps-4">Timestamp</th>
+                    <th>Operator</th>
+                    <th>Action</th>
+                    <th>Target Entity</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-logs-table-body">
+                  <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm me-2"></div> Loading audit logs...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Tab 6: System Health -->
+        <!-- TAB 7: SYSTEM HEALTH -->
         <div class="tab-pane fade" id="tab-health" role="tabpanel">
           <div class="row g-4" id="health-cards-container">
             <div class="col-12 text-center text-muted py-4">
-              <div class="spinner-border spinner-border-sm me-2" role="status"></div> Loading system health...
+              <div class="spinner-border spinner-border-sm me-2"></div> Polling engine telemetry...
             </div>
           </div>
         </div>

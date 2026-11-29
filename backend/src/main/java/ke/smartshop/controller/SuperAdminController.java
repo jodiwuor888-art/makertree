@@ -34,6 +34,7 @@ public class SuperAdminController {
     private final TenantRepository tenantRepository;
     private final ProductRepository productRepository;
     private final SaleRepository saleRepository;
+    private final LoginActivityRepository loginActivityRepository;
 
     public SuperAdminController(UserRepository userRepository,
                                 AdminSubscriptionRepository subscriptionRepository,
@@ -45,7 +46,8 @@ public class SuperAdminController {
                                 AuditLogRepository auditLogRepository,
                                 TenantRepository tenantRepository,
                                 ProductRepository productRepository,
-                                SaleRepository saleRepository) {
+                                SaleRepository saleRepository,
+                                LoginActivityRepository loginActivityRepository) {
         this.userRepository = userRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.paymentRepository = paymentRepository;
@@ -57,6 +59,7 @@ public class SuperAdminController {
         this.tenantRepository = tenantRepository;
         this.productRepository = productRepository;
         this.saleRepository = saleRepository;
+        this.loginActivityRepository = loginActivityRepository;
     }
 
     // =========================================================================
@@ -66,17 +69,24 @@ public class SuperAdminController {
     @GetMapping("/overview")
     public ResponseEntity<Map<String, Object>> getOverview() {
         Map<String, Object> data = subscriptionService.getSuperAdminMetrics();
-        long totalJuniorAdmins = userRepository.countByRole("JUNIOR_ADMIN");
         long totalShops = tenantRepository.count();
         long activeShops = tenantRepository.countByStatus(Tenant.Status.ACTIVE);
+        long suspendedShops = tenantRepository.countByStatus(Tenant.Status.SUSPENDED);
+        long totalShopOwners = userRepository.countByRole("ADMIN");
+        long totalJuniorAdmins = userRepository.countByRole("JUNIOR_ADMIN");
         long totalProducts = productRepository.count();
         long totalSalesCount = saleRepository.count();
+        long securityEventsCount = auditLogRepository.count();
 
-        data.put("totalJuniorAdminsCount", totalJuniorAdmins);
         data.put("totalShopsCount", totalShops);
         data.put("activeShopsCount", activeShops);
+        data.put("suspendedShopsCount", suspendedShops);
+        data.put("totalShopOwnersCount", totalShopOwners);
+        data.put("totalJuniorAdminsCount", totalJuniorAdmins);
         data.put("totalProductsPlatform", totalProducts);
         data.put("totalSalesPlatform", totalSalesCount);
+        data.put("securityEventsCount", securityEventsCount);
+
         return ResponseEntity.ok(data);
     }
 
@@ -331,7 +341,7 @@ public class SuperAdminController {
     }
 
     // =========================================================================
-    // 4. JUNIOR ADMIN MANAGEMENT (Backward compatibility)
+    // 4. JUNIOR ADMIN MANAGEMENT & USER SUSPENSION CONTROLS
     // =========================================================================
 
     @GetMapping("/junior-admins")
@@ -347,6 +357,7 @@ public class SuperAdminController {
             m.put("email", u.getEmail());
             m.put("phoneNumber", u.getPhoneNumber());
             m.put("isActive", u.getIsActive());
+            m.put("isSuspended", u.getIsSuspended());
             m.put("shopName", u.getTenant() != null ? u.getTenant().getName() : "Platform Default");
             m.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toString() : null);
 
@@ -446,6 +457,7 @@ public class SuperAdminController {
                 .orElseThrow(() -> new RuntimeException("User not found: " + id));
 
         user.setIsActive(!user.getIsActive());
+        user.setIsSuspended(!user.getIsActive());
         userRepository.save(user);
 
         subscriptionRepository.findByUserId(id).ifPresent(sub -> {
@@ -455,7 +467,35 @@ public class SuperAdminController {
         return ResponseEntity.ok(Map.of(
             "id", user.getId(),
             "isActive", user.getIsActive(),
+            "isSuspended", user.getIsSuspended(),
             "message", "User " + user.getUsername() + " status is now " + (user.getIsActive() ? "active" : "suspended")
+        ));
+    }
+
+    @PutMapping("/users/{id}/unsuspend")
+    public ResponseEntity<?> unsuspendUser(@PathVariable Long id, Authentication auth) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found: " + id));
+
+        user.setIsSuspended(false);
+        user.setIsActive(true);
+        user.setFailedLoginAttempts(0);
+        user.setLockoutUntil(null);
+        userRepository.save(user);
+
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("USER_UNSUSPENDED");
+            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
+            audit.setDetails("User account " + user.getUsername() + " was un-suspended and unlocked.");
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Account for user " + user.getUsername() + " has been successfully unsuspended and unlocked.",
+            "username", user.getUsername(),
+            "isActive", true,
+            "isSuspended", false
         ));
     }
 
@@ -565,6 +605,32 @@ public class SuperAdminController {
                 return m;
             }).collect(Collectors.toList());
             return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.ok(new ArrayList<>());
+        }
+    }
+
+    // =========================================================================
+    // 6. LOGIN ACTIVITY & SYSTEM HEALTH
+    // =========================================================================
+
+    @GetMapping("/login-activity")
+    public ResponseEntity<List<Map<String, Object>>> getLoginActivity() {
+        try {
+            List<LoginActivity> activities = loginActivityRepository.findTop100ByOrderByCreatedAtDesc();
+            List<Map<String, Object>> list = activities.stream().map(a -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", a.getId());
+                m.put("username", a.getUsername() != null ? a.getUsername() : (a.getUser() != null ? a.getUser().getUsername() : "Anonymous"));
+                m.put("action", a.getAction());
+                m.put("ipAddress", a.getIpAddress());
+                m.put("deviceInfo", a.getDeviceInfo());
+                m.put("success", a.getSuccess());
+                m.put("details", a.getDetails());
+                m.put("createdAt", a.getCreatedAt() != null ? a.getCreatedAt().toString() : null);
+                return m;
+            }).collect(Collectors.toList());
+            return ResponseEntity.ok(list);
         } catch (Exception e) {
             return ResponseEntity.ok(new ArrayList<>());
         }

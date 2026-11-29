@@ -117,13 +117,20 @@ class ApiService {
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Authentication failed. Please check credentials.');
+        const err = new Error(errorData.error || 'Authentication failed. Please check credentials.');
+        err.status = res.status;
+        err.data = errorData;
+        throw err;
       }
 
       this.isBackendOnline = true;
       this.updateStatusBadge();
 
       const data = await res.json();
+      if (data.mfaRequired) {
+        return data; // Return MFA challenge payload for 2FA screen
+      }
+
       this.setAuthToken(data.token);
 
       const user = {
@@ -131,7 +138,9 @@ class ApiService {
         username: data.user.username,
         name: data.user.fullName || data.user.username,
         role: data.user.role,
-        email: data.user.email
+        email: data.user.email,
+        redirectTarget: data.user.redirectTarget || 'index.html',
+        mfaEnabled: data.user.mfaEnabled || false
       };
       this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, user);
       window.dispatchEvent(new CustomEvent('shop:role-changed', { detail: user }));
@@ -144,6 +153,56 @@ class ApiService {
       }
       throw err;
     }
+  }
+
+  async verifyMfa(mfaToken, code, username) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/auth/mfa/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mfaToken, code, username })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Invalid 2FA authentication code.');
+    }
+    const data = await res.json();
+    this.setAuthToken(data.token);
+    const user = {
+      id: data.user.id,
+      username: data.user.username,
+      name: data.user.fullName || data.user.username,
+      role: data.user.role,
+      email: data.user.email,
+      redirectTarget: data.user.redirectTarget || 'index.html',
+      mfaEnabled: true
+    };
+    this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, user);
+    window.dispatchEvent(new CustomEvent('shop:role-changed', { detail: user }));
+    return user;
+  }
+
+  async logout() {
+    try {
+      await this._fetch('/auth/logout', { method: 'POST' }).catch(() => {});
+    } finally {
+      this.clearAuthToken();
+      this._setLocal(API_CONFIG.STORAGE_KEYS.CURRENT_USER, null);
+      const isPages = window.location.pathname.includes('/pages/');
+      window.location.href = isPages ? 'login.html' : 'pages/login.html';
+    }
+  }
+
+  async resetPassword(identifier, newPassword) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, newPassword })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to reset password.');
+    }
+    return await res.json();
   }
 
   async setupAdmin(username, password, fullName, email) {
@@ -431,6 +490,10 @@ class ApiService {
       imageType: productData.imageType || null,
       imageSourceUrl: productData.imageSourceUrl || null,
       imageApproved: !!productData.imageApproved,
+      baseUnit: productData.baseUnit || 'Piece',
+      sellingUnits: productData.sellingUnits || [
+        { unitName: productData.baseUnit || 'Piece', conversionFactor: 1, sellingPrice: numPrice, isBaseUnit: true }
+      ],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -805,15 +868,19 @@ class ApiService {
     if (!product) throw new Error('Product not found in stock.');
 
     const qtySold = Number(saleData.quantitySold);
-    if (qtySold > product.remainingQuantity) {
-      throw new Error(`Insufficient stock: Only ${product.remainingQuantity} available!`);
+    const conversionFactor = Number(saleData.conversionFactor) || 1.0;
+    const baseUnitsDeducted = Math.max(1, Math.round(qtySold * conversionFactor));
+    const unitName = saleData.unitName || product.baseUnit || 'Piece';
+
+    if (baseUnitsDeducted > product.remainingQuantity) {
+      throw new Error(`Insufficient stock: Selling ${qtySold} ${unitName} requires ${baseUnitsDeducted} ${product.baseUnit || 'units'}, but only ${product.remainingQuantity} available!`);
     }
 
-    const unitPrice = Number(product.unitPrice);
+    const unitPrice = Number(saleData.unitPrice) || Number(product.unitPrice);
     const saleAmount = unitPrice * qtySold;
     const previousQuantity = Number(product.remainingQuantity);
-    const remainingQuantity = previousQuantity - qtySold;
-    const remainingStockValue = unitPrice * remainingQuantity;
+    const remainingQuantity = previousQuantity - baseUnitsDeducted;
+    const remainingStockValue = Number(product.unitPrice) * remainingQuantity;
 
     let backendSale = null;
     if (this.isBackendOnline) {
@@ -824,6 +891,10 @@ class ApiService {
           body: JSON.stringify({
             productId: Number(product.id),
             quantitySold: qtySold,
+            unitPrice: unitPrice,
+            unitName: unitName,
+            conversionFactor: conversionFactor,
+            baseUnitsDeducted: baseUnitsDeducted,
             paymentMethod: saleData.paymentMethod || 'CASH',
             notes: saleData.customerNote || ''
           })
@@ -853,6 +924,10 @@ class ApiService {
       productId: product.id,
       productName: product.name,
       category: product.category,
+      baseUnit: product.baseUnit || 'Piece',
+      unitName: unitName,
+      conversionFactor: conversionFactor,
+      baseUnitsDeducted: baseUnitsDeducted,
       isFashion: isFashion,
       isFashionProduct: isFashion,
       size: product.size || '',
@@ -865,7 +940,7 @@ class ApiService {
       remainingStockValue,
       paymentMethod: saleData.paymentMethod || 'Cash',
       customerNote: saleData.customerNote || '',
-      cashier: this.getCurrentUser().name,
+      cashier: this.getCurrentUser()?.fullName || this.getCurrentUser()?.username || 'Cashier',
       reversed: false,
       date: now.toISOString().split('T')[0],
       time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
@@ -881,7 +956,7 @@ class ApiService {
       productId: product.id,
       productName: product.name,
       movementType: 'SALE',
-      quantityAffected: -qtySold,
+      quantityAffected: -baseUnitsDeducted,
       previousQuantity,
       newQuantity: remainingQuantity,
       reason: `Customer Sale #${uniqueReceiptNo}`,
@@ -917,7 +992,8 @@ class ApiService {
     if (!product) throw new Error('Associated product no longer exists in database.');
 
     const previousQuantity = Number(product.remainingQuantity);
-    const restoredQuantity = previousQuantity + Number(sale.quantitySold);
+    const unitsToRestore = Number(sale.baseUnitsDeducted) || (Number(sale.quantitySold) * (Number(sale.conversionFactor) || 1));
+    const restoredQuantity = previousQuantity + unitsToRestore;
 
     if (this.isBackendOnline && Number.isInteger(Number(saleId))) {
       try {
@@ -1826,12 +1902,12 @@ class ApiService {
     if (cached) return cached;
     const shops = this._getLocal('smart_duka_shops_v2') || [];
     return {
-      totalRevenueCollected: 15000,
-      activeSubscribersCount: 3,
-      pendingRenewalsCount: 1,
-      totalJuniorAdminsCount: 2,
-      totalShopsCount: shops.length || 1,
-      activeShopsCount: shops.length || 1,
+      totalRevenueCollected: 0,
+      activeSubscribersCount: 0,
+      pendingRenewalsCount: 0,
+      totalJuniorAdminsCount: 0,
+      totalShopsCount: shops.length,
+      activeShopsCount: shops.length,
       totalProductsPlatform: (this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || []).length,
       totalSalesPlatform: (this._getLocal(API_CONFIG.STORAGE_KEYS.SALES) || []).length
     };
@@ -2024,28 +2100,7 @@ class ApiService {
     } catch (err) {
       console.warn('Super Admin shops error, using fallback:', err);
     }
-    const cached = this._getLocal('smart_duka_shops_v2');
-    if (cached && cached.length > 0) return cached;
-    return [
-      {
-        id: 1,
-        tenantCode: 'MAMA-VELMA-01',
-        name: 'Mama Velma Smart Shop (Main)',
-        ownerName: 'Mama Velma',
-        ownerEmail: 'admin@smartshop.ke',
-        ownerPhone: '+254700000000',
-        businessType: 'Retail & Fashion Store',
-        status: 'ACTIVE',
-        createdAt: new Date().toISOString(),
-        productCount: (this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || []).length,
-        staffCount: 2,
-        subscriptionStatus: 'ACTIVE',
-        monthlyFeeKSh: 1000,
-        expiryDate: '2026-12-31',
-        planName: 'Enterprise Growth Tier',
-        extraAdminSeats: 1
-      }
-    ];
+    return this._getLocal('smart_duka_shops_v2') || [];
   }
 
   async updateShopStatus(shopId, status) {
@@ -2094,43 +2149,7 @@ class ApiService {
     } catch (err) {
       console.warn('Super Admin plans error, using fallback:', err);
     }
-    const cached = this._getLocal('smart_duka_plans_v2');
-    if (cached && cached.length > 0) return cached;
-    return [
-      {
-        id: 1,
-        name: 'Starter Retailer',
-        monthlyFee: 500,
-        description: 'For small single-kiosk shops and boutiques',
-        maxProducts: 200,
-        maxCashiers: 1,
-        maxAdminSeats: 1,
-        extraSeatPriceKes: 100,
-        isActive: true
-      },
-      {
-        id: 2,
-        name: 'Growing Business Tier',
-        monthlyFee: 1500,
-        description: 'Multi-category retail and fashion duka',
-        maxProducts: 2000,
-        maxCashiers: 5,
-        maxAdminSeats: 2,
-        extraSeatPriceKes: 150,
-        isActive: true
-      },
-      {
-        id: 3,
-        name: 'Enterprise Superstore',
-        monthlyFee: 3500,
-        description: 'Unlimited catalog with multi-branch management',
-        maxProducts: null,
-        maxCashiers: null,
-        maxAdminSeats: 10,
-        extraSeatPriceKes: 200,
-        isActive: true
-      }
-    ];
+    return this._getLocal('smart_duka_plans_v2') || [];
   }
 
   async createSuperAdminPlan(planData) {
@@ -2168,19 +2187,65 @@ class ApiService {
     } catch (err) {
       console.warn('Super Admin audit logs error, using fallback:', err);
     }
-    const cached = this._getLocal('smart_duka_audit_logs_v2');
-    if (cached && cached.length > 0) return cached;
-    return [
-      {
-        id: 1,
-        timestamp: new Date().toISOString(),
-        username: 'SUPER_ADMIN',
-        action: 'PLATFORM_ONLINE',
-        entityName: 'Mama Velma Smart Shop',
-        details: 'Audit logging engine active and synchronized.',
-        ipAddress: '127.0.0.1'
+    return this._getLocal('smart_duka_audit_logs_v2') || [];
+  }
+
+  async getSuperAdminLoginActivity() {
+    try {
+      const res = await this._fetch('/super-admin/login-activity');
+      if (res && res.ok) {
+        return await res.json();
       }
-    ];
+    } catch (err) {
+      console.warn('Super Admin login activity error:', err);
+    }
+    return [];
+  }
+
+  async unsuspendUser(userId) {
+    const res = await this._fetch(`/super-admin/users/${userId}/unsuspend`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to unsuspend user.');
+    }
+    return await res.json();
+  }
+
+  async setupMfa() {
+    const res = await this._fetch('/auth/mfa/setup', {
+      method: 'POST'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to initialize MFA setup.');
+    }
+    return await res.json();
+  }
+
+  async verifyMfaSetup(code) {
+    const res = await this._fetch('/auth/mfa/verify-setup', {
+      method: 'POST',
+      body: JSON.stringify({ code })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to verify MFA setup.');
+    }
+    return await res.json();
+  }
+
+  async disableMfa(code) {
+    const res = await this._fetch('/auth/mfa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ code })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to disable MFA.');
+    }
+    return await res.json();
   }
 
   async getSuperAdminSystemHealth() {
@@ -2200,9 +2265,9 @@ class ApiService {
     return {
       status: 'HEALTHY',
       platform: 'Mama Velma Smart Shop',
-      totalShops: shops.length || 1,
-      totalUsers: 2,
-      activeSubscriptions: 1,
+      totalShops: shops.length,
+      totalUsers: (this._getLocal('smart_duka_junior_admins_v2') || []).length,
+      activeSubscriptions: 0,
       totalMemoryMb: 512,
       usedMemoryMb: 180,
       freeMemoryMb: 332,

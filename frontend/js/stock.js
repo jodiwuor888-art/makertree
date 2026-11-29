@@ -253,10 +253,15 @@ function renderStockView() {
         </td>
         <td class="align-number text-secondary fw-semibold">
           ${formatCurrency(product.unitPrice, true)}
+          ${Array.isArray(product.sellingUnits) && product.sellingUnits.length > 1 ? `
+            <div class="small text-primary mt-0.5" style="font-size: 10px;" title="${product.sellingUnits.map(u => `${u.unitName}: KSh ${u.sellingPrice}`).join(' | ')}">
+              <i class="bi bi-boxes me-1"></i>${product.sellingUnits.length} pack tiers
+            </div>
+          ` : (product.baseUnit ? `<div class="small text-muted" style="font-size: 10px;">per ${typeof escapeHtml === 'function' ? escapeHtml(product.baseUnit) : product.baseUnit}</div>` : '')}
         </td>
         <td class="text-center">
           <span class="stock-qty-badge">${qty}</span>
-          <div class="text-muted" style="font-size: 10px;">Min: ${threshold}</div>
+          <div class="text-muted" style="font-size: 10px;">${typeof escapeHtml === 'function' ? escapeHtml(product.baseUnit || 'units') : (product.baseUnit || 'units')} • Min: ${threshold}</div>
         </td>
         <td class="align-number fw-bold text-navy">
           ${formatCurrency(totalRemainingAmount, true)}

@@ -6,6 +6,7 @@
 
 let availableProducts = [];
 let selectedProduct = null;
+let selectedSellingUnit = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadSaleProducts();
@@ -128,6 +129,7 @@ function checkUrlParamsForProduct() {
 
 function setupEventListeners() {
   const select = document.getElementById('sale-product-select');
+  const unitSelect = document.getElementById('sale-unit-select');
   const qtyInput = document.getElementById('sale-qty-input');
   const form = document.getElementById('record-sale-form');
   const searchFilter = document.getElementById('pos-product-search');
@@ -140,6 +142,10 @@ function setupEventListeners() {
     onProductSelected(e.target.value);
   });
 
+  unitSelect?.addEventListener('change', (e) => {
+    onUnitSelected(e.target.value);
+  });
+
   qtyInput?.addEventListener('input', () => {
     calculateSalePreview();
   });
@@ -147,15 +153,56 @@ function setupEventListeners() {
   form?.addEventListener('submit', handleSaleSubmit);
 }
 
+function onUnitSelected(unitIndex) {
+  if (!selectedProduct) return;
+  const units = getProductSellingUnits(selectedProduct);
+  const idx = parseInt(unitIndex, 10);
+  selectedSellingUnit = units[idx] || units[0];
+
+  const convBadge = document.getElementById('unit-conversion-badge');
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  if (convBadge && selectedSellingUnit) {
+    convBadge.textContent = `1 ${selectedSellingUnit.unitName} = ${selectedSellingUnit.conversionFactor} ${baseUnit}${selectedSellingUnit.conversionFactor > 1 ? 's' : ''}`;
+  }
+
+  const priceEl = document.getElementById('info-unit-price');
+  if (priceEl && selectedSellingUnit) {
+    priceEl.textContent = formatCurrency(selectedSellingUnit.sellingPrice, true);
+  }
+
+  calculateSalePreview();
+}
+
+function getProductSellingUnits(p) {
+  if (Array.isArray(p.sellingUnits) && p.sellingUnits.length > 0) {
+    return p.sellingUnits;
+  }
+  const baseUnit = p.baseUnit || 'Piece';
+  return [
+    {
+      unitName: `Single ${baseUnit}`,
+      conversionFactor: 1.0,
+      sellingPrice: Number(p.unitPrice),
+      isBaseUnit: true
+    }
+  ];
+}
+
 async function onProductSelected(productId) {
   const qtyInput = document.getElementById('sale-qty-input');
+  const unitSelect = document.getElementById('sale-unit-select');
   const submitBtn = document.getElementById('btn-submit-sale');
   const infoBox = document.getElementById('product-info-box');
 
   if (!productId) {
     selectedProduct = null;
+    selectedSellingUnit = null;
     qtyInput.disabled = true;
     qtyInput.value = '';
+    if (unitSelect) {
+      unitSelect.disabled = true;
+      unitSelect.innerHTML = '<option value="">-- Select a product first --</option>';
+    }
     submitBtn.disabled = true;
     infoBox.classList.add('d-none');
     resetPreview();
@@ -175,11 +222,31 @@ async function onProductSelected(productId) {
     if (selectedProduct.supplier) parts.push(`Brand: ${selectedProduct.supplier}`);
     variantNotice = ` • ${parts.join(' | ') || 'Apparel'}`;
   }
-  document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} units${variantNotice}`;
-  document.getElementById('info-unit-price').textContent = formatCurrency(selectedProduct.unitPrice, true);
+
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} ${baseUnit}s${variantNotice}`;
+
+  // Populate Selling Options / Pack Tiers
+  const units = getProductSellingUnits(selectedProduct);
+  selectedSellingUnit = units[0];
+
+  if (unitSelect) {
+    unitSelect.disabled = false;
+    unitSelect.innerHTML = units.map((u, i) => `
+      <option value="${i}" ${u.isBaseUnit ? 'selected' : ''}>
+        ${escapeHtml(u.unitName)} — ${formatCurrency(u.sellingPrice, false)} (${u.conversionFactor} ${baseUnit}${u.conversionFactor > 1 ? 's' : ''})
+      </option>
+    `).join('');
+  }
+
+  const convBadge = document.getElementById('unit-conversion-badge');
+  if (convBadge && selectedSellingUnit) {
+    convBadge.textContent = `1 ${selectedSellingUnit.unitName} = ${selectedSellingUnit.conversionFactor} ${baseUnit}${selectedSellingUnit.conversionFactor > 1 ? 's' : ''}`;
+  }
+
+  document.getElementById('info-unit-price').textContent = formatCurrency(selectedSellingUnit.sellingPrice, true);
 
   qtyInput.disabled = false;
-  qtyInput.max = selectedProduct.remainingQuantity;
   qtyInput.value = '1';
   submitBtn.disabled = false;
 
@@ -194,8 +261,12 @@ function calculateSalePreview() {
   const submitBtn = document.getElementById('btn-submit-sale');
 
   const qtySold = parseInt(qtyInput.value, 10) || 0;
-  const unitPrice = Number(selectedProduct.unitPrice);
+  const factor = Number(selectedSellingUnit?.conversionFactor) || 1.0;
+  const unitPrice = Number(selectedSellingUnit?.sellingPrice) || Number(selectedProduct.unitPrice);
   const currentStock = Number(selectedProduct.remainingQuantity);
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+
+  const baseUnitsDeducted = Math.round(qtySold * factor);
 
   let isInvalid = false;
 
@@ -205,8 +276,8 @@ function calculateSalePreview() {
     feedback.classList.remove('d-none');
     qtyInput.classList.add('is-invalid');
     isInvalid = true;
-  } else if (qtySold > currentStock) {
-    feedback.textContent = `Cannot sell ${qtySold} units! Only ${currentStock} available in stock.`;
+  } else if (baseUnitsDeducted > currentStock) {
+    feedback.textContent = `Cannot sell ${qtySold} ${selectedSellingUnit?.unitName || 'packs'}! Requires ${baseUnitsDeducted} ${baseUnit}s, but only ${currentStock} ${baseUnit}s available in stock.`;
     feedback.classList.remove('d-none');
     qtyInput.classList.add('is-invalid');
     isInvalid = true;
@@ -219,14 +290,21 @@ function calculateSalePreview() {
 
   // Live Math calculations
   const saleAmount = isInvalid ? 0 : unitPrice * qtySold;
-  const remainingQty = Math.max(0, currentStock - (isInvalid ? 0 : qtySold));
-  const remainingVal = remainingQty * unitPrice;
+  const remainingQty = Math.max(0, currentStock - (isInvalid ? 0 : baseUnitsDeducted));
+  const remainingVal = remainingQty * Number(selectedProduct.unitPrice);
+
+  const previewOption = document.getElementById('preview-sale-option');
+  if (previewOption) previewOption.textContent = selectedSellingUnit?.unitName || 'Base Unit';
 
   document.getElementById('preview-sale-item').textContent = selectedProduct.name;
   document.getElementById('preview-sale-price').textContent = formatCurrency(unitPrice, true);
-  document.getElementById('preview-sale-qty').textContent = `${qtySold} units`;
+  document.getElementById('preview-sale-qty').textContent = `${qtySold} pack${qtySold > 1 ? 's' : ''}`;
+  
+  const previewDeduction = document.getElementById('preview-sale-deduction');
+  if (previewDeduction) previewDeduction.textContent = `${baseUnitsDeducted} ${baseUnit}${baseUnitsDeducted > 1 ? 's' : ''}`;
+
   document.getElementById('preview-sale-amount').textContent = formatCurrency(saleAmount, true);
-  document.getElementById('preview-remaining-qty').textContent = `${remainingQty} units`;
+  document.getElementById('preview-remaining-qty').textContent = `${remainingQty} ${baseUnit}s`;
   document.getElementById('preview-remaining-val').textContent = formatCurrency(remainingVal, true);
 }
 
@@ -263,7 +341,11 @@ async function handleSaleSubmit(e) {
   const paymentMethod = document.getElementById('sale-payment-method').value;
   const customerNote = document.getElementById('sale-note').value;
 
-  if (isNaN(qtySold) || qtySold <= 0 || qtySold > selectedProduct.remainingQuantity) {
+  const factor = Number(selectedSellingUnit?.conversionFactor) || 1.0;
+  const baseUnitsDeducted = Math.round(qtySold * factor);
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+
+  if (isNaN(qtySold) || qtySold <= 0 || baseUnitsDeducted > selectedProduct.remainingQuantity) {
     return;
   }
 
@@ -271,21 +353,28 @@ async function handleSaleSubmit(e) {
     const saleRecord = await window.API.recordSale({
       productId: selectedProduct.id,
       quantitySold: qtySold,
+      unitPrice: selectedSellingUnit?.sellingPrice || selectedProduct.unitPrice,
+      unitName: selectedSellingUnit?.unitName || `Single ${baseUnit}`,
+      conversionFactor: factor,
+      baseUnitsDeducted: baseUnitsDeducted,
       paymentMethod,
       customerNote
     });
 
-    // 8.3 ATTRACTIVE SWEETALERT2 SUCCESS MESSAGE (Exact Example Format)
+    const unitLabel = saleRecord.unitName || `Single ${baseUnit}`;
+    const deductionNotice = factor > 1 ? ` (${baseUnitsDeducted} ${baseUnit}s deducted from stock)` : '';
+
     await Swal.fire({
       title: 'Sale Recorded Successfully!',
       html: `
         <div class="text-start p-3 bg-light rounded-3 border">
-          <div class="mb-2"><strong>Item:</strong> ${saleRecord.productName}</div>
-          <div class="mb-2"><strong>Quantity Sold:</strong> ${saleRecord.quantitySold} units</div>
-          <div class="mb-2"><strong>Unit Price:</strong> ${formatCurrency(saleRecord.unitPrice, true)}</div>
+          <div class="mb-2"><strong>Item:</strong> ${escapeHtml(saleRecord.productName)}</div>
+          <div class="mb-2"><strong>Selling Unit:</strong> <span class="badge bg-primary bg-opacity-10 text-primary">${escapeHtml(unitLabel)}</span></div>
+          <div class="mb-2"><strong>Packs Sold:</strong> ${saleRecord.quantitySold} pack${saleRecord.quantitySold > 1 ? 's' : ''}${deductionNotice}</div>
+          <div class="mb-2"><strong>Pack Price:</strong> ${formatCurrency(saleRecord.unitPrice, true)}</div>
           <div class="mb-2 fs-5 fw-bold text-success"><strong>Sale Amount:</strong> ${formatCurrency(saleRecord.saleAmount, true)}</div>
           <hr class="my-2">
-          <div class="mb-1 text-muted"><strong>Remaining Quantity:</strong> <span class="fw-bold text-navy">${saleRecord.remainingQuantity} units</span></div>
+          <div class="mb-1 text-muted"><strong>Remaining Stock:</strong> <span class="fw-bold text-navy">${saleRecord.remainingQuantity} ${baseUnit}s</span></div>
           <div class="mb-0 text-muted"><strong>Remaining Stock Value:</strong> <span class="fw-bold text-navy">${formatCurrency(saleRecord.remainingStockValue, true)}</span></div>
         </div>
       `,
@@ -320,6 +409,8 @@ async function handleSaleSubmit(e) {
  */
 function printThermalReceipt(sale) {
   const receiptNo = String(sale.receiptNo || sale.id || 'SALE').slice(-6).toUpperCase();
+  const unitLabel = sale.unitName ? ` [${sale.unitName}]` : '';
+  const baseUnit = sale.baseUnit || 'units';
   const receiptWindow = window.open('', '_blank', 'width=380,height=550');
   if (!receiptWindow) {
     if (window.Swal) {
@@ -331,10 +422,10 @@ function printThermalReceipt(sale) {
             <div class="text-center text-muted small">Kenya Retail POS System</div>
             <div class="border-bottom my-2"></div>
             <div><strong>Receipt #:</strong> ${receiptNo}</div>
-            <div><strong>Item:</strong> ${escapeHtml(sale.productName)}</div>
-            <div><strong>Quantity:</strong> ${sale.quantitySold} units</div>
+            <div><strong>Item:</strong> ${escapeHtml(sale.productName)}${escapeHtml(unitLabel)}</div>
+            <div><strong>Quantity:</strong> ${sale.quantitySold} pack(s)</div>
             <div><strong>Total Paid:</strong> ${formatCurrency(sale.saleAmount, true)}</div>
-            <div><strong>Remaining Stock:</strong> ${sale.remainingQuantity} units</div>
+            <div><strong>Remaining Stock:</strong> ${sale.remainingQuantity} ${escapeHtml(baseUnit)}</div>
           </div>
         `,
         confirmButtonText: 'Print',
@@ -367,6 +458,7 @@ function printThermalReceipt(sale) {
         <div class="flex"><span>Payment:</span><span>${sale.paymentMethod || 'Cash'}</span></div>
         <div class="line"></div>
         <div class="bold">${sale.productName}</div>
+        <div class="small text-muted">${sale.unitName || ''}</div>
         <div class="flex">
           <span>${sale.quantitySold} x ${formatCurrency(sale.unitPrice, false)}</span>
           <span class="bold">${formatCurrency(sale.saleAmount, true)}</span>
@@ -377,7 +469,7 @@ function printThermalReceipt(sale) {
           <span>${formatCurrency(sale.saleAmount, true)}</span>
         </div>
         <div class="line"></div>
-        <div class="flex"><span>Remaining Stock:</span><span>${sale.remainingQuantity} units</span></div>
+        <div class="flex"><span>Remaining Stock:</span><span>${sale.remainingQuantity} ${baseUnit}</span></div>
         <div class="center" style="margin-top: 15px;">
           Asante sana kwa biashara!<br>
           Karibu tena!

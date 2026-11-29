@@ -33,8 +33,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 })
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
-        if (!user.getIsActive() || user.getIsSuspended()) {
-            throw new UsernameNotFoundException("User account is inactive or suspended: " + username);
+        // Active/suspended check moved to AuthController.login() to allow more descriptive error handling.
+        // JwtAuthFilter also uses this, so we must still block truly disabled accounts.
+        if (user.getIsActive() != null && !user.getIsActive()) {
+            throw new UsernameNotFoundException("User account is disabled: " + username);
         }
 
         List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();

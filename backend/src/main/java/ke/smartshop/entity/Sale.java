@@ -39,6 +39,15 @@ public class Sale {
     @Column(name = "total_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal totalAmount;
 
+    @Column(name = "unit_name", length = 50)
+    private String unitName;
+
+    @Column(name = "conversion_factor", precision = 10, scale = 4)
+    private Double conversionFactor = 1.0;
+
+    @Column(name = "base_units_deducted")
+    private Integer baseUnitsDeducted;
+
     @Column(name = "payment_method", length = 30)
     private String paymentMethod = "CASH";
 
@@ -84,6 +93,9 @@ public class Sale {
         private Integer quantitySold;
         private BigDecimal unitPrice;
         private BigDecimal totalAmount;
+        private String unitName;
+        private Double conversionFactor = 1.0;
+        private Integer baseUnitsDeducted;
         private String paymentMethod = "CASH";
         private User cashier;
         private Boolean isReversed = false;
@@ -97,6 +109,9 @@ public class Sale {
         public SaleBuilder quantitySold(Integer quantitySold) { this.quantitySold = quantitySold; return this; }
         public SaleBuilder unitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; return this; }
         public SaleBuilder totalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; return this; }
+        public SaleBuilder unitName(String unitName) { this.unitName = unitName; return this; }
+        public SaleBuilder conversionFactor(Double conversionFactor) { this.conversionFactor = conversionFactor; return this; }
+        public SaleBuilder baseUnitsDeducted(Integer baseUnitsDeducted) { this.baseUnitsDeducted = baseUnitsDeducted; return this; }
         public SaleBuilder paymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; return this; }
         public SaleBuilder cashier(User cashier) { this.cashier = cashier; return this; }
         public SaleBuilder isReversed(Boolean isReversed) { this.isReversed = isReversed; return this; }
@@ -112,6 +127,9 @@ public class Sale {
             s.setQuantitySold(this.quantitySold);
             s.setUnitPrice(this.unitPrice);
             s.setTotalAmount(this.totalAmount);
+            s.setUnitName(this.unitName);
+            s.setConversionFactor(this.conversionFactor != null ? this.conversionFactor : 1.0);
+            s.setBaseUnitsDeducted(this.baseUnitsDeducted);
             s.setPaymentMethod(this.paymentMethod);
             s.setCashier(this.cashier);
             s.setIsReversed(this.isReversed != null ? this.isReversed : false);
@@ -149,6 +167,22 @@ public class Sale {
 
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
+
+    public String getUnitName() { return unitName != null ? unitName : "Piece"; }
+    public void setUnitName(String unitName) { this.unitName = unitName; }
+
+    public Double getConversionFactor() { return conversionFactor != null ? conversionFactor : 1.0; }
+    public void setConversionFactor(Double conversionFactor) { this.conversionFactor = conversionFactor; }
+
+    public Integer getBaseUnitsDeducted() {
+        if (baseUnitsDeducted != null) return baseUnitsDeducted;
+        if (quantitySold != null) {
+            double factor = getConversionFactor();
+            return (int) Math.round(quantitySold * factor);
+        }
+        return 0;
+    }
+    public void setBaseUnitsDeducted(Integer baseUnitsDeducted) { this.baseUnitsDeducted = baseUnitsDeducted; }
 
     public String getPaymentMethod() { return paymentMethod; }
     public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }

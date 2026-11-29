@@ -49,6 +49,12 @@ public class Product {
     @Column(name = "unit_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal unitPrice;
 
+    @Column(name = "base_unit", length = 50)
+    private String baseUnit = "Piece";
+
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private java.util.List<ProductUnit> sellingUnits = new java.util.ArrayList<>();
+
     @Size(max = 50)
     @Column(name = "size", length = 50)
     private String size;
@@ -200,6 +206,12 @@ public class Product {
 
     public BigDecimal getUnitPrice() { return unitPrice; }
     public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
+
+    public String getBaseUnit() { return baseUnit != null && !baseUnit.isBlank() ? baseUnit : "Piece"; }
+    public void setBaseUnit(String baseUnit) { this.baseUnit = baseUnit; }
+
+    public java.util.List<ProductUnit> getSellingUnits() { return sellingUnits != null ? sellingUnits : new java.util.ArrayList<>(); }
+    public void setSellingUnits(java.util.List<ProductUnit> sellingUnits) { this.sellingUnits = sellingUnits; }
 
     public String getSize() { return size; }
     public void setSize(String size) { this.size = size; }

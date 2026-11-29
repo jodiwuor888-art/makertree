@@ -102,6 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial calculation render
   updateLivePreview();
+  initSellingUnitsManager();
 
   // ============================================================
   // FORM SUBMISSION (USER REVIEW & FINAL CONFIRMATION)
@@ -232,6 +233,8 @@ document.addEventListener('DOMContentLoaded', () => {
       productApprovalStatus: document.getElementById('check-product-approval')?.checked ? 'APPROVED' : 'PENDING',
       imageApproved: document.getElementById('check-product-approval')?.checked ?? (imageApproved || !!imgData),
       imageBase64: imgData?.base64 || null,
+      baseUnit: document.getElementById('base-unit')?.value || 'Piece',
+      sellingUnits: getSellingUnitsPayload(),
       aiSuggestedCategory: window.AIProduct?.getLastAnalysis()?.suggestedCategory || null,
       aiSuggestedDescription: window.AIProduct?.getLastAnalysis()?.description || null
     };
@@ -360,4 +363,148 @@ async function manualGenerateAiIllustration() {
       showToast(err.message || 'AI illustration unavailable', 'info');
     }
   }
+}
+
+// ============================================================
+// MULTIPLE SELLING UNITS & PACK PRICING CONTROLLER
+// ============================================================
+let customSellingUnits = [];
+
+function initSellingUnitsManager() {
+  const tbody = document.getElementById('selling-units-tbody');
+  const addBtn = document.getElementById('btn-add-unit-row');
+  const baseUnitSelect = document.getElementById('base-unit');
+  const priceInput = document.getElementById('unit-price');
+
+  function renderRows() {
+    if (!tbody) return;
+    const baseUnit = baseUnitSelect ? baseUnitSelect.value : 'Piece';
+    const basePrice = parseFloat(priceInput ? priceInput.value : 0) || 0;
+    const baseLabel = document.getElementById('base-unit-label');
+    if (baseLabel) baseLabel.textContent = `${baseUnit}s`;
+
+    let html = `
+      <tr class="table-light">
+        <td>
+          <div class="fw-semibold text-dark">Single ${escapeHtml(baseUnit)} <span class="badge bg-success bg-opacity-10 text-success ms-1">Base Unit</span></div>
+        </td>
+        <td>
+          <input type="number" class="form-control form-control-sm" value="1" disabled readonly>
+        </td>
+        <td>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light">KSh</span>
+            <input type="number" class="form-control form-control-sm fw-bold" id="base-unit-row-price" value="${basePrice}" disabled readonly>
+          </div>
+        </td>
+        <td class="text-center text-muted small">—</td>
+      </tr>
+    `;
+
+    customSellingUnits.forEach((unit, idx) => {
+      html += `
+        <tr>
+          <td>
+            <input type="text" class="form-control form-control-sm unit-name-input" data-idx="${idx}" value="${escapeHtml(unit.unitName)}" placeholder="e.g. Dozen, Carton (24 pcs), 500g">
+          </td>
+          <td>
+            <div class="input-group input-group-sm">
+              <input type="number" step="any" min="0.001" class="form-control form-control-sm unit-factor-input" data-idx="${idx}" value="${unit.conversionFactor}" placeholder="e.g. 12">
+              <span class="input-group-text bg-light small">${escapeHtml(baseUnit)}s</span>
+            </div>
+          </td>
+          <td>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-light">KSh</span>
+              <input type="number" step="any" min="0" class="form-control form-control-sm unit-price-input fw-bold" data-idx="${idx}" value="${unit.sellingPrice}" placeholder="e.g. 540">
+            </div>
+          </td>
+          <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-unit" data-idx="${idx}" title="Remove this pack option">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = html;
+
+    // Attach row listeners
+    tbody.querySelectorAll('.unit-name-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customSellingUnits[i]) customSellingUnits[i].unitName = e.target.value;
+      });
+    });
+    tbody.querySelectorAll('.unit-factor-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customSellingUnits[i]) customSellingUnits[i].conversionFactor = parseFloat(e.target.value) || 1;
+      });
+    });
+    tbody.querySelectorAll('.unit-price-input').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i = parseInt(e.target.dataset.idx, 10);
+        if (customSellingUnits[i]) customSellingUnits[i].sellingPrice = parseFloat(e.target.value) || 0;
+      });
+    });
+    tbody.querySelectorAll('.btn-del-unit').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const i = parseInt(e.currentTarget.dataset.idx, 10);
+        customSellingUnits.splice(i, 1);
+        renderRows();
+      });
+    });
+  }
+
+  addBtn?.addEventListener('click', () => {
+    const baseUnit = baseUnitSelect ? baseUnitSelect.value : 'Piece';
+    const basePrice = parseFloat(priceInput ? priceInput.value : 0) || 0;
+    const isFirst = customSellingUnits.length === 0;
+    const factor = isFirst ? 12 : 24;
+    const discount = isFirst ? 0.95 : 0.90;
+    customSellingUnits.push({
+      unitName: isFirst ? `Dozen (12 ${baseUnit}s)` : `Carton (24 ${baseUnit}s)`,
+      conversionFactor: factor,
+      sellingPrice: (basePrice * factor * discount).toFixed(0),
+      isBaseUnit: false
+    });
+    renderRows();
+  });
+
+  baseUnitSelect?.addEventListener('change', renderRows);
+  priceInput?.addEventListener('input', () => {
+    const basePriceInput = document.getElementById('base-unit-row-price');
+    if (basePriceInput) basePriceInput.value = priceInput.value;
+  });
+
+  renderRows();
+}
+
+function getSellingUnitsPayload() {
+  const baseUnit = document.getElementById('base-unit')?.value || 'Piece';
+  const basePrice = parseFloat(document.getElementById('unit-price')?.value || 0) || 0;
+
+  const result = [
+    {
+      unitName: `Single ${baseUnit}`,
+      conversionFactor: 1.0,
+      sellingPrice: basePrice,
+      isBaseUnit: true
+    }
+  ];
+
+  customSellingUnits.forEach(u => {
+    if (u.unitName && u.unitName.trim()) {
+      result.push({
+        unitName: u.unitName.trim(),
+        conversionFactor: Number(u.conversionFactor) || 1.0,
+        sellingPrice: Number(u.sellingPrice) || basePrice,
+        isBaseUnit: false
+      });
+    }
+  });
+
+  return result;
 }

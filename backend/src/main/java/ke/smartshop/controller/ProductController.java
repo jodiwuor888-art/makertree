@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 public class ProductController {
 
     private final ProductRepository productRepository;
+    private final ProductUnitRepository productUnitRepository;
     private final StockMovementRepository movementRepository;
     private final ConditionLogRepository conditionLogRepository;
     private final ReplenishmentRepository replenishmentRepository;
@@ -30,6 +31,7 @@ public class ProductController {
     private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public ProductController(ProductRepository productRepository,
+                             ProductUnitRepository productUnitRepository,
                              StockMovementRepository movementRepository,
                              ConditionLogRepository conditionLogRepository,
                              ReplenishmentRepository replenishmentRepository,
@@ -42,6 +44,7 @@ public class ProductController {
                              ProductLanguageNormalizerService languageNormalizer,
                              ke.smartshop.service.TenantResolverService tenantResolver) {
         this.productRepository = productRepository;
+        this.productUnitRepository = productUnitRepository;
         this.movementRepository = movementRepository;
         this.conditionLogRepository = conditionLogRepository;
         this.replenishmentRepository = replenishmentRepository;
@@ -188,6 +191,8 @@ public class ProductController {
         product.setInitialQuantity(initialQuantity);
         product.setRemainingQuantity(initialQuantity);
         product.setMinStockThreshold(minStockThreshold);
+        String baseUnit = getString(body, "baseUnit");
+        product.setBaseUnit(baseUnit != null && !baseUnit.isBlank() ? baseUnit : "Piece");
         product.setCreatedBy(creator);
         product.setTenant(tenantResolver.getCallerTenant(auth).orElse(null));
 
@@ -259,6 +264,9 @@ public class ProductController {
         }
 
         Product saved = productRepository.save(product);
+
+        // Save multiple selling units & pack pricing
+        saveSellingUnits(saved, body.get("sellingUnits"));
 
         // Record INITIAL_REGISTRATION in audit ledger
         StockMovement movement = StockMovement.builder()
@@ -367,8 +375,15 @@ public class ProductController {
             if (thresh >= 0) p.setMinStockThreshold(thresh);
         }
         if (body.containsKey("imageUrl")) p.setImageUrl(getString(body, "imageUrl"));
+        if (body.containsKey("baseUnit") && body.get("baseUnit") != null) {
+            String bu = getString(body, "baseUnit");
+            if (bu != null && !bu.isBlank()) p.setBaseUnit(bu);
+        }
 
         Product saved = productRepository.save(p);
+        if (body.containsKey("sellingUnits")) {
+            saveSellingUnits(saved, body.get("sellingUnits"));
+        }
         return ResponseEntity.ok(toResponseMap(saved));
     }
 
@@ -393,6 +408,7 @@ public class ProductController {
         }
 
         // 1. Cleanly remove/dissociate dependent child records to satisfy foreign key integrity
+        productUnitRepository.deleteByProductId(id);
         movementRepository.deleteByProductId(id);
         stockAdjustmentRepository.deleteByProductId(id);
         conditionLogRepository.deleteByProductId(id);
@@ -432,6 +448,25 @@ public class ProductController {
         m.put("description", p.getDescription());
         m.put("buyingPrice", p.getBuyingPrice());
         m.put("unitPrice", p.getUnitPrice());
+        m.put("baseUnit", p.getBaseUnit());
+
+        List<ProductUnit> units = productUnitRepository.findByProductId(p.getId());
+        if (units == null || units.isEmpty()) {
+            units = new ArrayList<>();
+            units.add(new ProductUnit(p, p.getBaseUnit(), 1.0, p.getUnitPrice(), true));
+        }
+        List<Map<String, Object>> unitsList = units.stream().map(u -> {
+            Map<String, Object> um = new LinkedHashMap<>();
+            um.put("id", u.getId());
+            um.put("unitName", u.getUnitName());
+            um.put("conversionFactor", u.getConversionFactor());
+            um.put("sellingPrice", u.getSellingPrice());
+            um.put("barcode", u.getBarcode());
+            um.put("isBaseUnit", u.getIsBaseUnit());
+            return um;
+        }).collect(Collectors.toList());
+        m.put("sellingUnits", unitsList);
+
         m.put("size", p.getSize());
         m.put("color", p.getColor());
         m.put("supplier", p.getSupplier());
@@ -492,5 +527,57 @@ public class ProductController {
         Object v = m.get(key);
         if (v instanceof Number n) return n.intValue();
         return def;
+    }
+
+    private void saveSellingUnits(Product product, Object rawUnits) {
+        if (rawUnits instanceof List<?> list && !list.isEmpty()) {
+            productUnitRepository.deleteByProductId(product.getId());
+            boolean hasBaseUnit = false;
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> map) {
+                    String unitName = (String) map.get("unitName");
+                    if (unitName == null || unitName.isBlank()) continue;
+
+                    Double factor = 1.0;
+                    if (map.get("conversionFactor") instanceof Number n) {
+                        factor = n.doubleValue();
+                    } else if (map.get("conversionFactor") instanceof String s) {
+                        try { factor = Double.parseDouble(s); } catch (Exception ignored) {}
+                    }
+                    if (factor <= 0) factor = 1.0;
+
+                    BigDecimal price = BigDecimal.ZERO;
+                    if (map.get("sellingPrice") instanceof Number n) {
+                        price = BigDecimal.valueOf(n.doubleValue());
+                    } else if (map.get("sellingPrice") instanceof String s) {
+                        try { price = new BigDecimal(s); } catch (Exception ignored) {}
+                    }
+                    if (price.compareTo(BigDecimal.ZERO) <= 0) {
+                        price = product.getUnitPrice();
+                    }
+
+                    Boolean isBase = Boolean.TRUE.equals(map.get("isBaseUnit")) || (factor == 1.0 && !hasBaseUnit);
+                    if (isBase) hasBaseUnit = true;
+
+                    ProductUnit unit = new ProductUnit(product, unitName.trim(), factor, price, isBase);
+                    if (map.get("barcode") instanceof String bc && !bc.isBlank()) {
+                        unit.setBarcode(bc.trim());
+                    }
+                    productUnitRepository.save(unit);
+                }
+            }
+        } else {
+            List<ProductUnit> existing = productUnitRepository.findByProductId(product.getId());
+            if (existing.isEmpty()) {
+                ProductUnit defaultUnit = new ProductUnit(
+                        product,
+                        product.getBaseUnit(),
+                        1.0,
+                        product.getUnitPrice(),
+                        true
+                );
+                productUnitRepository.save(defaultUnit);
+            }
+        }
     }
 }
