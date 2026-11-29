@@ -454,7 +454,7 @@
     </div>
   </div>
 
-  <!-- Tab Selector: Sign In / MFA / Register Shop / Reset Password -->
+  <!-- Tab Selector: Sign In / Reset Password -->
   <ul class="nav auth-nav-pills" id="loginTabs" role="tablist">
     <li class="nav-item flex-fill">
       <button class="nav-link active" id="tab-signin-btn" data-bs-toggle="pill" data-bs-target="#tab-signin" type="button">
@@ -462,13 +462,8 @@
       </button>
     </li>
     <li class="nav-item flex-fill">
-      <button class="nav-link" id="tab-register-btn" data-bs-toggle="pill" data-bs-target="#tab-register" type="button">
-        <i class="bi bi-shop me-1"></i> New Shop
-      </button>
-    </li>
-    <li class="nav-item flex-fill">
       <button class="nav-link" id="tab-reset-btn" data-bs-toggle="pill" data-bs-target="#tab-reset" type="button">
-        <i class="bi bi-key me-1"></i> Reset
+        <i class="bi bi-key me-1"></i> Reset Password
       </button>
     </li>
   </ul>
@@ -500,7 +495,7 @@
           <i class="bi bi-fingerprint" title="Android / Touch ID"></i>
           <i class="bi bi-person-bounding-box" title="Apple Face ID"></i>
           <i class="bi bi-windows" title="Windows Hello"></i>
-          <i class="bi bi-usb-symbol" title="FIDO2 Hardware USB Keys"></i>
+          <i class="bi bi-usb-symbol" title="Hardware Security Key"></i>
         </div>
       </div>
 
@@ -540,7 +535,6 @@
             <input type="checkbox" id="login-remember-me" checked class="form-check-input mt-0">
             <span>Remember this device</span>
           </label>
-          <span class="badge bg-primary-subtle text-info border border-primary-subtle small">BCrypt Secured</span>
         </div>
 
         <!-- Inline Error Feedback -->
@@ -592,76 +586,7 @@
       </form>
     </div>
 
-    <!-- 3. REGISTER SHOP TAB -->
-    <div class="tab-pane fade" id="tab-register" role="tabpanel">
-      <div class="text-center mb-3">
-        <h5 class="text-white fw-bold mb-1">Onboard Your Store</h5>
-        <p class="text-muted small">Create your shop tenant account with 14 days full starter access.</p>
-      </div>
-
-      <form id="register-shop-form">
-        <div class="form-group-custom">
-          <label class="form-label-custom">Shop / Business Name *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-shop input-icon-left"></i>
-            <input type="text" id="reg-shop-name" class="input-field-custom" placeholder="e.g. Mama Velma Supermarket" required>
-          </div>
-        </div>
-
-        <div class="form-group-custom">
-          <label class="form-label-custom">Owner Full Name *</label>
-          <div class="input-wrapper-icon">
-            <i class="bi bi-person input-icon-left"></i>
-            <input type="text" id="reg-owner-name" class="input-field-custom" placeholder="e.g. Joash Wanjiku" required>
-          </div>
-        </div>
-
-        <div class="row g-2">
-          <div class="col-6 form-group-custom">
-            <label class="form-label-custom">Email *</label>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-envelope input-icon-left"></i>
-              <input type="email" id="reg-owner-email" class="input-field-custom" placeholder="owner@email.com" required>
-            </div>
-          </div>
-          <div class="col-6 form-group-custom">
-            <label class="form-label-custom">Phone *</label>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-telephone input-icon-left"></i>
-              <input type="text" id="reg-owner-phone" class="input-field-custom" placeholder="0712345678" required>
-            </div>
-          </div>
-        </div>
-
-        <div class="row g-2">
-          <div class="col-6 form-group-custom">
-            <label class="form-label-custom">Username *</label>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-at input-icon-left"></i>
-              <input type="text" id="reg-username" class="input-field-custom" placeholder="Choose username" required>
-            </div>
-          </div>
-          <div class="col-6 form-group-custom">
-            <label class="form-label-custom">Password (6+ chars) *</label>
-            <div class="input-wrapper-icon">
-              <i class="bi bi-lock input-icon-left"></i>
-              <input type="password" id="reg-password" class="input-field-custom" placeholder="Secure password" minlength="6" required>
-            </div>
-          </div>
-        </div>
-
-        <div id="register-inline-error" class="alert alert-danger py-2 px-3 small mb-3 text-center" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #FCA5A5; border-radius: 10px;">
-          <i class="bi bi-exclamation-circle me-1"></i> <span id="register-inline-error-text">Registration failed.</span>
-        </div>
-
-        <button type="submit" class="btn-auth-primary-submit" id="btn-register-submit">
-          <i class="bi bi-shop-window fs-5"></i>
-          <span>Create My Shop Account</span>
-        </button>
-      </form>
-    </div>
-
-    <!-- 4. SECURE PASSWORD RESET TAB -->
+    <!-- 3. SECURE PASSWORD RESET TAB -->
     <div class="tab-pane fade" id="tab-reset" role="tabpanel">
       <div class="text-center mb-3">
         <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 rounded-circle mb-2" style="width:50px;height:50px;">
@@ -707,13 +632,6 @@
       </form>
     </div>
 
-  </div>
-
-  <!-- Security Badges Footer -->
-  <div class="auth-footer-badge">
-    <span><i class="bi bi-shield-shaded text-info me-1"></i> FIDO2 / WebAuthn</span>
-    <span><i class="bi bi-lock-fill text-success me-1"></i> BCrypt 256</span>
-    <span><i class="bi bi-cpu text-primary me-1"></i> Multi-Role RBAC</span>
   </div>
 </div>
 
