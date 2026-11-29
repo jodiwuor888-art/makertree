@@ -234,15 +234,37 @@ function renderUserProfile() {
   if (avatar) avatar.textContent = displayName.charAt(0).toUpperCase();
   if (nameEl) nameEl.textContent = displayName;
   if (nameFooterEl) nameFooterEl.textContent = displayName;
+  
+  // Format role label cleanly
+  let roleLabel = 'Cashier';
+  let roleColor = 'user-role text-warning';
+  let badgeColor = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+  let badgeText = 'Cashier Mode';
+
+  if (user.role === 'SUPER_ADMIN') {
+    roleLabel = 'Platform Super Admin';
+    roleColor = 'user-role text-info';
+    badgeColor = 'badge bg-info-subtle text-info border border-info-subtle';
+    badgeText = 'Super Admin Portal';
+  } else if (user.role === 'ADMIN') {
+    roleLabel = 'Shop Owner / Admin';
+    roleColor = 'user-role text-emerald';
+    badgeColor = 'badge bg-success-subtle text-success border border-success-subtle';
+    badgeText = 'Shop Owner';
+  } else if (user.role === 'JUNIOR_ADMIN') {
+    roleLabel = 'Junior Admin';
+    roleColor = 'user-role text-primary';
+    badgeColor = 'badge bg-primary-subtle text-primary border border-primary-subtle';
+    badgeText = 'Junior Admin';
+  }
+
   if (roleEl) {
-    roleEl.textContent = user.role === 'ADMIN' ? 'Administrator' : 'Cashier';
-    roleEl.className = user.role === 'ADMIN' ? 'user-role text-emerald' : 'user-role text-warning';
+    roleEl.textContent = roleLabel;
+    roleEl.className = roleColor;
   }
   if (roleBadge) {
-    roleBadge.textContent = user.role === 'ADMIN' ? 'Admin Mode' : 'Cashier Mode';
-    roleBadge.className = user.role === 'ADMIN' 
-      ? 'badge bg-success-subtle text-success border border-success-subtle' 
-      : 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+    roleBadge.textContent = badgeText;
+    roleBadge.className = badgeColor;
   }
 }
 

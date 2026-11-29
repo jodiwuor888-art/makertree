@@ -403,39 +403,50 @@
           </div>
         </div>
 
-        <!-- Junior Admin Subscription Status Card (Visible if user is Junior Admin) -->
+        <!-- Subscription & Licensing Card -->
         <div class="app-card mb-4" id="junior-admin-subscription-card" style="display: none;">
           <div class="app-card-header d-flex justify-content-between align-items-center">
             <div>
-              <h3 class="app-card-title"><i class="bi bi-wallet2 text-info"></i> My Monthly Store Subscription</h3>
-              <p class="app-card-subtitle">Current licensing tier, renewal date, and generated payment receipts</p>
+              <h3 class="app-card-title"><i class="bi bi-wallet2 text-info"></i> Store Subscription &amp; Admin Seats</h3>
+              <p class="app-card-subtitle">Active subscription plan, monthly billing, seat allocations, and renewal status</p>
             </div>
             <span class="badge bg-primary bg-opacity-25 text-info" id="ja-sub-status-pill">Active License</span>
           </div>
           <div class="app-card-body">
             <div class="row g-3 mb-3">
-              <div class="col-sm-4">
+              <div class="col-sm-3">
                 <div class="p-3 bg-light rounded-3 border">
-                  <div class="small text-muted mb-1">Monthly Tariff</div>
+                  <div class="small text-muted mb-1">Current Plan</div>
+                  <h5 class="fw-bold mb-0 text-navy" id="ja-sub-plan">Standard</h5>
+                </div>
+              </div>
+              <div class="col-sm-3">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="small text-muted mb-1">Total Monthly Fee</div>
                   <h4 class="fw-bold mb-0 text-navy" id="ja-sub-fee">KSh 1,000.00</h4>
                 </div>
               </div>
-              <div class="col-sm-4">
+              <div class="col-sm-3">
                 <div class="p-3 bg-light rounded-3 border">
                   <div class="small text-muted mb-1">Renewal / Expiry Date</div>
-                  <h4 class="fw-bold mb-0 text-navy" id="ja-sub-expiry">—</h4>
+                  <h5 class="fw-bold mb-0 text-navy" id="ja-sub-expiry">—</h5>
                 </div>
               </div>
-              <div class="col-sm-4">
+              <div class="col-sm-3">
                 <div class="p-3 bg-light rounded-3 border">
                   <div class="small text-muted mb-1">Access Status</div>
-                  <h4 class="fw-bold mb-0 text-success" id="ja-sub-days">30 Days Active</h4>
+                  <h5 class="fw-bold mb-0 text-success" id="ja-sub-days">30 Days Active</h5>
                 </div>
               </div>
             </div>
             <div class="p-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div class="small text-muted">
-                <i class="bi bi-info-circle-fill text-primary me-1"></i> To renew your subscription via M-Pesa STK push or manual receipt, contact your System Administrator.
+                <i class="bi bi-shield-check text-primary me-1"></i> Multi-tenant data isolation active. Administrator seat allocation and billing cycle managed automatically.
+              </div>
+              <div>
+                <a href="super-admin.html" class="btn btn-sm btn-outline-primary" id="btn-manage-platform-plans" style="display: none;">
+                  <i class="bi bi-gear-wide-connected me-1"></i> Platform Admin Portal
+                </a>
               </div>
             </div>
           </div>
@@ -1028,6 +1039,8 @@ async function loadSeatUsage() {
     console.warn('Could not load seat usage:', err);
   }
 }
+
+async function loadMySubscriptionCard() {
   const card = document.getElementById('junior-admin-subscription-card');
   if (!card) return;
   try {
@@ -1037,9 +1050,17 @@ async function loadSeatUsage() {
       const feeEl = document.getElementById('ja-sub-fee');
       const expEl = document.getElementById('ja-sub-expiry');
       const daysEl = document.getElementById('ja-sub-days');
+      const planEl = document.getElementById('ja-sub-plan');
       const pill = document.getElementById('ja-sub-status-pill');
+      const platformBtn = document.getElementById('btn-manage-platform-plans');
 
-      if (feeEl) feeEl.textContent = formatCurrency(sub.monthlyFeeKsh || 0);
+      const currentUser = window.API.getCurrentUser();
+      if (platformBtn && currentUser && currentUser.role === 'SUPER_ADMIN') {
+        platformBtn.style.display = 'inline-block';
+      }
+
+      if (planEl) planEl.textContent = sub.planName || 'Standard';
+      if (feeEl) feeEl.textContent = formatCurrency(sub.monthlyFeeKSh || 0);
       if (expEl) expEl.textContent = sub.expiryDate ? new Date(sub.expiryDate).toLocaleDateString('en-GB') : 'No expiry set';
       if (daysEl) {
         if (sub.status === 'ACTIVE') {

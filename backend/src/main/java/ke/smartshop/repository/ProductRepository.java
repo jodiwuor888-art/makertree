@@ -39,6 +39,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     long countByTenantId(Long tenantId);
 
+    List<Product> findByTenantIdAndRemainingQuantity(Long tenantId, Integer qty);
+
     @Query("SELECT p FROM Product p WHERE (:tenantId IS NULL OR p.tenant.id = :tenantId) AND p.remainingQuantity > 0 AND p.remainingQuantity <= p.minStockThreshold")
     List<Product> findLowStockProductsByTenant(@Param("tenantId") Long tenantId);
 

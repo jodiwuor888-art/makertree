@@ -29,7 +29,10 @@ async function loadDashboardData() {
     // 1. Update Shop Title & Profile
     const shopTitle = document.getElementById('topbar-shop-name');
     if (shopTitle) {
-      shopTitle.textContent = `${settings.shopName} • ${settings.location || 'Stock & Valuation'}`;
+      const currentUser = window.API.getCurrentUser();
+      const shopDisplayName = (currentUser && currentUser.shopName) ? currentUser.shopName : (settings.shopName || 'Smart Duka');
+      const tenantTag = (currentUser && currentUser.tenantCode) ? ` [${currentUser.tenantCode}]` : '';
+      shopTitle.textContent = `${shopDisplayName}${tenantTag} • ${settings.location || 'Stock & Valuation'}`;
     }
 
     // 2. Update Summary Cards

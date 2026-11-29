@@ -49,6 +49,9 @@ public class JuniorAdminController {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         AdminSubscription sub = subscriptionRepository.findByUserId(user.getId()).orElse(null);
+        if (sub == null && user.getTenant() != null) {
+            sub = subscriptionRepository.findByTenantId(user.getTenant().getId()).orElse(null);
+        }
 
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("username", user.getUsername());
@@ -61,7 +64,12 @@ public class JuniorAdminController {
             res.put("hasSubscription", true);
             res.put("subscriptionId", sub.getId());
             res.put("status", sub.getStatus().name());
-            res.put("monthlyFeeKSh", sub.getMonthlyFee());
+            res.put("planName", sub.getPlan() != null ? sub.getPlan().getName() : "Custom");
+            res.put("monthlyFeeKSh", sub.getTotalCalculatedMonthlyFee());
+            res.put("baseFeeKSh", sub.getMonthlyFee());
+            res.put("extraSeats", sub.getExtraAdminSeats());
+            res.put("seatPriceKSh", sub.getSeatPriceKes());
+            res.put("maxAdminSeats", sub.getMaxAllowedAdminSeats());
             res.put("startDate", sub.getStartDate() != null ? sub.getStartDate().toString() : null);
             res.put("expiryDate", sub.getExpiryDate() != null ? sub.getExpiryDate().toString() : null);
             res.put("nextBillingDate", sub.getNextBillingDate() != null ? sub.getNextBillingDate().toString() : null);
