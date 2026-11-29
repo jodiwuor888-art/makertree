@@ -12,11 +12,13 @@ import java.util.List;
 @Repository
 public interface DebtPaymentRepository extends JpaRepository<DebtPayment, Long> {
 
-    List<DebtPayment> findByDebtIdOrderByPaymentDateDescCreatedAtDesc(Long debtId);
+    @Query("SELECT p FROM DebtPayment p LEFT JOIN FETCH p.debt LEFT JOIN FETCH p.debtor LEFT JOIN FETCH p.receivedBy WHERE p.debt.id = :debtId ORDER BY p.paymentDate DESC, p.createdAt DESC")
+    List<DebtPayment> findByDebtIdOrderByPaymentDateDescCreatedAtDesc(@Param("debtId") Long debtId);
 
-    List<DebtPayment> findByDebtorIdOrderByPaymentDateDescCreatedAtDesc(Long debtorId);
+    @Query("SELECT p FROM DebtPayment p LEFT JOIN FETCH p.debt LEFT JOIN FETCH p.debtor LEFT JOIN FETCH p.receivedBy WHERE p.debtor.id = :debtorId ORDER BY p.paymentDate DESC, p.createdAt DESC")
+    List<DebtPayment> findByDebtorIdOrderByPaymentDateDescCreatedAtDesc(@Param("debtorId") Long debtorId);
 
-    @Query("SELECT p FROM DebtPayment p ORDER BY p.createdAt DESC")
+    @Query("SELECT p FROM DebtPayment p LEFT JOIN FETCH p.debt LEFT JOIN FETCH p.debtor LEFT JOIN FETCH p.receivedBy ORDER BY p.createdAt DESC")
     List<DebtPayment> findAllOrderByCreatedAtDesc();
 
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM DebtPayment p WHERE p.paymentDate = :today")

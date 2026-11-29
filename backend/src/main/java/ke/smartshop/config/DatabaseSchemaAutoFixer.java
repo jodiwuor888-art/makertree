@@ -56,6 +56,22 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
                     ")");
         } catch (Exception ignored) {}
 
+        // Ensure audit_logs table exists
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS audit_logs (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "action VARCHAR(50) NOT NULL, " +
+                    "product_id BIGINT, " +
+                    "product_name VARCHAR(255), " +
+                    "image_source VARCHAR(50), " +
+                    "image_reference TEXT, " +
+                    "performed_by BIGINT, " +
+                    "performed_by_username VARCHAR(100), " +
+                    "timestamp TIMESTAMP NOT NULL DEFAULT NOW(), " +
+                    "details TEXT" +
+                    ")");
+        } catch (Exception ignored) {}
+
         // Add tenant_id to all business and staff tables
         addColumnIfNotExists("users", "tenant_id", "BIGINT NULL");
         addColumnIfNotExists("users", "permissions", "TEXT NULL");

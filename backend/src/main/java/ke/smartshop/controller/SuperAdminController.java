@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/super-admin")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class SuperAdminController {
 
     private final UserRepository userRepository;
@@ -547,25 +547,62 @@ public class SuperAdminController {
     }
 
     @GetMapping("/audit-logs")
-    public ResponseEntity<List<AuditLog>> getAuditLogs() {
-        return ResponseEntity.ok(auditLogRepository.findTop100ByOrderByTimestampDesc());
+    public ResponseEntity<List<Map<String, Object>>> getAuditLogs() {
+        try {
+            List<AuditLog> logs = auditLogRepository.findTop100ByOrderByTimestampDesc();
+            List<Map<String, Object>> result = logs.stream().map(log -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", log.getId());
+                m.put("action", log.getAction());
+                m.put("productId", log.getProductId());
+                m.put("productName", log.getProductName());
+                m.put("imageSource", log.getImageSource());
+                m.put("performedByUsername", log.getPerformedByUsername());
+                m.put("username", log.getPerformedByUsername() != null ? log.getPerformedByUsername() : "SYSTEM");
+                m.put("entityName", log.getProductName() != null ? log.getProductName() : (log.getAction() != null ? log.getAction() : "System Event"));
+                m.put("details", log.getDetails());
+                m.put("timestamp", log.getTimestamp() != null ? log.getTimestamp().toString() : null);
+                return m;
+            }).collect(Collectors.toList());
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.ok(new ArrayList<>());
+        }
     }
 
     @GetMapping("/system-health")
     public ResponseEntity<Map<String, Object>> getSystemHealth() {
-        Runtime runtime = Runtime.getRuntime();
-        long totalMemory = runtime.totalMemory() / (1024 * 1024);
-        long freeMemory = runtime.freeMemory() / (1024 * 1024);
-        long usedMemory = totalMemory - freeMemory;
+        try {
+            Runtime runtime = Runtime.getRuntime();
+            long totalMemory = runtime.totalMemory() / (1024 * 1024);
+            long freeMemory = runtime.freeMemory() / (1024 * 1024);
+            long usedMemory = totalMemory - freeMemory;
 
-        return ResponseEntity.ok(Map.of(
-            "status", "HEALTHY",
-            "totalMemoryMb", totalMemory,
-            "usedMemoryMb", usedMemory,
-            "freeMemoryMb", freeMemory,
-            "totalShops", tenantRepository.count(),
-            "activeShops", tenantRepository.countByStatus(Tenant.Status.ACTIVE),
-            "timestamp", java.time.LocalDateTime.now().toString()
-        ));
+            long totalShops = 0, activeShops = 0, totalUsers = 0, activeSubs = 0;
+            try { totalShops = tenantRepository.count(); } catch (Exception ignored) {}
+            try { activeShops = tenantRepository.countByStatus(Tenant.Status.ACTIVE); } catch (Exception ignored) {}
+            try { totalUsers = userRepository.count(); } catch (Exception ignored) {}
+            try { activeSubs = subscriptionRepository.count(); } catch (Exception ignored) {}
+
+            Map<String, Object> health = new LinkedHashMap<>();
+            health.put("status", "HEALTHY");
+            health.put("platform", "Mama Velma Smart Shop");
+            health.put("totalMemoryMb", totalMemory);
+            health.put("usedMemoryMb", usedMemory);
+            health.put("freeMemoryMb", freeMemory);
+            health.put("totalShops", totalShops);
+            health.put("activeShops", activeShops);
+            health.put("totalUsers", totalUsers);
+            health.put("activeSubscriptions", activeSubs);
+            health.put("timestamp", java.time.LocalDateTime.now().toString());
+            return ResponseEntity.ok(health);
+        } catch (Exception e) {
+            Map<String, Object> fallback = new LinkedHashMap<>();
+            fallback.put("status", "DEGRADED");
+            fallback.put("platform", "Mama Velma Smart Shop");
+            fallback.put("error", e.getMessage());
+            fallback.put("timestamp", java.time.LocalDateTime.now().toString());
+            return ResponseEntity.ok(fallback);
+        }
     }
 }

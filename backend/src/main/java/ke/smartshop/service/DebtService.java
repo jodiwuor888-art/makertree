@@ -381,21 +381,22 @@ public class DebtService {
     }
 
     public Map<String, Object> mapPayment(DebtPayment p) {
+        if (p == null) return new LinkedHashMap<>();
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", p.getId());
-        m.put("receiptNo", p.getReceiptNo());
-        m.put("debtId", p.getDebt().getId());
-        m.put("debtReference", p.getDebt().getDebtReference());
-        m.put("debtReason", p.getDebt().getReason());
-        m.put("debtorId", p.getDebtor().getId());
-        m.put("debtorName", p.getDebtor().getFullName());
-        m.put("amount", p.getAmount());
-        m.put("paymentMethod", p.getPaymentMethod());
-        m.put("paymentReference", p.getPaymentReference());
+        m.put("receiptNo", p.getReceiptNo() != null ? p.getReceiptNo() : "N/A");
+        m.put("debtId", p.getDebt() != null ? p.getDebt().getId() : null);
+        m.put("debtReference", p.getDebt() != null ? p.getDebt().getDebtReference() : "N/A");
+        m.put("debtReason", p.getDebt() != null ? p.getDebt().getReason() : "");
+        m.put("debtorId", p.getDebtor() != null ? p.getDebtor().getId() : null);
+        m.put("debtorName", p.getDebtor() != null ? p.getDebtor().getFullName() : "Unknown");
+        m.put("amount", p.getAmount() != null ? p.getAmount() : BigDecimal.ZERO);
+        m.put("paymentMethod", p.getPaymentMethod() != null ? p.getPaymentMethod() : "CASH");
+        m.put("paymentReference", p.getPaymentReference() != null ? p.getPaymentReference() : "");
         m.put("paymentDate", p.getPaymentDate() != null ? p.getPaymentDate().toString() : null);
-        m.put("previousBalance", p.getPreviousBalance());
-        m.put("newBalance", p.getNewBalance());
-        m.put("notes", p.getNotes());
+        m.put("previousBalance", p.getPreviousBalance() != null ? p.getPreviousBalance() : BigDecimal.ZERO);
+        m.put("newBalance", p.getNewBalance() != null ? p.getNewBalance() : BigDecimal.ZERO);
+        m.put("notes", p.getNotes() != null ? p.getNotes() : "");
         m.put("receivedBy", p.getReceivedBy() != null ? p.getReceivedBy().getFullName() : "Staff");
         m.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
         return m;
