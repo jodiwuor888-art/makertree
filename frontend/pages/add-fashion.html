@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.svg">
+  <meta name="theme-color" content="#0A1628">
+  <link rel="manifest" href="../site.webmanifest">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register Clothing &amp; Fashion Item | Smart Shop Management</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    .fashion-pill {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+    .pill-size {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60A5FA;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .pill-color {
+      background: rgba(168, 85, 247, 0.15);
+      color: #C084FC;
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon">
+            <i class="bi bi-shop"></i>
+          </div>
+          <div>
+            <h1 class="brand-title">SMART SHOP</h1>
+            <span class="brand-subtitle">Kenya Retail POS</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-grid-1x2"></i>
+                <span>Dashboard</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-box-seam"></i>
+                <span>General Stock</span>
+              </span>
+              <span class="sidebar-badge bg-warning text-dark" id="sidebar-stock-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle"></i>
+                <span>Add General Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="fashion.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-tag-fill text-info"></i>
+                <span>Clothing &amp; Fashion</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="add-fashion.html" class="sidebar-link active" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-plus-circle-fill text-info"></i>
+                <span>Add Fashion Item</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-wallet2"></i>
+                <span>Debt Management</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-exclamation-triangle"></i>
+                <span>Low-Stock Alerts</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-arrow-left-right"></i>
+                <span>Stock Movements</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-cart-check"></i>
+                <span>Record Sale</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-receipt"></i>
+                <span>Sales History</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-calendar-x"></i>
+                <span>Expiry & Condition</span>
+              </span>
+              <span class="sidebar-badge bg-danger text-white" id="sidebar-expiry-badge" style="display: none;">0</span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Stock Reports</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="super-admin.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-shield-shaded text-info"></i>
+                <span>Super Admin Portal</span>
+              </span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content">
+                <i class="bi bi-gear"></i>
+                <span>Settings</span>
+              </span>
+            </a>
+          </li>
+        </ul>
+
+        <div class="sidebar-menu-label mt-4">Active User & Role</div>
+        <div class="px-3 pb-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light w-100 d-flex justify-content-between align-items-center text-truncate" type="button" data-bs-toggle="dropdown">
+              <span class="text-truncate" id="sidebar-user-name">No Active User</span>
+              <i class="bi bi-person-badge ms-1"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark w-100 shadow">
+              <li><h6 class="dropdown-header">Staff Account Options</h6></li>
+              <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 text-emerald" href="login.html">
+                  <i class="bi bi-box-arrow-in-right"></i>
+                  <span>Staff Sign In / Register</span>
+                </a>
+              </li>
+              <li>
+                <button class="dropdown-item d-flex align-items-center gap-2 text-danger" onclick="logoutUser()">
+                  <i class="bi bi-box-arrow-right"></i>
+                  <span>Sign Out</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">No Active User</p>
+          <span class="user-role" id="sidebar-user-role">Not Signed In</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="app-main">
+    <header class="app-topbar">
+      <div class="topbar-left">
+        <button class="mobile-toggle-btn" id="mobile-menu-toggle">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="page-headline">
+          <h1>Register Clothing &amp; Fashion Item</h1>
+          <p>Record apparel, shoes, sizes, colours, buying and selling valuations for dedicated fashion inventory</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
+          Admin Mode
+        </span>
+        <div class="topbar-date" id="topbar-current-date">
+          <i class="bi bi-calendar3"></i> Date
+        </div>
+      </div>
+    </header>
+
+    <main class="page-container">
+      <div class="form-card-wrapper">
+
+        <div class="form-layout-grid">
+          <!-- MAIN FORM COLUMN -->
+          <div>
+            <!-- Banner -->
+            <div class="ai-live-status-pill status-pill-idle d-flex align-items-center flex-wrap mb-3" style="background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.3);">
+              <i class="bi bi-tag-fill text-info me-2"></i>
+              <span class="text-white">Dedicated Fashion Item Entry • Saved separately to Clothing &amp; Fashion inventory</span>
+            </div>
+
+            <!-- REGISTRATION CARD -->
+            <div class="app-card mb-4">
+              <div class="app-card-header">
+                <div>
+                  <h3 class="app-card-title"><i class="bi bi-pencil-square text-info"></i> Apparel &amp; Fashion Details</h3>
+                  <p class="app-card-subtitle">Specify size, colour, supplier, buying cost, and retail selling price</p>
+                </div>
+              </div>
+
+              <div class="app-card-body">
+                <form id="add-fashion-form" novalidate>
+
+                  <!-- Field 1: Item Name -->
+                  <div class="form-group-custom">
+                    <label class="form-label-custom" for="fashion-name">
+                      Item Name <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light"><i class="bi bi-tag text-muted"></i></span>
+                      <input type="text" id="fashion-name" class="form-control form-control-custom"
+                        placeholder="e.g. Men's Casual Shirt, Nike Air Max, School Uniform Dress, Leather Boots" required autofocus autocomplete="off">
+                    </div>
+                    <div class="form-feedback-invalid d-none" id="name-feedback">Please enter a valid clothing or shoe item name.</div>
+                  </div>
+
+                  <!-- Field 2: Category & Supplier Row -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-category">Category <span class="text-danger">*</span></label>
+                      <select id="fashion-category" class="form-select form-control-custom">
+                        <option value="Men's Clothing">Men's Clothing</option>
+                        <option value="Women's Clothing">Women's Clothing</option>
+                        <option value="Children's Clothing">Children's Clothing</option>
+                        <option value="Shoes &amp; Sneakers">Shoes &amp; Sneakers</option>
+                        <option value="Sandals &amp; Slippers">Sandals &amp; Slippers</option>
+                        <option value="School Shoes">School Shoes</option>
+                        <option value="Sportswear">Sportswear</option>
+                        <option value="Jackets &amp; Coats">Jackets &amp; Coats</option>
+                        <option value="Handbags &amp; Backpacks">Handbags &amp; Backpacks</option>
+                        <option value="Belts &amp; Accessories">Belts &amp; Accessories</option>
+                        <option value="Other Fashion">Other Fashion</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-supplier">Supplier / Brand</label>
+                      <input type="text" id="fashion-supplier" class="form-control form-control-custom" placeholder="e.g. Gikomba, Eastleigh, Kamukunji Wholesalers">
+                    </div>
+                  </div>
+
+                  <!-- Field 3: Size & Colour Row -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-size">
+                        Size <span class="badge bg-light text-primary border ms-1" style="font-size:0.65rem;">e.g. 42, 44, XL, L, 32W</span>
+                      </label>
+                      <input type="text" id="fashion-size" class="form-control form-control-custom" placeholder="e.g. 42 or XL or Free Size">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-color">
+                        Colour <span class="badge bg-light text-secondary border ms-1" style="font-size:0.65rem;">e.g. Black, Navy Blue, Red</span>
+                      </label>
+                      <input type="text" id="fashion-color" class="form-control form-control-custom" placeholder="e.g. Black, Navy Blue, White">
+                    </div>
+                  </div>
+
+                  <!-- Field 4: Description / Notes -->
+                  <div class="form-group-custom">
+                    <label class="form-label-custom mb-1" for="fashion-description">
+                      Item Description / Style Notes
+                    </label>
+                    <textarea id="fashion-description" class="form-control form-control-custom"
+                      placeholder="Fabric material, fitting, seasonal collection, or product notes..." rows="2"></textarea>
+                  </div>
+
+                  <!-- Field 5: Buying Price, Selling Price & Quantity -->
+                  <div class="row g-2 mb-3">
+                    <div class="col-md-4">
+                      <label class="form-label-custom" for="fashion-buy-price">
+                        Buying Price (KSh) <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
+                        <input type="number" id="fashion-buy-price" class="form-control form-control-custom fw-bold fs-5"
+                          placeholder="1200" min="0" step="any" required>
+                      </div>
+                      <div class="form-feedback-invalid d-none" id="buy-feedback">Enter buying price.</div>
+                    </div>
+
+                    <div class="col-md-4">
+                      <label class="form-label-custom" for="fashion-sell-price">
+                        Selling Price (KSh) <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
+                        <input type="number" id="fashion-sell-price" class="form-control form-control-custom fw-bold fs-5"
+                          placeholder="1800" min="1" step="any" required>
+                      </div>
+                      <div class="form-feedback-invalid d-none" id="sell-feedback">Enter selling price > 0.</div>
+                    </div>
+
+                    <div class="col-md-4">
+                      <label class="form-label-custom" for="fashion-quantity">
+                        Initial Quantity <span class="text-danger">*</span>
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-layers text-muted"></i></span>
+                        <input type="number" id="fashion-quantity" class="form-control form-control-custom fw-bold fs-5"
+                          placeholder="10" min="1" step="1" value="10" required>
+                        <span class="input-group-text bg-light text-muted">Pieces</span>
+                      </div>
+                      <div class="form-feedback-invalid d-none" id="qty-feedback">Enter at least 1 piece.</div>
+                    </div>
+                  </div>
+
+                  <!-- Field 6: Min Stock Alert & Expiry/Condition Row -->
+                  <div class="row g-2 mb-4">
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-threshold">
+                        Min Stock Alert Threshold
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-bell text-warning"></i></span>
+                        <input type="number" id="fashion-threshold" class="form-control form-control-custom"
+                          placeholder="3" min="1" step="1" value="3">
+                      </div>
+                    </div>
+
+                    <div class="col-md-6">
+                      <label class="form-label-custom" for="fashion-image-url">
+                        Optional Image URL / Photo Link
+                      </label>
+                      <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-image text-muted"></i></span>
+                        <input type="url" id="fashion-image-url" class="form-control form-control-custom" placeholder="https://example.com/photo.jpg">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Submit Row -->
+                  <div class="form-buttons-row">
+                    <a href="fashion.html" class="btn-cancel-secondary">Cancel</a>
+                    <button type="submit" class="btn-submit-primary" id="btn-save-fashion" style="background: #2563EB; border-color: #2563EB;">
+                      <i class="bi bi-check2-circle fs-5"></i>
+                      <span>Save Fashion Item</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- RIGHT COLUMN: LIVE VALUATION & REVIEW PREVIEW CARD -->
+          <div>
+            <div class="live-calc-card">
+              <div class="calc-header">
+                <span class="calc-title">
+                  <i class="bi bi-clipboard2-check"></i> Fashion Stock Preview
+                </span>
+                <span class="calc-formula-tag">Auto-Calculated</span>
+              </div>
+
+              <div class="small text-white-50 mb-3">
+                Review values and margins before registering into dedicated clothing &amp; fashion stock.
+              </div>
+
+              <div class="calc-preview-box">
+                <div class="calc-row">
+                  <span class="calc-label">Product Name</span>
+                  <span class="calc-value fw-bold text-white" id="preview-name">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Category</span>
+                  <span class="calc-value text-white-50" id="preview-cat">Men's Clothing</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Size &amp; Colour</span>
+                  <span class="calc-value text-info" id="preview-variants">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Supplier / Brand</span>
+                  <span class="calc-value text-white-50" id="preview-supplier">—</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Buying Cost</span>
+                  <span class="calc-value text-muted" id="preview-buy">KSh 0.00</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Selling Price</span>
+                  <span class="calc-value text-emerald currency-ksh" id="preview-price">KSh 0.00</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Est. Unit Profit Margin</span>
+                  <span class="calc-value text-success" id="preview-margin">KSh 0.00 (0%)</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Initial Quantity</span>
+                  <span class="calc-value" id="preview-qty">10 pieces</span>
+                </div>
+                <div class="calc-row">
+                  <span class="calc-label">Min Alert Limit</span>
+                  <span class="calc-value text-warning" id="preview-threshold">3 pieces</span>
+                </div>
+              </div>
+
+              <!-- Total Amount Highlight -->
+              <div class="calc-total-highlight">
+                <div>
+                  <span class="calc-total-label">Total Stock Retail Value</span>
+                  <div class="calc-total-amount currency-ksh" id="preview-total">KSh 0.00</div>
+                  <small class="text-white-50" id="preview-cost-total">Total Cost: KSh 0.00</small>
+                </div>
+                <div class="fs-1 text-emerald">
+                  <i class="bi bi-wallet2"></i>
+                </div>
+              </div>
+
+              <p class="small text-white-50 mt-4 mb-0">
+                <i class="bi bi-shield-check text-emerald me-1"></i>
+                Saved directly to the <strong>Clothing &amp; Fashion Inventory</strong>. Does not clutter General Stock items.
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p class="mb-0">© 2026 Smart Shop Stock Management System • Kenya Retail POS Edition</p>
+    </footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script src="../js/add-fashion.js"></script>
+
+</body>
+</html>
