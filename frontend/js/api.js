@@ -1687,11 +1687,23 @@ class ApiService {
 
   async updateShopStatus(shopId, status) {
     const res = await this._fetch(`/super-admin/shops/${shopId}/status?status=${encodeURIComponent(status)}`, {
-      method: 'PUT'
+      method: 'PUT',
+      body: JSON.stringify({ status })
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to update shop status.');
+    }
+    return await res.json();
+  }
+
+  async deleteShop(shopId) {
+    const res = await this._fetch(`/super-admin/shops/${shopId}`, {
+      method: 'DELETE'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to delete shop.');
     }
     return await res.json();
   }

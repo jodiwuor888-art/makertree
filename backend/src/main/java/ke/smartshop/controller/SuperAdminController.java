@@ -129,13 +129,20 @@ public class SuperAdminController {
     }
 
     @PutMapping("/shops/{id}/status")
-    public ResponseEntity<?> updateShopStatus(@PathVariable Long id, @RequestBody Map<String, String> body, Authentication auth) {
+    public ResponseEntity<?> updateShopStatus(@PathVariable Long id,
+                                              @RequestBody(required = false) Map<String, String> body,
+                                              @RequestParam(value = "status", required = false) String queryStatus,
+                                              Authentication auth) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Shop not found with ID: " + id));
 
-        String newStatusStr = body.get("status");
+        String newStatusStr = queryStatus;
+        if ((newStatusStr == null || newStatusStr.isBlank()) && body != null) {
+            newStatusStr = body.get("status");
+        }
+
         if (newStatusStr == null || newStatusStr.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Status is required."));
+            return ResponseEntity.badRequest().body(Map.of("error", "Status is required (pass via JSON body or query param)."));
         }
 
         Tenant.Status newStatus;
@@ -147,6 +154,16 @@ public class SuperAdminController {
 
         tenant.setStatus(newStatus);
         tenantRepository.save(tenant);
+
+        // Also update all users belonging to this tenant if suspending or activating
+        try {
+            boolean suspendUsers = (newStatus == Tenant.Status.SUSPENDED);
+            List<User> shopUsers = userRepository.findByTenant(tenant);
+            for (User u : shopUsers) {
+                u.setIsSuspended(suspendUsers);
+                userRepository.save(u);
+            }
+        } catch (Exception ignored) {}
 
         // Audit Log
         try {
@@ -161,6 +178,50 @@ public class SuperAdminController {
         return ResponseEntity.ok(Map.of(
             "message", "Shop status updated successfully to " + newStatus.name(),
             "status", newStatus.name()
+        ));
+    }
+
+    @DeleteMapping("/shops/{id}")
+    public ResponseEntity<?> deleteShop(@PathVariable Long id, Authentication auth) {
+        Tenant tenant = tenantRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Shop not found with ID: " + id));
+
+        String shopName = tenant.getName();
+        String tenantCode = tenant.getTenantCode();
+
+        // 1. Delete associated subscriptions
+        try {
+            subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete);
+        } catch (Exception ignored) {}
+
+        // 2. Delete or detach users belonging to this tenant
+        try {
+            List<User> users = userRepository.findByTenant(tenant);
+            for (User u : users) {
+                userRepository.delete(u);
+            }
+        } catch (Exception ignored) {}
+
+        // 3. Delete products belonging to this tenant
+        try {
+            List<Product> products = productRepository.findByTenant(tenant);
+            productRepository.deleteAll(products);
+        } catch (Exception ignored) {}
+
+        // 4. Delete the tenant record
+        tenantRepository.delete(tenant);
+
+        // Audit log
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("SHOP_DELETED");
+            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
+            audit.setDetails(String.format("Super Admin permanently deleted shop '%s' (%s)", shopName, tenantCode));
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok(Map.of(
+            "message", String.format("Shop '%s' (%s) was permanently deleted.", shopName, tenantCode)
         ));
     }
 

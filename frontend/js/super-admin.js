@@ -506,6 +506,7 @@ async function loadShops() {
                 ? `<button class="btn btn-outline-warning btn-sm" onclick="toggleShopStatus(${shop.id}, 'SUSPENDED')" title="Suspend Shop"><i class="bi bi-pause-circle"></i> Suspend</button>`
                 : `<button class="btn btn-outline-success btn-sm" onclick="toggleShopStatus(${shop.id}, 'ACTIVE')" title="Activate Shop"><i class="bi bi-check-circle"></i> Activate</button>`
               }
+              <button class="btn btn-outline-danger btn-sm" onclick="deleteShopRecord(${shop.id}, '${escapeHtml(shop.name)}')" title="Delete Shop"><i class="bi bi-trash"></i> Delete</button>
             </div>
           </td>
         </tr>
@@ -530,6 +531,35 @@ window.toggleShopStatus = async function(shopId, newStatus) {
     await loadShops();
   } catch (err) {
     Swal.fire('Error', err.message, 'error');
+  }
+};
+
+window.deleteShopRecord = async function(shopId, shopName) {
+  const result = await Swal.fire({
+    title: `Delete Shop: ${shopName}?`,
+    text: "This will permanently delete this shop account, its associated users, and inventory data. This action cannot be undone!",
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#EF4444',
+    cancelButtonColor: '#64748B',
+    confirmButtonText: 'Yes, delete shop permanently',
+    cancelButtonText: 'Cancel'
+  });
+
+  if (result.isConfirmed) {
+    try {
+      await window.API.deleteShop(shopId);
+      Swal.fire({
+        icon: 'success',
+        title: 'Shop Deleted',
+        text: `Shop "${shopName}" was permanently removed.`,
+        timer: 2000,
+        showConfirmButton: false
+      });
+      await loadShops();
+    } catch (err) {
+      Swal.fire('Delete Failed', err.message, 'error');
+    }
   }
 };
 
