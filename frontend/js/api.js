@@ -1498,6 +1498,21 @@ class ApiService {
   // SUPER ADMIN & SUBSCRIPTION MANAGEMENT API (PARTS 4, 5, 6, 7)
   // =========================================================================
 
+  async _fetch(endpoint, options = {}) {
+    const url = endpoint.startsWith('http') ? endpoint : `${API_CONFIG.BASE_URL}${endpoint}`;
+    const headers = {
+      ...this._authHeaders(),
+      ...(options.headers || {})
+    };
+    if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
+    return await fetch(url, {
+      ...options,
+      headers
+    });
+  }
+
   async getSuperAdminOverview() {
     const res = await this._fetch('/super-admin/overview');
     if (!res.ok) throw new Error('Failed to load Super Admin overview.');
