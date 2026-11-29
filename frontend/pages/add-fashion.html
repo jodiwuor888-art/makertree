@@ -245,10 +245,12 @@
         <div class="form-layout-grid">
           <!-- MAIN FORM COLUMN -->
           <div>
-            <!-- Banner -->
-            <div class="ai-live-status-pill status-pill-idle d-flex align-items-center flex-wrap mb-3" style="background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.3);">
-              <i class="bi bi-tag-fill text-info me-2"></i>
-              <span class="text-white">Dedicated Fashion Item Entry • Saved separately to Clothing &amp; Fashion inventory</span>
+            <!-- Live AI Pipeline Status Banner -->
+            <div class="ai-live-status-pill status-pill-idle d-flex align-items-center flex-wrap mb-3" id="ai-auto-status">
+              <span class="spinner-border spinner-border-sm text-info me-2" id="ai-status-spinner" style="display:none;"></span>
+              <i class="bi bi-stars text-info me-2" id="ai-status-icon"></i>
+              <span id="ai-status-text">Type a fashion item name below to auto-detect details and look up Pinterest apparel images...</span>
+              <span id="ai-lang-pill" class="badge bg-dark text-white border ms-2 font-monospace" style="display:none; font-size: 0.72rem;"></span>
             </div>
 
             <!-- REGISTRATION CARD -->
@@ -263,6 +265,18 @@
               <div class="app-card-body">
                 <form id="add-fashion-form" novalidate>
 
+                  <!-- Hidden image metadata inputs -->
+                  <input type="hidden" id="product-image-url" name="imageUrl">
+                  <input type="hidden" id="product-image-source" name="imageSource">
+                  <input type="hidden" id="product-image-type" name="imageType">
+                  <input type="hidden" id="product-image-source-url" name="imageSourceUrl">
+                  <input type="hidden" id="product-image-approved" name="imageApproved" value="false">
+                  <input type="hidden" id="product-pinterest-pin-url" name="pinterestPinUrl">
+                  <input type="hidden" id="product-creator-attribution" name="creatorAttribution">
+                  <input type="hidden" id="product-image-license" name="imageLicense">
+                  <input type="hidden" id="product-image-approval-status" name="imageApprovalStatus" value="APPROVED">
+                  <input type="hidden" id="product-approval-status" name="productApprovalStatus" value="APPROVED">
+
                   <!-- Field 1: Item Name -->
                   <div class="form-group-custom">
                     <label class="form-label-custom" for="fashion-name">
@@ -273,6 +287,7 @@
                       <input type="text" id="fashion-name" class="form-control form-control-custom"
                         placeholder="e.g. Men's Casual Shirt, Nike Air Max, School Uniform Dress, Leather Boots" required autofocus autocomplete="off">
                     </div>
+                    <small class="text-muted">Auto-searches Pinterest and fashion image catalogs as you type.</small>
                     <div class="form-feedback-invalid d-none" id="name-feedback">Please enter a valid clothing or shoe item name.</div>
                   </div>
 
@@ -401,6 +416,99 @@
               </div>
             </div>
 
+            <!-- FASHION IMAGE MANAGEMENT PANEL (Same genuine image engine as products) -->
+            <div class="app-card">
+              <div class="app-card-header d-flex justify-content-between align-items-center">
+                <div>
+                  <h3 class="app-card-title"><i class="bi bi-image text-info"></i> Fashion Apparel &amp; Shoe Image Preview</h3>
+                  <p class="app-card-subtitle">Genuine clothing photo retrieved from Pinterest, catalog, or camera upload</p>
+                </div>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.72rem;">Multi-Source</span>
+              </div>
+
+              <div class="app-card-body">
+                <div class="image-preview-box" id="image-preview-box">
+                  <div class="image-placeholder-state" id="img-placeholder">
+                    <i class="bi bi-image"></i>
+                    <span>Type an apparel or shoe name above to automatically retrieve genuine photo</span>
+                  </div>
+                  <img id="product-image-preview" src="" alt="Fashion item preview" style="display:none;">
+                  <span class="image-source-badge" id="image-source-badge" style="display:none;"></span>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="image-actions-row">
+                  <button type="button" class="btn-action-tool btn-pinterest" id="btn-pinterest-search" onclick="searchFashionPinterest()" title="Find authentic apparel photo on Pinterest">
+                    <i class="bi bi-pinterest"></i> Pinterest
+                  </button>
+
+                  <button type="button" class="btn-action-tool" style="background:rgba(230,0,35,0.08);border:1px dashed #E60023;color:#E60023;" onclick="AIProduct.promptPinterestPinUrl()" title="Paste a direct Pinterest Pin URL">
+                    <i class="bi bi-link-45deg"></i> Paste Pin Link
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-search-ext" id="btn-search-ext-img" onclick="AIProduct.searchExternalImage()">
+                    <i class="bi bi-search"></i> Search Catalog
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-generate-ai" id="btn-generate-img" onclick="manualGenerateFashionAiIllustration()">
+                    <i class="bi bi-magic"></i> AI Illustration
+                  </button>
+
+                  <button type="button" class="btn-action-tool btn-generate-ai" id="btn-regen-img" onclick="manualGenerateFashionAiIllustration()" style="display:none;">
+                    <i class="bi bi-arrow-clockwise"></i> Regenerate
+                  </button>
+
+                  <label class="btn-action-tool btn-upload-local" title="Upload photo from device/camera">
+                    <i class="bi bi-camera"></i> Upload Photo
+                    <input type="file" id="fashion-photo-upload" accept="image/*" style="display:none;" onchange="handleFashionPhotoUpload(this)">
+                  </label>
+
+                  <button type="button" class="btn-action-tool btn-remove-curr" id="btn-remove-img" onclick="AIProduct.clearImage()" style="display:none;">
+                    <i class="bi bi-trash3"></i> Remove
+                  </button>
+                </div>
+
+                <!-- Image Attribution & Verification Box -->
+                <div id="image-attribution-card" class="mt-3 p-3 rounded-3 border d-none" style="background:#f8fafc; font-size:0.8rem;">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold text-navy d-flex align-items-center gap-1">
+                      <i class="bi bi-shield-check text-emerald"></i> Image Attribution &amp; Verification
+                    </span>
+                    <span class="badge bg-success" id="relevance-score-badge">100% Match</span>
+                  </div>
+                  <div class="mb-1 text-secondary">
+                    <strong class="text-dark">Source:</strong> <span id="display-image-source">Pinterest (pinterest.com)</span>
+                  </div>
+                  <div class="mb-1 text-secondary" id="display-attribution-row">
+                    <strong class="text-dark">Attribution:</strong> <span id="display-creator-attribution">Authentic Fashion Collection</span>
+                  </div>
+                  <div class="mb-1 text-secondary">
+                    <strong class="text-dark">Usage / License:</strong> <span id="display-image-license">Direct Pin Reference — Rights belong to original creator</span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                    <a href="#" target="_blank" id="display-pin-link" class="text-danger fw-semibold text-decoration-none d-inline-flex align-items-center gap-1">
+                      <i class="bi bi-box-arrow-up-right"></i> Open Original Pin on Pinterest
+                    </a>
+                    <span class="text-muted" style="font-size:0.75rem;" id="approval-status-pill">
+                      <i class="bi bi-patch-check-fill text-emerald me-0.5"></i> Verified
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Product & Image Approval Switch -->
+                <div class="mt-3 p-2.5 rounded-3 border bg-light d-flex align-items-center justify-content-between">
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="check-product-approval" checked>
+                    <label class="form-check-label fw-bold text-navy small ms-1" for="check-product-approval">
+                      Approve Fashion Item Photo for Inventory
+                    </label>
+                  </div>
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">Admin Review</span>
+                </div>
+
+              </div>
+            </div>
+
           </div>
 
           <!-- RIGHT COLUMN: LIVE VALUATION & REVIEW PREVIEW CARD -->
@@ -454,6 +562,10 @@
                   <span class="calc-label">Min Alert Limit</span>
                   <span class="calc-value text-warning" id="preview-threshold">3 pieces</span>
                 </div>
+                <div class="calc-row">
+                  <span class="calc-label">Photo Status</span>
+                  <span class="calc-value text-info small" id="preview-image-status">Image: None</span>
+                </div>
               </div>
 
               <!-- Total Amount Highlight -->
@@ -490,6 +602,7 @@
 
 <script src="../js/api.js"></script>
 <script src="../js/app.js"></script>
+<script src="../js/ai-product.js"></script>
 <script src="../js/add-fashion.js"></script>
 
 </body>

@@ -659,7 +659,7 @@ const AIProduct = {
   // ============================================================
 
   async searchPinterestImage(customQuery = null, notifyUser = true) {
-    const nameInput = document.getElementById('item-name');
+    const nameInput = document.getElementById('item-name') || document.getElementById('fashion-name');
     const query = customQuery || nameInput?.value.trim();
 
     if (!query) {
@@ -670,8 +670,8 @@ const AIProduct = {
     this.updateStatus(`Searching Pinterest (pinterest.com) for "${query}" packaging photo...`, 'loading');
 
     try {
-      const brandVal = document.getElementById('item-brand')?.value || '';
-      const catVal = document.getElementById('item-category')?.value || '';
+      const brandVal = document.getElementById('item-brand')?.value || document.getElementById('fashion-supplier')?.value || '';
+      const catVal = document.getElementById('item-category')?.value || document.getElementById('fashion-category')?.value || '';
 
       const res = await fetch(`${this._apiBase()}/pinterest/discover`, {
         method: 'POST',
@@ -730,6 +730,12 @@ const AIProduct = {
     else if (/pembe|flour|unga|jogoo|ajab/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/0f/f3/b8/0ff3b82199bfff1c7ba2f16530cbb977.jpg';
     else if (/coca|coke|soda|chai|tea|beverage/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/93/d0/9c/93d09cf762dfe4e6fca6945a8ea1e7f3.jpg';
     else if (/colgate|dental|paste/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/af/31/9a/af319aacc962e94a11fdf4e4ef9fb97d.jpg';
+    else if (/shoe|sneaker|nike|adidas|puma|air max|boot/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/56/67/6f/56676f620253457baad1bbca820ff5a8.jpg';
+    else if (/shirt|casual|t-shirt|polo|blouse|top/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/32/38/c6/3238c64bb42013f707f43db48cae578c.jpg';
+    else if (/dress|skirt|gown|gown/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/44/22/0c/44220c8f5f46bbdf58882ca6c88825c5.jpg';
+    else if (/trouser|pant|jean|khaki|denim/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/7d/51/8f/7d518f8e02621008cb077c570b7904b7.jpg';
+    else if (/jacket|coat|hoodie|sweater/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/21/2e/8b/212e8ba3b218ebf95a045956bf3ceef8.jpg';
+    else if (/handbag|bag|backpack|purse|wallet/.test(qLower)) fallbackPin = 'https://i.pinimg.com/736x/5b/70/4e/5b704e6c9a29ae5534c5fc5ae92d3027.jpg';
 
     if (fallbackPin) {
       this._imageData = {

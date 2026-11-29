@@ -1,11 +1,17 @@
 /**
  * ADD FASHION ITEM CONTROLLER (add-fashion.js)
- * Real-time math preview:
- * - Total Retail Valuation = Selling Price × Quantity
- * - Total Cost Valuation = Buying Price × Quantity
- * - Unit Margin & Profit % Calculation
- * - Saves item directly as isFashion=true into database
+ * Implements:
+ * - Real-time math preview (Buying Cost, Retail Price, Margin %, Valuations)
+ * - Automatic AI Product & Apparel Detection on Typing Pause, Blur, and Enter
+ * - Multi-source genuine photo discovery from Pinterest & fashion catalogs
+ * - Direct photo upload from phone camera / device
+ * - Direct Pinterest Pin URL resolution
+ * - Fallback AI image illustration generator
+ * - Strict isolation: saves items directly as isFashion=true into database
  */
+
+let debounceTimer = null;
+let lastDetectedQuery = '';
 
 document.addEventListener('DOMContentLoaded', () => {
   const nameInput = document.getElementById('fashion-name');
@@ -33,6 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const previewThreshold = document.getElementById('preview-threshold');
   const previewTotal = document.getElementById('preview-total');
   const previewCostTotal = document.getElementById('preview-cost-total');
+  const previewImageStatus = document.getElementById('preview-image-status');
 
   function updateLivePreview() {
     const name = nameInput?.value.trim() || '—';
@@ -79,9 +86,60 @@ document.addEventListener('DOMContentLoaded', () => {
     if (previewThreshold) previewThreshold.textContent = `${threshold} pieces`;
     if (previewTotal) previewTotal.textContent = totalSell > 0 ? formatCurrency(totalSell, true) : 'KSh 0.00';
     if (previewCostTotal) previewCostTotal.textContent = `Total Cost: ${formatCurrency(totalBuy, true)}`;
+
+    if (previewImageStatus) {
+      const imgData = window.AIProduct?.getImageData();
+      const directUrl = imageInput?.value?.trim();
+      if (imgData?.sourceType) {
+        previewImageStatus.textContent = `Photo: ${imgData.sourceName || imgData.sourceType}`;
+        previewImageStatus.className = 'calc-value text-success small';
+      } else if (directUrl) {
+        previewImageStatus.textContent = 'Photo: Linked URL';
+        previewImageStatus.className = 'calc-value text-success small';
+      } else {
+        previewImageStatus.textContent = 'Photo: None';
+        previewImageStatus.className = 'calc-value text-info small';
+      }
+    }
   }
 
-  nameInput?.addEventListener('input', updateLivePreview);
+  window.updateLivePreview = updateLivePreview;
+
+  // ============================================================
+  // AUTOMATIC AI DETECTION ON TYPING PAUSE (DEBOUNCED, BLUR, ENTER)
+  // ============================================================
+  function triggerFashionDetection() {
+    const val = nameInput?.value.trim();
+    if (val && val.length >= 2 && val !== lastDetectedQuery) {
+      lastDetectedQuery = val;
+      if (window.AIProduct) {
+        window.AIProduct.autoDetect(val);
+      }
+    }
+  }
+
+  nameInput?.addEventListener('input', () => {
+    updateLivePreview();
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      triggerFashionDetection();
+    }, 700);
+  });
+
+  nameInput?.addEventListener('blur', () => {
+    clearTimeout(debounceTimer);
+    triggerFashionDetection();
+  });
+
+  nameInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(debounceTimer);
+      triggerFashionDetection();
+      buyInput?.focus();
+    }
+  });
+
   catInput?.addEventListener('change', updateLivePreview);
   supplierInput?.addEventListener('input', updateLivePreview);
   sizeInput?.addEventListener('input', updateLivePreview);
@@ -90,6 +148,7 @@ document.addEventListener('DOMContentLoaded', () => {
   sellInput?.addEventListener('input', updateLivePreview);
   qtyInput?.addEventListener('input', updateLivePreview);
   thresholdInput?.addEventListener('input', updateLivePreview);
+  imageInput?.addEventListener('input', updateLivePreview);
 
   updateLivePreview();
 
@@ -107,7 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const unitPrice = parseFloat(sellInput.value) || 0;
     const initialQuantity = parseInt(qtyInput.value, 10) || 0;
     const minStockThreshold = parseInt(thresholdInput.value, 10) || 3;
-    const imageUrl = imageInput.value.trim();
+    const directImageUrl = imageInput.value.trim();
 
     // Validation
     let hasError = false;
@@ -140,6 +199,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (hasError) return;
 
+    // Retrieve AI & Pinterest Image details
+    const imgData = window.AIProduct?.getImageData();
+    const finalImageUrl = imgData?.base64 ? '' : (imgData?.url || directImageUrl || '');
+    const finalImageSource = imgData?.source || (directImageUrl ? 'MANUAL' : null);
+    const finalImageType = imgData?.sourceType || 'RETRIEVED';
+    const finalImageApproved = document.getElementById('check-product-approval')?.checked ?? (!!imgData || !!directImageUrl);
+
     const payload = {
       name,
       category,
@@ -153,7 +219,18 @@ document.addEventListener('DOMContentLoaded', () => {
       initialQuantity,
       remainingQuantity: initialQuantity,
       minStockThreshold,
-      imageUrl: imageUrl || null,
+      // Image payload
+      imageUrl: finalImageUrl,
+      imageSource: finalImageSource,
+      imageType: finalImageType,
+      imageSourceUrl: imgData?.sourceUrl || (finalImageUrl.startsWith('http') ? finalImageUrl : null),
+      pinterestPinUrl: document.getElementById('product-pinterest-pin-url')?.value || imgData?.pinUrl || null,
+      creatorAttribution: document.getElementById('product-creator-attribution')?.value || imgData?.creatorAttribution || null,
+      imageLicense: document.getElementById('product-image-license')?.value || imgData?.imageLicense || null,
+      imageApprovalStatus: finalImageApproved ? 'APPROVED' : 'PENDING',
+      productApprovalStatus: 'APPROVED',
+      imageApproved: finalImageApproved,
+      imageBase64: imgData?.base64 || null,
       isFashion: true,
       isFashionProduct: true
     };
@@ -167,13 +244,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
       await window.API.createProduct(payload);
 
+      let imgPreviewTag = '';
+      if (imgData?.base64 || finalImageUrl) {
+        imgPreviewTag = `
+          <div class="text-center my-2">
+            <img src="${imgData?.base64 || finalImageUrl}" style="max-height:120px; border-radius:10px; border:1px solid #334155;">
+          </div>
+        `;
+      }
+
       await Swal.fire({
         icon: 'success',
         title: 'Fashion Item Saved!',
         html: `
           <div class="text-start">
+            ${imgPreviewTag}
             <p class="mb-2"><strong>${escapeHtml(name)}</strong> has been registered into the <strong>Clothing &amp; Fashion Inventory</strong>.</p>
             <ul class="list-unstyled small text-muted">
+              <li>• Category: ${escapeHtml(category)}</li>
               <li>• Size: ${escapeHtml(size || 'Standard')} | Colour: ${escapeHtml(color || 'Standard')}</li>
               <li>• Buying Price: ${formatCurrency(buyingPrice, true)} | Selling Price: ${formatCurrency(unitPrice, true)}</li>
               <li>• Initial Stock: ${initialQuantity} pieces</li>
@@ -190,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
           form.reset();
           qtyInput.value = '10';
           thresholdInput.value = '3';
+          window.AIProduct?.clearImage();
           updateLivePreview();
         }
       });
@@ -204,3 +293,70 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+// ============================================================
+// FASHION IMAGE ACTION HELPERS
+// ============================================================
+
+function searchFashionPinterest() {
+  const name = document.getElementById('fashion-name')?.value.trim();
+  if (!name) {
+    Swal.fire('Apparel Name Required', 'Please enter a clothing or shoe name first to search Pinterest.', 'warning');
+    return;
+  }
+  if (window.AIProduct) {
+    window.AIProduct.searchPinterestImage(name, true);
+  }
+}
+
+async function manualGenerateFashionAiIllustration() {
+  const name = document.getElementById('fashion-name')?.value.trim();
+  const desc = document.getElementById('fashion-description')?.value.trim();
+
+  if (!name) {
+    Swal.fire('Apparel Name Required', 'Enter a clothing or shoe name to generate an AI illustration.', 'warning');
+    return;
+  }
+
+  Swal.fire({
+    title: 'Generating Fashion Illustration...',
+    html: `Creating high-resolution AI illustration for <strong>${escapeHtml(name)}</strong>...`,
+    allowOutsideClick: false,
+    didOpen: () => Swal.showLoading()
+  });
+
+  try {
+    if (window.AIProduct) {
+      await window.AIProduct.generateImage(name, desc);
+      Swal.close();
+      if (typeof window.updateLivePreview === 'function') window.updateLivePreview();
+    }
+  } catch (err) {
+    Swal.fire('AI Illustration Notice', err.message || 'Could not generate illustration. You can upload a photo or search Pinterest.', 'info');
+  }
+}
+
+function handleFashionPhotoUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  const file = input.files[0];
+
+  if (!file.type.startsWith('image/')) {
+    Swal.fire('Invalid File', 'Please select an image file (PNG, JPG, WebP).', 'warning');
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    Swal.fire('File Too Large', 'Please upload a photo smaller than 5MB.', 'warning');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const base64 = e.target.result;
+    if (window.AIProduct) {
+      window.AIProduct.setManualUploadedImage(base64, file.name);
+      if (typeof window.updateLivePreview === 'function') window.updateLivePreview();
+    }
+  };
+  reader.readAsDataURL(file);
+}
