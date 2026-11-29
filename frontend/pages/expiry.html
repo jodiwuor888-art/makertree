@@ -305,10 +305,22 @@
 
       <!-- Condition Removal Audit Logs -->
       <div class="app-card">
-        <div class="app-card-header">
+        <div class="app-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h3 class="app-card-title"><i class="bi bi-trash text-secondary"></i> Damaged & Expired Write-Off Ledger</h3>
-            <p class="app-card-subtitle">Permanent record of inventory removed due to spoilage, breakage, or expiry</p>
+            <h3 class="app-card-title"><i class="bi bi-trash text-secondary"></i> Damaged &amp; Expired Write-Off Ledger</h3>
+            <p class="app-card-subtitle">Permanent record of inventory removed due to defects, spoilage, or condition failure</p>
+          </div>
+          <!-- Type Filter Pills -->
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary active" id="btn-cond-filter-all" onclick="setConditionTypeFilter('ALL')">
+              <i class="bi bi-grid-fill me-1"></i> All Logs
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-cond-filter-general" onclick="setConditionTypeFilter('GENERAL')">
+              <i class="bi bi-box-seam me-1"></i> General Items
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-cond-filter-fashion" onclick="setConditionTypeFilter('FASHION')">
+              <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion
+            </button>
           </div>
         </div>
         <div class="table-responsive">
@@ -348,16 +360,36 @@
 
 <script>
 let allProductsList = [];
+let rawConditionLogs = [];
+let currentConditionFilter = 'ALL';
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadExpiryData();
 });
 
+function setConditionTypeFilter(type) {
+  currentConditionFilter = type;
+  document.getElementById('btn-cond-filter-all')?.classList.toggle('active', type === 'ALL');
+  document.getElementById('btn-cond-filter-general')?.classList.toggle('active', type === 'GENERAL');
+  document.getElementById('btn-cond-filter-fashion')?.classList.toggle('active', type === 'FASHION');
+  renderConditionLogs();
+}
+
+function checkIsFashionProduct(item) {
+  if (item.isFashion === true || item.isFashionProduct === true) return true;
+  if (item.size || item.color) return true;
+  const prod = allProductsList.find(p => String(p.id) === String(item.productId || item.id));
+  if (prod && (prod.isFashion || prod.isFashionProduct || prod.size || prod.color)) return true;
+  const cat = (item.category || prod?.category || '').toLowerCase();
+  const keywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
+  return keywords.some(k => cat.includes(k));
+}
+
 async function loadExpiryData() {
   if (!window.API) return;
   allProductsList = await window.API.getProducts();
   const analytics = await window.API.getExpiryAnalytics();
-  const conditionLogs = await window.API.getConditionLogs();
+  rawConditionLogs = await window.API.getConditionLogs();
 
   document.getElementById('exp-expired-count').textContent = `${analytics.expired.length} items`;
   document.getElementById('exp-approaching-count').textContent = `${analytics.approaching.length} items`;
@@ -388,8 +420,8 @@ async function loadExpiryData() {
 
       return `
         <tr>
-          <td class="ps-4 fw-bold text-navy">${p.name}</td>
-          <td><span class="badge bg-light text-secondary border">${p.category || 'General'}</span></td>
+          <td class="ps-4 fw-bold text-navy">${escapeHtml(p.name)}</td>
+          <td><span class="badge bg-light text-secondary border">${escapeHtml(p.category || 'General')}</span></td>
           <td class="text-center fw-bold">${p.remainingQuantity} units</td>
           <td class="text-center font-monospace">${p.expiryDate}</td>
           <td class="text-center small">${badge}</td>
@@ -404,22 +436,62 @@ async function loadExpiryData() {
     }).join('');
   }
 
-  // Render Condition Removal Logs
+  renderConditionLogs();
+}
+
+function renderConditionLogs() {
   const logTbody = document.getElementById('condition-logs-tbody');
-  if (conditionLogs.length === 0) {
-    logTbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted small">No stock write-offs recorded.</td></tr>';
-  } else {
-    logTbody.innerHTML = conditionLogs.map((l) => `
+  let filtered = rawConditionLogs;
+
+  if (currentConditionFilter === 'GENERAL') {
+    filtered = rawConditionLogs.filter(l => !checkIsFashionProduct(l));
+  } else if (currentConditionFilter === 'FASHION') {
+    filtered = rawConditionLogs.filter(l => checkIsFashionProduct(l));
+  }
+
+  if (filtered.length === 0) {
+    const label = currentConditionFilter === 'FASHION' ? 'fashion / apparel' : currentConditionFilter === 'GENERAL' ? 'general' : '';
+    logTbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted small">No ${label} stock write-offs recorded.</td></tr>`;
+    return;
+  }
+
+  logTbody.innerHTML = filtered.map((l) => {
+    const isFashion = checkIsFashionProduct(l);
+    const prod = allProductsList.find(p => String(p.id) === String(l.productId));
+    const size = l.size || prod?.size;
+    const color = l.color || prod?.color;
+
+    let variantBadge = '';
+    if (isFashion) {
+      const parts = [];
+      if (size) parts.push(`Size: ${escapeHtml(size)}`);
+      if (color) parts.push(`Colour: ${escapeHtml(color)}`);
+      variantBadge = `<div class="mt-0.5"><span class="badge bg-info-subtle text-info border border-info-subtle small">${parts.join(' | ') || 'Apparel'}</span></div>`;
+    }
+
+    let typeBadge = '<span class="badge bg-warning text-dark">DAMAGED</span>';
+    if (l.conditionType === 'EXPIRED') {
+      typeBadge = '<span class="badge bg-danger">EXPIRED</span>';
+    } else if (l.conditionType === 'FABRIC_DEFECT') {
+      typeBadge = '<span class="badge bg-info text-dark">FABRIC DEFECT</span>';
+    } else if (l.conditionType === 'SAMPLE_WEAR') {
+      typeBadge = '<span class="badge bg-secondary">SAMPLE WEAR</span>';
+    }
+
+    return `
       <tr>
         <td class="ps-4 text-muted">${formatDate(l.date)} ${l.time || ''}</td>
-        <td class="fw-bold text-navy">${l.productName}</td>
-        <td class="text-center"><span class="badge ${l.conditionType === 'EXPIRED' ? 'bg-danger' : 'bg-warning text-dark'}">${l.conditionType}</span></td>
+        <td>
+          <div class="fw-bold text-navy">${escapeHtml(l.productName || '')}</div>
+          ${variantBadge}
+        </td>
+        <td class="text-center">${typeBadge}</td>
         <td class="text-center text-danger fw-bold">-${l.quantityRemoved} units</td>
-        <td class="small text-muted">${l.reason}</td>
-        <td class="pe-4 small fw-semibold text-secondary">${l.responsibleUser}</td>
+        <td class="small text-muted">${escapeHtml(l.reason || '—')}</td>
+        <td class="pe-4 small fw-semibold text-secondary">${escapeHtml(l.responsibleUser || 'Admin')}</td>
       </tr>
-    `).join('');
-  }
+    `;
+  }).join('');
 }
 
 async function openConditionWriteoffModal(preselectedId = '') {
@@ -434,14 +506,18 @@ async function openConditionWriteoffModal(preselectedId = '') {
     return;
   }
 
-  const optionsHtml = inStockProds.map((p) => `
-    <option value="${p.id}" ${p.id === preselectedId ? 'selected' : ''}>
-      ${p.name} (${p.remainingQuantity} units in stock)
-    </option>
-  `).join('');
+  const optionsHtml = inStockProds.map((p) => {
+    const isFashion = checkIsFashionProduct(p);
+    const variantTag = isFashion ? ` [Apparel${p.size ? ' • Size ' + p.size : ''}${p.color ? ' • ' + p.color : ''}]` : '';
+    return `
+      <option value="${p.id}" ${p.id === preselectedId ? 'selected' : ''}>
+        ${escapeHtml(p.name)}${variantTag} (${p.remainingQuantity} in stock)
+      </option>
+    `;
+  }).join('');
 
   const { value: formValues } = await Swal.fire({
-    title: 'Write Off Damaged or Expired Stock',
+    title: 'Write Off Damaged or Defective Stock',
     html: `
       <div class="text-start p-2">
         <div class="mb-3">
@@ -449,19 +525,21 @@ async function openConditionWriteoffModal(preselectedId = '') {
           <select id="swal-cond-prod" class="form-select">${optionsHtml}</select>
         </div>
         <div class="mb-3">
-          <label class="form-label small fw-bold">Condition Type *</label>
+          <label class="form-label small fw-bold">Condition / Defect Type *</label>
           <select id="swal-cond-type" class="form-select">
-            <option value="EXPIRED">Expired Stock (Past Date)</option>
-            <option value="DAMAGED">Damaged in Handling / Broken</option>
+            <option value="DAMAGED">Damaged in Handling / Torn / Broken Sole</option>
+            <option value="FABRIC_DEFECT">Fabric Defect / Stained / Faulty Zipper or Seam</option>
+            <option value="SAMPLE_WEAR">Showroom Sample Wear / Faded</option>
+            <option value="EXPIRED">Expired Perishable (Food / Drink)</option>
           </select>
         </div>
         <div class="mb-3">
           <label class="form-label small fw-bold">Quantity to Write Off (-Units) *</label>
-          <input id="swal-cond-qty" type="number" min="1" step="1" class="form-control" placeholder="e.g. 5" required>
+          <input id="swal-cond-qty" type="number" min="1" step="1" class="form-control" placeholder="e.g. 2" required>
         </div>
         <div class="mb-2">
           <label class="form-label small fw-bold">Mandatory Reason / Description *</label>
-          <textarea id="swal-cond-reason" class="form-control" rows="2" placeholder="e.g. Broken seal during shelf cleaning / expired date" required></textarea>
+          <textarea id="swal-cond-reason" class="form-control" rows="2" placeholder="e.g. Broken zipper on delivery / torn seam during customer fitting" required></textarea>
         </div>
       </div>
     `,

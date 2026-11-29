@@ -255,10 +255,22 @@
 
       <!-- Low Stock Table Card -->
       <div class="app-card">
-        <div class="app-card-header">
+        <div class="app-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
             <h3 class="app-card-title"><i class="bi bi-bell-fill text-warning"></i> Reorder Priority Table</h3>
             <p class="app-card-subtitle">Items requiring replenishment based on individual minimum stock thresholds</p>
+          </div>
+          <!-- Type Filter Pills -->
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary active" id="btn-filter-all" onclick="setLowStockTypeFilter('ALL')">
+              <i class="bi bi-grid-fill me-1"></i> All Products
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-filter-general" onclick="setLowStockTypeFilter('GENERAL')">
+              <i class="bi bi-box-seam me-1"></i> General Items
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-filter-fashion" onclick="setLowStockTypeFilter('FASHION')">
+              <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion
+            </button>
           </div>
         </div>
 
@@ -300,9 +312,20 @@
 <script src="../js/app.js"></script>
 
 <script>
+let currentLowStockType = 'ALL';
+let allRawLowStockProducts = [];
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadLowStockData();
 });
+
+function setLowStockTypeFilter(type) {
+  currentLowStockType = type;
+  document.getElementById('btn-filter-all')?.classList.toggle('active', type === 'ALL');
+  document.getElementById('btn-filter-general')?.classList.toggle('active', type === 'GENERAL');
+  document.getElementById('btn-filter-fashion')?.classList.toggle('active', type === 'FASHION');
+  renderLowStockTable();
+}
 
 async function loadLowStockData() {
   if (!window.API) return;
@@ -310,42 +333,65 @@ async function loadLowStockData() {
   const settings = await window.API.getSettings();
   const globalThreshold = Number(settings.lowStockThreshold) || 5;
 
-  const lowStock = products.filter((p) => {
+  allRawLowStockProducts = products.filter((p) => {
     const threshold = p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : globalThreshold;
     return p.remainingQuantity <= threshold;
   }).sort((a, b) => a.remainingQuantity - b.remainingQuantity);
 
-  const outOfStockCount = lowStock.filter((p) => p.remainingQuantity <= 0).length;
-  const lowOnlyCount = lowStock.length - outOfStockCount;
+  renderLowStockTable();
+}
+
+function renderLowStockTable() {
+  const globalThreshold = 5;
+  let filtered = allRawLowStockProducts;
+
+  if (currentLowStockType === 'GENERAL') {
+    filtered = allRawLowStockProducts.filter(p => !p.isFashion && !p.isFashionProduct);
+  } else if (currentLowStockType === 'FASHION') {
+    filtered = allRawLowStockProducts.filter(p => p.isFashion || p.isFashionProduct || p.size || p.color);
+  }
+
+  const outOfStockCount = filtered.filter((p) => p.remainingQuantity <= 0).length;
+  const lowOnlyCount = filtered.length - outOfStockCount;
 
   document.getElementById('low-count').textContent = `${lowOnlyCount} products`;
   document.getElementById('out-count').textContent = `${outOfStockCount} products`;
 
   const tbody = document.getElementById('low-stock-tbody');
-  if (lowStock.length === 0) {
+  if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="7" class="text-center py-5 text-muted">
           <i class="bi bi-check-circle fs-1 text-success d-block mb-2"></i>
           <h5 class="fw-bold text-navy">All Stock Levels Healthy</h5>
-          <p class="text-muted small">No items are currently below their minimum stock threshold.</p>
+          <p class="text-muted small">No ${currentLowStockType === 'FASHION' ? 'fashion or clothing' : currentLowStockType === 'GENERAL' ? 'general' : ''} items are currently below minimum alert threshold.</p>
         </td>
       </tr>`;
     return;
   }
 
-  tbody.innerHTML = lowStock.map((p) => {
+  tbody.innerHTML = filtered.map((p) => {
     const threshold = p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : globalThreshold;
     const isOut = p.remainingQuantity <= 0;
     const deficit = Math.max(0, threshold - p.remainingQuantity);
 
+    const isFashion = p.isFashion || p.isFashionProduct || p.size || p.color;
+    let variantBadge = '';
+    if (isFashion) {
+      const parts = [];
+      if (p.size) parts.push(`Size: ${p.size}`);
+      if (p.color) parts.push(`Colour: ${p.color}`);
+      variantBadge = `<div class="mt-0.5"><span class="badge bg-info-subtle text-info border border-info-subtle small">${parts.join(' | ') || 'Apparel'}</span></div>`;
+    }
+
     return `
       <tr>
         <td class="ps-4">
-          <div class="fw-bold text-navy">${p.name}</div>
+          <div class="fw-bold text-navy">${escapeHtml(p.name)}</div>
           <small class="text-muted">Unit Price: ${formatCurrency(p.unitPrice, true)}</small>
+          ${variantBadge}
         </td>
-        <td><span class="badge bg-light text-secondary border">${p.category || 'General'}</span></td>
+        <td><span class="badge bg-light text-secondary border">${escapeHtml(p.category || 'General')}</span></td>
         <td class="text-center">
           <span class="badge ${isOut ? 'bg-danger text-white' : 'bg-warning text-dark'} px-2 py-1 fs-6">
             ${p.remainingQuantity} units
@@ -360,7 +406,7 @@ async function loadLowStockData() {
           }
         </td>
         <td class="text-end pe-4">
-          <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1" onclick="quickReplenish('${p.id}', '${p.name}')" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
+          <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-1" onclick="quickReplenish('${p.id}', '${escapeHtml(p.name)}')" style="background-color: var(--emerald-green); border-color: var(--emerald-green);">
             <i class="bi bi-plus-circle"></i>
             <span>Replenish (+Units)</span>
           </button>

@@ -212,6 +212,16 @@ public class SaleController {
         m.put("reversedAt", s.getReversedAt() != null ? s.getReversedAt().toString() : null);
         m.put("notes", s.getNotes());
         m.put("createdAt", s.getCreatedAt() != null ? s.getCreatedAt().toString() : null);
+
+        Product p = s.getProduct();
+        if (p != null) {
+            boolean isFash = Boolean.TRUE.equals(p.getIsFashion());
+            m.put("isFashion", isFash);
+            m.put("isFashionProduct", isFash);
+            m.put("size", p.getSize());
+            m.put("color", p.getColor());
+            m.put("category", p.getCategory());
+        }
         return m;
     }
 

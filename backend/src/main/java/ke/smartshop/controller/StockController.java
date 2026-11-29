@@ -243,11 +243,29 @@ public class StockController {
         map.put("productName", m.getProduct().getName());
         map.put("movementType", m.getMovementType().name());
         map.put("quantityChange", m.getQuantityChange());
+        map.put("quantityAffected", m.getQuantityChange());
         map.put("previousQty", m.getPreviousQty());
+        map.put("previousQuantity", m.getPreviousQty());
         map.put("newQty", m.getNewQty());
+        map.put("newQuantity", m.getNewQty());
         map.put("reason", m.getReason());
         map.put("performedBy", m.getPerformedBy() != null ? m.getPerformedBy().getFullName() : "System");
+        map.put("responsibleUser", m.getPerformedBy() != null ? m.getPerformedBy().getFullName() : "System");
         map.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : null);
+        if (m.getCreatedAt() != null) {
+            map.put("date", m.getCreatedAt().toLocalDate().toString());
+            map.put("time", m.getCreatedAt().toLocalTime().toString().substring(0, 5));
+        }
+
+        Product p = m.getProduct();
+        if (p != null) {
+            boolean isFash = Boolean.TRUE.equals(p.getIsFashion());
+            map.put("isFashion", isFash);
+            map.put("isFashionProduct", isFash);
+            map.put("size", p.getSize());
+            map.put("color", p.getColor());
+            map.put("category", p.getCategory());
+        }
         return map;
     }
 

@@ -6,6 +6,24 @@
 let allSales = [];
 let currentSalesPage = 1;
 const salesPerPage = 10;
+let currentSalesTypeFilter = 'ALL';
+
+function setSalesTypeFilter(type) {
+  currentSalesTypeFilter = type;
+  currentSalesPage = 1;
+  document.getElementById('btn-sales-filter-all')?.classList.toggle('active', type === 'ALL');
+  document.getElementById('btn-sales-filter-general')?.classList.toggle('active', type === 'GENERAL');
+  document.getElementById('btn-sales-filter-fashion')?.classList.toggle('active', type === 'FASHION');
+  renderSalesView();
+}
+
+function checkIsFashionSale(s) {
+  if (s.isFashion === true || s.isFashionProduct === true) return true;
+  if (s.size || s.color) return true;
+  const cat = (s.category || '').toLowerCase();
+  const fashionKeywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
+  return fashionKeywords.some(k => cat.includes(k));
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadSalesData();
@@ -57,12 +75,18 @@ function getFilteredSales() {
   const yesterdayStr = yesterday.toISOString().split('T')[0];
 
   return allSales.filter((s) => {
+    const isFashion = checkIsFashionSale(s);
+    if (currentSalesTypeFilter === 'GENERAL' && isFashion) return false;
+    if (currentSalesTypeFilter === 'FASHION' && !isFashion) return false;
+
     // Search
     if (query) {
-      const matchName = s.productName.toLowerCase().includes(query);
-      const matchReceipt = (s.receiptNo || s.id).toLowerCase().includes(query);
+      const matchName = (s.productName || '').toLowerCase().includes(query);
+      const matchReceipt = (s.receiptNo || String(s.id || '')).toLowerCase().includes(query);
       const matchCashier = (s.cashier || '').toLowerCase().includes(query);
-      if (!matchName && !matchReceipt && !matchCashier) return false;
+      const matchSize = (s.size || '').toLowerCase().includes(query);
+      const matchColor = (s.color || '').toLowerCase().includes(query);
+      if (!matchName && !matchReceipt && !matchCashier && !matchSize && !matchColor) return false;
     }
 
     // Payment
@@ -133,6 +157,15 @@ function renderSalesView() {
     const escCashier = typeof escapeHtml === 'function' ? escapeHtml(s.cashier || 'Cashier') : (s.cashier || 'Cashier');
     const escReceipt = typeof escapeHtml === 'function' ? escapeHtml(receiptCode) : receiptCode;
 
+    const isFashion = checkIsFashionSale(s);
+    let variantBadge = '';
+    if (isFashion) {
+      const parts = [];
+      if (s.size) parts.push(`Size: ${typeof escapeHtml === 'function' ? escapeHtml(s.size) : s.size}`);
+      if (s.color) parts.push(`Colour: ${typeof escapeHtml === 'function' ? escapeHtml(s.color) : s.color}`);
+      variantBadge = `<div class="mt-0.5"><span class="badge bg-info-subtle text-info border border-info-subtle small">${parts.join(' | ') || 'Apparel'}</span></div>`;
+    }
+
     return `
       <tr class="${isReversed ? 'table-light text-muted' : ''}">
         <td class="text-muted small">${start + idx + 1}</td>
@@ -148,6 +181,7 @@ function renderSalesView() {
         <td>
           <div class="fw-bold ${isReversed ? 'text-decoration-line-through text-muted' : 'text-navy'}">${escProductName}</div>
           <small class="text-muted">${escCategory}</small>
+          ${variantBadge}
         </td>
         <td class="text-center">
           <span class="badge bg-light text-dark border px-2 py-1">${s.quantitySold}</span>
@@ -310,21 +344,25 @@ function exportSalesCSV() {
     return;
   }
 
-  const headers = ['Receipt No', 'Date', 'Time', 'Product Name', 'Category', 'Quantity Sold', 'Unit Price (KSh)', 'Total Sale Amount (KSh)', 'Payment Method', 'Cashier', 'Status', 'Reversal Reason'];
-  const rows = filtered.map((s) => [
-    s.receiptNo || s.id,
-    s.date,
-    s.time || '',
-    `"${s.productName.replace(/"/g, '""')}"`,
-    s.category || 'General',
-    s.quantitySold,
-    s.unitPrice,
-    s.saleAmount,
-    s.paymentMethod || 'Cash',
-    `"${(s.cashier || 'Cashier').replace(/"/g, '""')}"`,
-    s.reversed ? 'REVERSED' : 'ACTIVE',
-    `"${(s.reversalReason || '').replace(/"/g, '""')}"`
-  ]);
+  const headers = ['Receipt No', 'Date', 'Time', 'Product Name', 'Category / Apparel Variant', 'Quantity Sold', 'Unit Price (KSh)', 'Total Sale Amount (KSh)', 'Payment Method', 'Cashier', 'Status', 'Reversal Reason'];
+  const rows = filtered.map((s) => {
+    const isFashion = checkIsFashionSale(s);
+    const catStr = isFashion ? `Apparel${s.size ? ' Size ' + s.size : ''}${s.color ? ' ' + s.color : ''}` : (s.category || 'General');
+    return [
+      s.receiptNo || s.id,
+      s.date,
+      s.time || '',
+      `"${s.productName.replace(/"/g, '""')}"`,
+      `"${catStr.replace(/"/g, '""')}"`,
+      s.quantitySold,
+      s.unitPrice,
+      s.saleAmount,
+      s.paymentMethod || 'Cash',
+      `"${(s.cashier || 'Cashier').replace(/"/g, '""')}"`,
+      s.reversed ? 'REVERSED' : 'ACTIVE',
+      `"${(s.reversalReason || '').replace(/"/g, '""')}"`
+    ];
+  });
 
   const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
   const encoded = encodeURI(csvContent);
@@ -368,6 +406,7 @@ function reprintReceipt(saleId) {
         <div class="flex"><span>Payment:</span><span>${sale.paymentMethod || 'Cash'}</span></div>
         <div class="line"></div>
         <div class="bold">${sale.productName}</div>
+        ${sale.size || sale.color ? `<div style="font-size: 11px; color: #555;">[Apparel${sale.size ? ' • Size ' + sale.size : ''}${sale.color ? ' • ' + sale.color : ''}]</div>` : ''}
         <div class="flex">
           <span>${sale.quantitySold} x ${formatCurrency(sale.unitPrice, false)}</span>
           <span class="bold">${formatCurrency(sale.saleAmount, true)}</span>

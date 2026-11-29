@@ -260,6 +260,11 @@
             <i class="bi bi-calendar-x me-1"></i> Expiry & Spoilage Report
           </button>
         </li>
+        <li class="nav-item">
+          <button class="nav-link fw-bold" id="tab-fashion-btn" data-bs-toggle="pill" data-bs-target="#tab-fashion">
+            <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion Report
+          </button>
+        </li>
       </ul>
 
       <div class="tab-content" id="reportTabsContent">
@@ -445,6 +450,152 @@
             </div>
           </div>
         </div>
+
+        <!-- TAB 6: CLOTHES & FASHION REPORT -->
+        <div class="tab-pane fade" id="tab-fashion">
+          <div class="app-card p-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center border-bottom pb-3 mb-4 gap-2">
+              <div>
+                <h4 class="fs-5 fw-bold text-navy mb-1"><i class="bi bi-tag-fill text-info me-2"></i>Clothing &amp; Fashion Inventory Report</h4>
+                <p class="text-muted small mb-0">Apparel valuation, footwear distribution, garment size breakdown, and top fashion revenue drivers</p>
+              </div>
+              <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2">
+                Fashion Segment Analytics
+              </span>
+            </div>
+
+            <!-- Fashion KPIs -->
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6 col-xl-3">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Fashion Items</div>
+                  <div class="fs-4 fw-bold text-navy" id="rep-fash-items">0 designs</div>
+                  <div class="small text-muted" id="rep-fash-units">0 physical units</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-3">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Fashion Retail Valuation</div>
+                  <div class="fs-4 fw-bold text-success" id="rep-fash-val">KSh 0.00</div>
+                  <div class="small text-muted" id="rep-fash-cost">Cost: KSh 0.00</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-3">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Fashion Gross Margin</div>
+                  <div class="fs-4 fw-bold text-info" id="rep-fash-margin">0.0%</div>
+                  <div class="small text-muted" id="rep-fash-profit">Potential: KSh 0.00</div>
+                </div>
+              </div>
+              <div class="col-sm-6 col-xl-3">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Fashion Stock Alerts</div>
+                  <div class="fs-4 fw-bold text-warning" id="rep-fash-alerts">0 alerts</div>
+                  <div class="small text-muted" id="rep-fash-sales">Sales: KSh 0.00</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fashion Details: Category Breakdown & Top Sellers -->
+            <div class="row g-4 mb-4">
+              <div class="col-lg-6">
+                <div class="card h-100 border">
+                  <div class="card-header bg-light py-2">
+                    <h5 class="card-title fs-6 fw-bold mb-0">Apparel Category Valuation</h5>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                      <thead class="table-light small">
+                        <tr>
+                          <th>Category</th>
+                          <th class="text-center">Items</th>
+                          <th class="text-center">Stock</th>
+                          <th class="text-end">Value (KSh)</th>
+                          <th class="text-end">Share</th>
+                        </tr>
+                      </thead>
+                      <tbody id="fash-category-tbody">
+                        <tr><td colspan="5" class="text-center py-3 text-muted">No fashion products recorded.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100 border">
+                  <div class="card-header bg-light py-2">
+                    <h5 class="card-title fs-6 fw-bold mb-0">Top Performing Fashion Items</h5>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                      <thead class="table-light small">
+                        <tr>
+                          <th>Item Name</th>
+                          <th class="text-center">Units Sold</th>
+                          <th class="text-end">Revenue</th>
+                          <th class="text-center">Remaining</th>
+                        </tr>
+                      </thead>
+                      <tbody id="fash-topsellers-tbody">
+                        <tr><td colspan="4" class="text-center py-3 text-muted">No fashion sales recorded.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fashion Sizes & Low Stock Alerts -->
+            <div class="row g-4">
+              <div class="col-lg-6">
+                <div class="card h-100 border">
+                  <div class="card-header bg-light py-2">
+                    <h5 class="card-title fs-6 fw-bold mb-0">Garment Size Distribution</h5>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                      <thead class="table-light small">
+                        <tr>
+                          <th>Size Tag</th>
+                          <th class="text-center">Item Count</th>
+                          <th class="text-center">Total Units</th>
+                          <th class="text-end">Stock Value</th>
+                        </tr>
+                      </thead>
+                      <tbody id="fash-size-tbody">
+                        <tr><td colspan="4" class="text-center py-3 text-muted">No size metrics available.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card h-100 border">
+                  <div class="card-header bg-light py-2">
+                    <h5 class="card-title fs-6 fw-bold text-warning mb-0"><i class="bi bi-bell-fill me-1"></i>Low Stock Apparel Alerts</h5>
+                  </div>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                      <thead class="table-light small">
+                        <tr>
+                          <th>Item / Variant</th>
+                          <th class="text-center">Current Qty</th>
+                          <th class="text-center">Threshold</th>
+                          <th class="text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="fash-lowstock-tbody">
+                        <tr><td colspan="4" class="text-center py-3 text-muted">All fashion stock levels healthy.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -500,6 +651,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Tab 5: Expiry Report
   renderExpiryReport();
+
+  // Tab 6: Clothes & Fashion Report
+  renderFashionReport(validSales);
 });
 
 function renderCategoryBreakdown() {
@@ -674,27 +828,169 @@ function renderExpiryReport() {
   }
 }
 
+function isFashionItem(p) {
+  if (p.isFashion === true || p.isFashionProduct === true) return true;
+  if (p.size || p.color) return true;
+  const cat = (p.category || '').toLowerCase();
+  const keywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
+  return keywords.some(k => cat.includes(k));
+}
+
+function renderFashionReport(validSales) {
+  const fashionProducts = reportData.products.filter(isFashionItem);
+  const fashionSales = validSales.filter(s => isFashionItem(s));
+
+  const totalItems = fashionProducts.length;
+  const totalUnits = fashionProducts.reduce((sum, p) => sum + (Number(p.remainingQuantity) || 0), 0);
+  const totalRetailVal = fashionProducts.reduce((sum, p) => sum + ((Number(p.unitPrice) || 0) * (Number(p.remainingQuantity) || 0)), 0);
+  const totalCostVal = fashionProducts.reduce((sum, p) => sum + ((Number(p.buyingPrice) || Number(p.costPrice) || 0) * (Number(p.remainingQuantity) || 0)), 0);
+  const totalProfit = Math.max(0, totalRetailVal - totalCostVal);
+  const marginPct = totalRetailVal > 0 ? ((totalProfit / totalRetailVal) * 100).toFixed(1) : '0.0';
+
+  const lowStockThreshold = 5;
+  const lowStockFashion = fashionProducts.filter(p => (Number(p.remainingQuantity) || 0) <= (p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : lowStockThreshold));
+  const totalSalesVal = fashionSales.reduce((sum, s) => sum + (Number(s.saleAmount) || 0), 0);
+
+  // Update KPI cards
+  document.getElementById('rep-fash-items').textContent = `${totalItems} designs`;
+  document.getElementById('rep-fash-units').textContent = `${formatNumber(totalUnits)} physical units`;
+  document.getElementById('rep-fash-val').textContent = formatCurrency(totalRetailVal, true);
+  document.getElementById('rep-fash-cost').textContent = `Cost: ${formatCurrency(totalCostVal, true)}`;
+  document.getElementById('rep-fash-margin').textContent = `${marginPct}%`;
+  document.getElementById('rep-fash-profit').textContent = `Potential: ${formatCurrency(totalProfit, true)}`;
+  document.getElementById('rep-fash-alerts').textContent = `${lowStockFashion.length} alerts`;
+  document.getElementById('rep-fash-sales').textContent = `Sales: ${formatCurrency(totalSalesVal, true)}`;
+
+  // 1. Fashion Category Breakdown
+  const catMap = {};
+  fashionProducts.forEach(p => {
+    const cat = p.category || 'Apparel';
+    if (!catMap[cat]) catMap[cat] = { count: 0, units: 0, value: 0 };
+    catMap[cat].count++;
+    catMap[cat].units += Number(p.remainingQuantity) || 0;
+    catMap[cat].value += (Number(p.unitPrice) || 0) * (Number(p.remainingQuantity) || 0);
+  });
+  const catTbody = document.getElementById('fash-category-tbody');
+  const catEntries = Object.entries(catMap);
+  if (catEntries.length === 0) {
+    catTbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">No fashion products registered.</td></tr>';
+  } else {
+    catTbody.innerHTML = catEntries.map(([cat, data]) => {
+      const share = totalRetailVal > 0 ? ((data.value / totalRetailVal) * 100).toFixed(1) : '0';
+      return `
+        <tr>
+          <td class="fw-bold text-navy">${escapeHtml(cat)}</td>
+          <td class="text-center">${data.count}</td>
+          <td class="text-center">${data.units}</td>
+          <td class="text-end fw-bold text-success">${formatCurrency(data.value, true)}</td>
+          <td class="text-end font-monospace">${share}%</td>
+        </tr>`;
+    }).join('');
+  }
+
+  // 2. Top Performing Fashion Items
+  const prodSales = {};
+  fashionSales.forEach(s => {
+    const key = s.productName;
+    if (!prodSales[key]) prodSales[key] = { units: 0, revenue: 0, prodId: s.productId };
+    prodSales[key].units += Number(s.quantitySold) || 0;
+    prodSales[key].revenue += Number(s.saleAmount) || 0;
+  });
+  const topSellersTbody = document.getElementById('fash-topsellers-tbody');
+  const topList = Object.entries(prodSales).sort((a, b) => b[1].units - a[1].units).slice(0, 5);
+  if (topList.length === 0) {
+    topSellersTbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">No fashion sales recorded.</td></tr>';
+  } else {
+    topSellersTbody.innerHTML = topList.map(([name, data]) => {
+      const prod = fashionProducts.find(p => String(p.id) === String(data.prodId) || p.name === name);
+      const remaining = prod ? prod.remainingQuantity : '—';
+      return `
+        <tr>
+          <td class="fw-bold text-navy">${escapeHtml(name)}</td>
+          <td class="text-center fw-bold">${data.units}</td>
+          <td class="text-end text-success fw-bold">${formatCurrency(data.revenue, true)}</td>
+          <td class="text-center text-muted">${remaining}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  // 3. Size Distribution
+  const sizeMap = {};
+  fashionProducts.forEach(p => {
+    const size = p.size || 'One Size';
+    if (!sizeMap[size]) sizeMap[size] = { count: 0, units: 0, value: 0 };
+    sizeMap[size].count++;
+    sizeMap[size].units += Number(p.remainingQuantity) || 0;
+    sizeMap[size].value += (Number(p.unitPrice) || 0) * (Number(p.remainingQuantity) || 0);
+  });
+  const sizeTbody = document.getElementById('fash-size-tbody');
+  const sizeEntries = Object.entries(sizeMap);
+  if (sizeEntries.length === 0) {
+    sizeTbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">No sizes registered.</td></tr>';
+  } else {
+    sizeTbody.innerHTML = sizeEntries.map(([size, data]) => `
+      <tr>
+        <td><span class="badge bg-light text-navy border">${escapeHtml(size)}</span></td>
+        <td class="text-center">${data.count}</td>
+        <td class="text-center fw-bold">${data.units}</td>
+        <td class="text-end text-success">${formatCurrency(data.value, true)}</td>
+      </tr>`).join('');
+  }
+
+  // 4. Low Stock Fashion
+  const lowTbody = document.getElementById('fash-lowstock-tbody');
+  if (lowStockFashion.length === 0) {
+    lowTbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-success"><i class="bi bi-check-circle me-1"></i>All fashion stock levels healthy.</td></tr>';
+  } else {
+    lowTbody.innerHTML = lowStockFashion.map(p => {
+      const isOut = p.remainingQuantity <= 0;
+      const threshold = p.minStockThreshold !== undefined ? p.minStockThreshold : lowStockThreshold;
+      const variantStr = [p.size ? 'Size ' + p.size : '', p.color].filter(Boolean).join(' • ');
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-navy">${escapeHtml(p.name)}</div>
+            ${variantStr ? `<small class="text-muted">${escapeHtml(variantStr)}</small>` : ''}
+          </td>
+          <td class="text-center"><span class="badge ${isOut ? 'bg-danger text-white' : 'bg-warning text-dark'}">${p.remainingQuantity} units</span></td>
+          <td class="text-center text-muted">${threshold}</td>
+          <td class="text-center">${isOut ? '<span class="badge bg-danger">OUT OF STOCK</span>' : '<span class="badge bg-warning text-dark">LOW STOCK</span>'}</td>
+        </tr>`;
+    }).join('');
+  }
+}
+
 function exportActiveReportExcel() {
   const rows = [
-    ['REPORT', 'Stock Valuation & Performance Statement'],
+    ['REPORT', 'Smart Shop Inventory & Performance Statement'],
     ['Generated', new Date().toISOString()],
     [],
-    ['CATEGORY BREAKDOWN'],
-    ['Category', 'Units in Stock', 'Total Stock Valuation (KSh)']
+    ['PRODUCT VALUATION BREAKDOWN'],
+    ['Product Name', 'Category/Variant', 'Type', 'Units in Stock', 'Unit Price (KSh)', 'Total Valuation (KSh)']
   ];
 
   reportData.products.forEach(p => {
-    rows.push([`"${p.name.replace(/"/g, '""')}"`, p.remainingQuantity, p.unitPrice * p.remainingQuantity]);
+    const isFashion = isFashionItem(p);
+    const type = isFashion ? 'Fashion / Apparel' : 'General Inventory';
+    const variantStr = isFashion ? [p.size ? 'Size: ' + p.size : '', p.color ? 'Colour: ' + p.color : ''].filter(Boolean).join(' | ') || (p.category || 'Apparel') : (p.category || 'General');
+    rows.push([
+      `"${p.name.replace(/"/g, '""')}"`,
+      `"${variantStr.replace(/"/g, '""')}"`,
+      type,
+      p.remainingQuantity,
+      p.unitPrice,
+      p.unitPrice * p.remainingQuantity
+    ]);
   });
 
   const csv = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
   const a = document.createElement('a');
   a.href = encodeURI(csv);
-  a.download = `Stock_Report_${new Date().toISOString().split('T')[0]}.csv`;
+  a.download = `Shop_Performance_Report_${new Date().toISOString().split('T')[0]}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  showToast('Report exported as Excel-compatible CSV!');
+  showToast('Comprehensive report exported as Excel CSV!');
 }
 </script>
 

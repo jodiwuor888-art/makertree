@@ -76,11 +76,15 @@ function renderSaleProductOptions(filterTerm = '') {
   }
 
   select.innerHTML = '<option value="">-- Choose an item from stock (' + filtered.length + ' available) --</option>' +
-    filtered.map((p) => `
+    filtered.map((p) => {
+      const isFashion = p.isFashion || p.isFashionProduct || p.size || p.color;
+      const tag = isFashion ? ` [Apparel${p.size ? ' • Size ' + p.size : ''}${p.color ? ' • ' + p.color : ''}]` : '';
+      return `
         <option value="${p.id}" data-price="${p.unitPrice}" data-qty="${p.remainingQuantity}">
-          ${p.name} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
+          ${escapeHtml(p.name)}${tag} (${p.remainingQuantity} in stock @ ${formatCurrency(p.unitPrice, false)})
         </option>
-      `).join('');
+      `;
+    }).join('');
 
   if (filtered.length === 1 && term.length >= 3) {
     select.value = filtered[0].id;
@@ -162,7 +166,16 @@ async function onProductSelected(productId) {
   if (!selectedProduct) return;
 
   infoBox.classList.remove('d-none');
-  document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} units`;
+  const isFashion = selectedProduct.isFashion || selectedProduct.isFashionProduct || selectedProduct.size || selectedProduct.color;
+  let variantNotice = '';
+  if (isFashion) {
+    const parts = [];
+    if (selectedProduct.size) parts.push(`Size: ${selectedProduct.size}`);
+    if (selectedProduct.color) parts.push(`Colour: ${selectedProduct.color}`);
+    if (selectedProduct.supplier) parts.push(`Brand: ${selectedProduct.supplier}`);
+    variantNotice = ` • ${parts.join(' | ') || 'Apparel'}`;
+  }
+  document.getElementById('info-avail-stock').textContent = `${selectedProduct.remainingQuantity} units${variantNotice}`;
   document.getElementById('info-unit-price').textContent = formatCurrency(selectedProduct.unitPrice, true);
 
   qtyInput.disabled = false;

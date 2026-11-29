@@ -275,10 +275,23 @@
       <section class="stock-controls-bar">
         <div class="stock-search-wrap">
           <i class="bi bi-search"></i>
-          <input type="text" id="sales-search-input" class="stock-search-input" placeholder="Search by product name, cashier, or receipt #...">
+          <input type="text" id="sales-search-input" class="stock-search-input" placeholder="Search by product name, cashier, size, or receipt #...">
         </div>
 
         <div class="stock-filters-wrap">
+          <!-- Type Filter Pills -->
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary active" id="btn-sales-filter-all" onclick="setSalesTypeFilter('ALL')">
+              <i class="bi bi-grid-fill me-1"></i> All Sales
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-sales-filter-general" onclick="setSalesTypeFilter('GENERAL')">
+              <i class="bi bi-box-seam me-1"></i> General Items
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-sales-filter-fashion" onclick="setSalesTypeFilter('FASHION')">
+              <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion
+            </button>
+          </div>
+
           <!-- Date Filter -->
           <select id="sales-date-filter" class="filter-select">
             <option value="ALL">All Time</option>

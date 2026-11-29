@@ -236,10 +236,23 @@
       <section class="stock-controls-bar">
         <div class="stock-search-wrap">
           <i class="bi bi-search"></i>
-          <input type="text" id="mov-search-input" class="stock-search-input" placeholder="Search by product name, reason, or user...">
+          <input type="text" id="mov-search-input" class="stock-search-input" placeholder="Search by product name, reason, size, colour, or user...">
         </div>
 
         <div class="stock-filters-wrap">
+          <!-- Type Filter Pills -->
+          <div class="btn-group btn-group-sm" role="group">
+            <button type="button" class="btn btn-outline-primary active" id="btn-mov-filter-all" onclick="setMovementCategoryFilter('ALL')">
+              <i class="bi bi-grid-fill me-1"></i> All Products
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-mov-filter-general" onclick="setMovementCategoryFilter('GENERAL')">
+              <i class="bi bi-box-seam me-1"></i> General Items
+            </button>
+            <button type="button" class="btn btn-outline-primary" id="btn-mov-filter-fashion" onclick="setMovementCategoryFilter('FASHION')">
+              <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion
+            </button>
+          </div>
+
           <!-- Movement Type Filter -->
           <select id="mov-type-filter" class="filter-select">
             <option value="ALL">All Movement Types</option>
@@ -300,6 +313,23 @@
 
 <script>
 let allMovements = [];
+let currentMovementCategoryFilter = 'ALL';
+
+function setMovementCategoryFilter(type) {
+  currentMovementCategoryFilter = type;
+  document.getElementById('btn-mov-filter-all')?.classList.toggle('active', type === 'ALL');
+  document.getElementById('btn-mov-filter-general')?.classList.toggle('active', type === 'GENERAL');
+  document.getElementById('btn-mov-filter-fashion')?.classList.toggle('active', type === 'FASHION');
+  renderMovements();
+}
+
+function checkIsFashionMovement(m) {
+  if (m.isFashion === true || m.isFashionProduct === true) return true;
+  if (m.size || m.color) return true;
+  const cat = (m.category || '').toLowerCase();
+  const fashionKeywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
+  return fashionKeywords.some(k => cat.includes(k));
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadMovementsData();
@@ -320,14 +350,21 @@ function renderMovements() {
   const dateFilter = document.getElementById('mov-date-filter')?.value;
 
   const filtered = allMovements.filter((m) => {
+    const isFashion = checkIsFashionMovement(m);
+    if (currentMovementCategoryFilter === 'GENERAL' && isFashion) return false;
+    if (currentMovementCategoryFilter === 'FASHION' && !isFashion) return false;
+
     if (query) {
-      const matchProd = m.productName.toLowerCase().includes(query);
+      const matchProd = (m.productName || '').toLowerCase().includes(query);
       const matchReason = (m.reason || '').toLowerCase().includes(query);
-      const matchUser = (m.responsibleUser || '').toLowerCase().includes(query);
-      if (!matchProd && !matchReason && !matchUser) return false;
+      const matchUser = (m.responsibleUser || m.performedBy || '').toLowerCase().includes(query);
+      const matchSize = (m.size || '').toLowerCase().includes(query);
+      const matchColor = (m.color || '').toLowerCase().includes(query);
+      if (!matchProd && !matchReason && !matchUser && !matchSize && !matchColor) return false;
     }
     if (typeFilter !== 'ALL' && m.movementType !== typeFilter) return false;
-    if (dateFilter && m.date !== dateFilter) return false;
+    const movDate = m.date || (m.createdAt ? m.createdAt.split('T')[0] : '');
+    if (dateFilter && movDate !== dateFilter) return false;
     return true;
   });
 
@@ -345,7 +382,14 @@ function renderMovements() {
 
   tbody.innerHTML = filtered.map((m, idx) => {
     let typeBadge = '';
-    let qtySign = m.quantityAffected > 0 ? `+${m.quantityAffected}` : `${m.quantityAffected}`;
+    const qtyAffected = m.quantityAffected !== undefined ? m.quantityAffected : (m.quantityChange !== undefined ? m.quantityChange : 0);
+    const prevQty = m.previousQuantity !== undefined ? m.previousQuantity : (m.previousQty !== undefined ? m.previousQty : 0);
+    const newQty = m.newQuantity !== undefined ? m.newQuantity : (m.newQty !== undefined ? m.newQty : 0);
+    const user = m.responsibleUser || m.performedBy || 'System';
+    const movDate = m.date || (m.createdAt ? m.createdAt.split('T')[0] : '');
+    const movTime = m.time || (m.createdAt ? m.createdAt.substring(11, 16) : '');
+
+    let qtySign = qtyAffected > 0 ? `+${qtyAffected}` : `${qtyAffected}`;
     let qtyColor = 'text-navy';
 
     switch (m.movementType) {
@@ -382,23 +426,35 @@ function renderMovements() {
         qtyColor = 'text-danger';
         break;
       default:
-        typeBadge = `<span class="badge bg-light text-dark">${m.movementType}</span>`;
+        typeBadge = `<span class="badge bg-light text-dark">${escapeHtml(m.movementType || '')}</span>`;
+    }
+
+    const isFashion = checkIsFashionMovement(m);
+    let variantBadge = '';
+    if (isFashion) {
+      const parts = [];
+      if (m.size) parts.push(`Size: ${escapeHtml(m.size)}`);
+      if (m.color) parts.push(`Colour: ${escapeHtml(m.color)}`);
+      variantBadge = `<div class="mt-0.5"><span class="badge bg-info-subtle text-info border border-info-subtle small">${parts.join(' | ') || 'Apparel'}</span></div>`;
     }
 
     return `
       <tr>
         <td class="text-muted small">${idx + 1}</td>
         <td>
-          <div class="fw-bold text-navy">${formatDate(m.date)}</div>
-          <small class="text-muted font-monospace">${m.time || ''}</small>
+          <div class="fw-bold text-navy">${formatDate(movDate)}</div>
+          <small class="text-muted font-monospace">${movTime}</small>
         </td>
-        <td class="fw-bold text-navy">${m.productName}</td>
+        <td>
+          <div class="fw-bold text-navy">${escapeHtml(m.productName || '')}</div>
+          ${variantBadge}
+        </td>
         <td class="text-center">${typeBadge}</td>
         <td class="text-center fw-bold fs-6 ${qtyColor}">${qtySign}</td>
-        <td class="text-center text-muted">${m.previousQuantity}</td>
-        <td class="text-center fw-bold text-navy">${m.newQuantity}</td>
-        <td class="small text-muted">${m.reason || '—'}</td>
-        <td class="small fw-semibold text-secondary">${m.responsibleUser || 'System'}</td>
+        <td class="text-center text-muted">${prevQty}</td>
+        <td class="text-center fw-bold text-navy">${newQty}</td>
+        <td class="small text-muted">${escapeHtml(m.reason || '—')}</td>
+        <td class="small fw-semibold text-secondary">${escapeHtml(user)}</td>
       </tr>
     `;
   }).join('');
@@ -408,7 +464,7 @@ function resetMovementFilters() {
   document.getElementById('mov-search-input').value = '';
   document.getElementById('mov-type-filter').value = 'ALL';
   document.getElementById('mov-date-filter').value = '';
-  renderMovements();
+  setMovementCategoryFilter('ALL');
 }
 
 function exportMovementsCSV() {
@@ -416,19 +472,31 @@ function exportMovementsCSV() {
     showToast('No movements to export!', 'info');
     return;
   }
-  const headers = ['ID', 'Date', 'Time', 'Product Name', 'Movement Type', 'Quantity Affected', 'Previous Qty', 'New Qty', 'Reason', 'User'];
-  const rows = allMovements.map((m) => [
-    m.id,
-    m.date,
-    m.time,
-    `"${m.productName.replace(/"/g, '""')}"`,
-    m.movementType,
-    m.quantityAffected,
-    m.previousQuantity,
-    m.newQuantity,
-    `"${(m.reason || '').replace(/"/g, '""')}"`,
-    `"${(m.responsibleUser || '').replace(/"/g, '""')}"`
-  ]);
+  const headers = ['ID', 'Date', 'Time', 'Product Name', 'Category/Variant', 'Movement Type', 'Quantity Affected', 'Previous Qty', 'New Qty', 'Reason', 'User'];
+  const rows = allMovements.map((m) => {
+    const qtyAffected = m.quantityAffected !== undefined ? m.quantityAffected : (m.quantityChange !== undefined ? m.quantityChange : 0);
+    const prevQty = m.previousQuantity !== undefined ? m.previousQuantity : (m.previousQty !== undefined ? m.previousQty : 0);
+    const newQty = m.newQuantity !== undefined ? m.newQuantity : (m.newQty !== undefined ? m.newQty : 0);
+    const user = m.responsibleUser || m.performedBy || 'System';
+    const movDate = m.date || (m.createdAt ? m.createdAt.split('T')[0] : '');
+    const movTime = m.time || (m.createdAt ? m.createdAt.substring(11, 16) : '');
+    const isFashion = checkIsFashionMovement(m);
+    const variantStr = isFashion ? `Apparel${m.size ? ' Size ' + m.size : ''}${m.color ? ' ' + m.color : ''}` : (m.category || 'General');
+
+    return [
+      m.id,
+      movDate,
+      movTime,
+      `"${(m.productName || '').replace(/"/g, '""')}"`,
+      `"${variantStr.replace(/"/g, '""')}"`,
+      m.movementType,
+      qtyAffected,
+      prevQty,
+      newQty,
+      `"${(m.reason || '').replace(/"/g, '""')}"`,
+      `"${user.replace(/"/g, '""')}"`
+    ];
+  });
 
   const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
   const encoded = encodeURI(csv);

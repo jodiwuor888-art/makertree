@@ -313,19 +313,36 @@ class ApiService {
     return movements;
   }
 
-  _logStockMovement({ productId, productName, movementType, quantityAffected, previousQuantity, newQuantity, reason, responsibleUser }) {
+  _logStockMovement({ productId, productName, movementType, quantityAffected, previousQuantity, newQuantity, reason, responsibleUser, isFashion, size, color, category }) {
     const now = new Date();
     const user = responsibleUser || this.getCurrentUser().name;
+    const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
+    const prod = localProds.find(p => String(p.id) === String(productId));
+
+    const finalIsFashion = isFashion !== undefined ? !!isFashion : (prod ? (prod.isFashion || prod.isFashionProduct || false) : false);
+    const finalSize = size !== undefined ? size : (prod?.size || '');
+    const finalColor = color !== undefined ? color : (prod?.color || '');
+    const finalCat = category || prod?.category || '';
+
     const movement = {
       id: 'mov_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       productId,
       productName,
       movementType, // 'INITIAL_REGISTRATION' | 'REPLENISHMENT' | 'SALE' | 'SALE_REVERSAL' | 'ADJUSTMENT' | 'DAMAGED' | 'EXPIRED' | 'RETURN'
       quantityAffected: Number(quantityAffected),
+      quantityChange: Number(quantityAffected),
       previousQuantity: Number(previousQuantity),
+      previousQty: Number(previousQuantity),
       newQuantity: Number(newQuantity),
+      newQty: Number(newQuantity),
       reason: reason || '',
       responsibleUser: user,
+      performedBy: user,
+      isFashion: finalIsFashion,
+      isFashionProduct: finalIsFashion,
+      size: finalSize,
+      color: finalColor,
+      category: finalCat,
       date: now.toISOString().split('T')[0],
       time: now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }),
       timestamp: now.toISOString()
@@ -747,6 +764,11 @@ class ApiService {
             receiptNo: s.receiptNo,
             productId: s.productId,
             productName: s.productName,
+            isFashion: s.isFashion || s.isFashionProduct,
+            isFashionProduct: s.isFashionProduct || s.isFashion,
+            size: s.size,
+            color: s.color,
+            category: s.category,
             quantitySold: s.quantitySold,
             unitPrice: s.unitPrice,
             saleAmount: s.totalAmount,
@@ -824,12 +846,17 @@ class ApiService {
     const dateFormatted = now.toISOString().split('T')[0].replace(/-/g, '');
     const uniqueReceiptNo = backendSale?.receiptNo || `REC-${dateFormatted}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const isFashion = !!(product.isFashion || product.isFashionProduct || product.size || product.color);
     const saleRecord = {
       id: backendSale?.id || ('sale_' + Date.now()),
       receiptNo: uniqueReceiptNo,
       productId: product.id,
       productName: product.name,
       category: product.category,
+      isFashion: isFashion,
+      isFashionProduct: isFashion,
+      size: product.size || '',
+      color: product.color || '',
       unitPrice,
       quantitySold: qtySold,
       saleAmount,
@@ -857,7 +884,11 @@ class ApiService {
       quantityAffected: -qtySold,
       previousQuantity,
       newQuantity: remainingQuantity,
-      reason: `Customer Sale #${uniqueReceiptNo}`
+      reason: `Customer Sale #${uniqueReceiptNo}`,
+      isFashion: isFashion,
+      size: product.size || '',
+      color: product.color || '',
+      category: product.category
     });
 
     // Refresh products so all pages immediately see the updated stock
@@ -987,12 +1018,18 @@ class ApiService {
 
     await this.updateProduct(product.id, { remainingQuantity: newQuantity });
 
+    const isFashion = !!(product.isFashion || product.isFashionProduct || product.size || product.color);
     const now = new Date();
     const conditionRecord = {
       id: 'cond_' + Date.now(),
       productId: product.id,
       productName: product.name,
-      conditionType, // 'DAMAGED' | 'EXPIRED'
+      isFashion,
+      isFashionProduct: isFashion,
+      size: product.size || '',
+      color: product.color || '',
+      category: product.category || 'General',
+      conditionType, // 'DAMAGED' | 'EXPIRED' | 'FABRIC_DEFECT' | 'SAMPLE_WEAR'
       quantityRemoved: qty,
       previousQuantity,
       newQuantity,
@@ -1010,11 +1047,15 @@ class ApiService {
     this._logStockMovement({
       productId: product.id,
       productName: product.name,
-      movementType: conditionType, // 'DAMAGED' or 'EXPIRED'
+      movementType: conditionType === 'EXPIRED' ? 'EXPIRED' : 'DAMAGED', // standard audit enum
       quantityAffected: -qty,
       previousQuantity,
       newQuantity,
-      reason: `${conditionType}: ${reason.trim()}`
+      reason: `${conditionType}: ${reason.trim()}`,
+      isFashion,
+      size: product.size || '',
+      color: product.color || '',
+      category: product.category
     });
 
     return conditionRecord;
