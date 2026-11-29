@@ -38,6 +38,13 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
         addColumnIfNotExists("products", "size", "VARCHAR(50) NULL");
         addColumnIfNotExists("products", "color", "VARCHAR(50) NULL");
         addColumnIfNotExists("products", "supplier", "VARCHAR(150) NULL");
+        addColumnIfNotExists("products", "is_fashion", "BOOLEAN DEFAULT FALSE");
+        addColumnIfNotExists("products", "base_unit", "VARCHAR(50) DEFAULT 'Piece'");
+
+        // Ensure sales table has pack and selling unit fields
+        addColumnIfNotExists("sales", "unit_name", "VARCHAR(50) NULL");
+        addColumnIfNotExists("sales", "conversion_factor", "DOUBLE PRECISION DEFAULT 1.0");
+        addColumnIfNotExists("sales", "base_units_deducted", "DOUBLE PRECISION NULL");
 
         // Multi-Tenant tables and fields
         try {
@@ -189,32 +196,29 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
             log.warn("User status alignment check notice: {}", ex.getMessage());
         }
 
-        // Ensure products table has fashion/apparel fields
-        addColumnIfNotExists("products", "buying_price", "NUMERIC(15,2) DEFAULT 0.00");
-        addColumnIfNotExists("products", "size", "VARCHAR(50) NULL");
-        addColumnIfNotExists("products", "color", "VARCHAR(50) NULL");
-        addColumnIfNotExists("products", "supplier", "VARCHAR(150) NULL");
-        addColumnIfNotExists("products", "is_fashion", "BOOLEAN DEFAULT FALSE");
-
-        // Widen passkey_credentials columns to support full WebAuthn credentials safely
+        // Widen passkey_credentials columns conditionally to support full WebAuthn credentials safely
         try {
-            jdbcTemplate.execute("ALTER TABLE passkey_credentials ALTER COLUMN authenticator_type TYPE VARCHAR(100)");
-        } catch (Exception ex) {
+            // PostgreSQL conditional alter
+            jdbcTemplate.execute("DO $$ BEGIN " +
+                    "IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'passkey_credentials' AND column_name = 'credential_id' AND data_type = 'character varying') THEN " +
+                    "  ALTER TABLE passkey_credentials ALTER COLUMN credential_id TYPE TEXT; " +
+                    "END IF; " +
+                    "IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'passkey_credentials' AND column_name = 'authenticator_type' AND character_maximum_length < 100) THEN " +
+                    "  ALTER TABLE passkey_credentials ALTER COLUMN authenticator_type TYPE VARCHAR(100); " +
+                    "END IF; " +
+                    "END $$;");
+        } catch (Exception pgEx) {
             try {
+                // MySQL fallback
+                jdbcTemplate.execute("ALTER TABLE passkey_credentials MODIFY COLUMN credential_id TEXT");
                 jdbcTemplate.execute("ALTER TABLE passkey_credentials MODIFY COLUMN authenticator_type VARCHAR(100)");
             } catch (Exception ignored) {}
         }
 
+        // Flush all cached query execution plans on PostgreSQL connections
         try {
-            jdbcTemplate.execute("ALTER TABLE passkey_credentials ALTER COLUMN credential_id TYPE TEXT");
-        } catch (Exception ex) {
-            try {
-                jdbcTemplate.execute("ALTER TABLE passkey_credentials MODIFY COLUMN credential_id TEXT");
-            } catch (Exception ignored) {}
-        }
-
-        try {
-            jdbcTemplate.execute("ALTER TABLE passkey_credentials ALTER COLUMN device_name TYPE VARCHAR(255)");
+            jdbcTemplate.execute("DEALLOCATE ALL");
+            log.info("Database connection plan cache flushed cleanly via DEALLOCATE ALL");
         } catch (Exception ignored) {}
     }
 
