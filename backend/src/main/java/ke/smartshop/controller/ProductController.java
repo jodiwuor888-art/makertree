@@ -375,6 +375,26 @@ public class ProductController {
         if (body.containsKey("remainingQuantity") && body.get("remainingQuantity") != null) {
             int qty = getInt(body, "remainingQuantity");
             if (qty >= 0) p.setRemainingQuantity(qty);
+        } else if (body.containsKey("quantityToAdd") && body.get("quantityToAdd") != null) {
+            int qtyToAdd = getInt(body, "quantityToAdd");
+            if (qtyToAdd > 0) {
+                int prev = p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0;
+                int updated = prev + qtyToAdd;
+                p.setRemainingQuantity(updated);
+
+                User actor = auth != null ? userRepository.findByUsername(auth.getName()).orElse(null) : null;
+                StockMovement movement = StockMovement.builder()
+                        .product(p)
+                        .movementType(StockMovement.MovementType.REPLENISHMENT)
+                        .quantityChange(qtyToAdd)
+                        .previousQty(prev)
+                        .newQty(updated)
+                        .reason(getString(body, "restockReason") != null ? getString(body, "restockReason") : "Stock addition via product update")
+                        .performedBy(actor)
+                        .build();
+                if (p.getTenant() != null) movement.setTenant(p.getTenant());
+                movementRepository.save(movement);
+            }
         }
         if (body.containsKey("minStockThreshold") && body.get("minStockThreshold") != null) {
             int thresh = getInt(body, "minStockThreshold");

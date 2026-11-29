@@ -353,6 +353,8 @@ function goToPage(p) {
   renderStockView();
 }
 
+let currentEditSellingUnits = [];
+
 /**
  * 1.5. EDIT REGISTERED PRODUCT MODAL (Admin Only)
  */
@@ -376,11 +378,176 @@ function openEditModal(productId) {
   document.getElementById('edit-product-threshold').value = product.minStockThreshold !== undefined ? product.minStockThreshold : 5;
   document.getElementById('edit-product-description').value = product.description || '';
 
+  const baseUnitSelect = document.getElementById('edit-product-base-unit');
+  if (baseUnitSelect) {
+    baseUnitSelect.value = product.baseUnit || 'Piece';
+  }
+
+  // Load custom selling units (e.g. 3 for 20)
+  currentEditSellingUnits = [];
+  if (Array.isArray(product.sellingUnits) && product.sellingUnits.length > 0) {
+    product.sellingUnits.forEach(u => {
+      if (!u.isBaseUnit && Number(u.conversionFactor) !== 1.0) {
+        currentEditSellingUnits.push({
+          unitName: u.unitName,
+          conversionFactor: Number(u.conversionFactor) || 1,
+          sellingPrice: Number(u.sellingPrice) || product.unitPrice
+        });
+      }
+    });
+  }
+
+  renderEditSellingUnitsTable();
+
+  // Attach button listeners if not already done
+  const addBtn = document.getElementById('btn-edit-add-selling-unit');
+  if (addBtn) {
+    addBtn.onclick = () => {
+      const bu = document.getElementById('edit-product-base-unit')?.value || 'Piece';
+      const bp = parseFloat(document.getElementById('edit-product-price')?.value) || 0;
+      currentEditSellingUnits.push({
+        unitName: `Pack of 3 (${bu}s)`,
+        conversionFactor: 3,
+        sellingPrice: (bp * 3 * 0.9).toFixed(0)
+      });
+      renderEditSellingUnitsTable();
+    };
+  }
+
+  const quick3Btn = document.getElementById('btn-edit-add-3pack');
+  if (quick3Btn) {
+    quick3Btn.onclick = () => {
+      const bu = document.getElementById('edit-product-base-unit')?.value || 'Piece';
+      const bp = parseFloat(document.getElementById('edit-product-price')?.value) || 10;
+      // Steelwools default: 1 for 10, 3 for 20
+      const default3Price = bp === 10 ? 20 : (bp * 3 * 0.85).toFixed(0);
+      currentEditSellingUnits.push({
+        unitName: `3 ${bu}s`,
+        conversionFactor: 3,
+        sellingPrice: default3Price
+      });
+      renderEditSellingUnitsTable();
+    };
+  }
+
+  const baseUnitElem = document.getElementById('edit-product-base-unit');
+  if (baseUnitElem) {
+    baseUnitElem.onchange = () => renderEditSellingUnitsTable();
+  }
+
+  const priceElem = document.getElementById('edit-product-price');
+  if (priceElem) {
+    priceElem.oninput = () => renderEditSellingUnitsTable();
+  }
+
   const modalEl = document.getElementById('modalEditProduct');
   if (modalEl && window.bootstrap) {
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
   }
+}
+
+function renderEditSellingUnitsTable() {
+  const tbody = document.getElementById('edit-selling-units-tbody');
+  if (!tbody) return;
+
+  const baseUnit = document.getElementById('edit-product-base-unit')?.value || 'Piece';
+  const basePrice = parseFloat(document.getElementById('edit-product-price')?.value) || 0;
+
+  let html = `
+    <tr class="table-light">
+      <td>
+        <span class="badge bg-primary text-white me-1">Base Option</span>
+        <strong class="text-navy">1 ${escapeHtml(baseUnit)} (Single)</strong>
+      </td>
+      <td>
+        <span class="badge bg-secondary font-monospace">1.0 ${escapeHtml(baseUnit)}</span>
+      </td>
+      <td>
+        <strong class="text-emerald">KSh ${basePrice.toFixed(2)}</strong>
+      </td>
+      <td class="text-center text-muted small">—</td>
+    </tr>
+  `;
+
+  currentEditSellingUnits.forEach((unit, idx) => {
+    html += `
+      <tr>
+        <td>
+          <input type="text" class="form-control form-control-sm edit-unit-name" data-idx="${idx}" value="${escapeHtml(unit.unitName)}" placeholder="e.g. 3 Pieces, Pack of 3, Dozen">
+        </td>
+        <td>
+          <div class="input-group input-group-sm">
+            <input type="number" step="any" min="0.01" class="form-control form-control-sm edit-unit-factor" data-idx="${idx}" value="${unit.conversionFactor}" placeholder="e.g. 3">
+            <span class="input-group-text bg-light small">${escapeHtml(baseUnit)}s</span>
+          </div>
+        </td>
+        <td>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light small">KSh</span>
+            <input type="number" step="any" min="0" class="form-control form-control-sm edit-unit-price fw-bold" data-idx="${idx}" value="${unit.sellingPrice}" placeholder="e.g. 20">
+          </div>
+        </td>
+        <td class="text-center">
+          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1 btn-del-edit-unit" data-idx="${idx}" title="Delete option">
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = html;
+
+  tbody.querySelectorAll('.edit-unit-name').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      if (currentEditSellingUnits[idx]) currentEditSellingUnits[idx].unitName = e.target.value;
+    });
+  });
+  tbody.querySelectorAll('.edit-unit-factor').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      if (currentEditSellingUnits[idx]) currentEditSellingUnits[idx].conversionFactor = parseFloat(e.target.value) || 1;
+    });
+  });
+  tbody.querySelectorAll('.edit-unit-price').forEach(inp => {
+    inp.addEventListener('input', (e) => {
+      const idx = parseInt(e.target.dataset.idx, 10);
+      if (currentEditSellingUnits[idx]) currentEditSellingUnits[idx].sellingPrice = parseFloat(e.target.value) || 0;
+    });
+  });
+  tbody.querySelectorAll('.btn-del-edit-unit').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const idx = parseInt(e.currentTarget.dataset.idx, 10);
+      currentEditSellingUnits.splice(idx, 1);
+      renderEditSellingUnitsTable();
+    });
+  });
+}
+
+function getEditSellingUnitsPayload(baseUnit, basePrice) {
+  const result = [
+    {
+      unitName: `1 ${baseUnit}`,
+      conversionFactor: 1.0,
+      sellingPrice: basePrice,
+      isBaseUnit: true
+    }
+  ];
+
+  currentEditSellingUnits.forEach(u => {
+    if (u.unitName && u.unitName.trim()) {
+      result.push({
+        unitName: u.unitName.trim(),
+        conversionFactor: Number(u.conversionFactor) || 1.0,
+        sellingPrice: Number(u.sellingPrice) || basePrice,
+        isBaseUnit: false
+      });
+    }
+  });
+
+  return result;
 }
 
 async function handleEditProductSubmit(e) {
@@ -395,6 +562,7 @@ async function handleEditProductSubmit(e) {
   const category = document.getElementById('edit-product-category').value.trim();
   const brand = document.getElementById('edit-product-brand').value.trim();
   const unitPrice = parseFloat(document.getElementById('edit-product-price').value);
+  const baseUnit = document.getElementById('edit-product-base-unit')?.value || 'Piece';
   const minStockThreshold = parseInt(document.getElementById('edit-product-threshold').value, 10);
   const description = document.getElementById('edit-product-description').value.trim();
   const submitBtn = document.getElementById('btn-save-edit-product');
@@ -408,11 +576,15 @@ async function handleEditProductSubmit(e) {
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
 
+    const sellingUnits = getEditSellingUnitsPayload(baseUnit, unitPrice);
+
     const updates = {
       name,
       category,
       brand,
       unitPrice,
+      baseUnit,
+      sellingUnits,
       minStockThreshold: isNaN(minStockThreshold) ? 5 : minStockThreshold,
       description
     };
@@ -424,7 +596,7 @@ async function handleEditProductSubmit(e) {
       bootstrap.Modal.getInstance(modalEl)?.hide();
     }
 
-    showToast(`"${name}" updated successfully!`, 'success');
+    showToast(`"${name}" updated successfully with selling options!`, 'success');
     await loadStockData();
   } catch (err) {
     Swal.fire('Update Failed', err.message || 'Could not update product details.', 'error');

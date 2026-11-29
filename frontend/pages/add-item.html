@@ -594,9 +594,14 @@
                         <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-boxes text-success me-1"></i> Multiple Selling Units &amp; Pack Pricing</h6>
                         <small class="text-muted" style="font-size: 0.78rem;">Define wholesale packs, dozens, or portions. Sales automatically deduct from base stock.</small>
                       </div>
-                      <button type="button" class="btn btn-sm btn-outline-success" id="btn-add-unit-row" style="font-size: 0.75rem;">
-                        <i class="bi bi-plus-circle me-1"></i> Add Selling Option
-                      </button>
+                      <div class="d-flex gap-1.5 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-quick-3pack" style="font-size: 0.75rem;" title="e.g. 1 for 10 and 3 for 20">
+                          <i class="bi bi-lightning-charge"></i> Quick 3-Pack (3 for 20)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success" id="btn-add-unit-row" style="font-size: 0.75rem;">
+                          <i class="bi bi-plus-circle me-1"></i> Add Selling Option
+                        </button>
+                      </div>
                     </div>
 
                     <div class="table-responsive">
@@ -615,7 +620,7 @@
                       </table>
                     </div>
                     <small class="text-muted" id="units-help-text" style="font-size: 0.72rem;">
-                      Example: If base unit is <strong>Piece</strong>, add "Half Dozen" (6 pcs, KSh 280), "Full Dozen" (12 pcs, KSh 540) or "Carton" (24 pcs, KSh 1,000). Selling 1 carton automatically deducts 24 base pieces.
+                      Example: For items like <strong>Steelwools</strong>, set Base Option: 1 Piece = KSh 10, then add a 3-Pack: 3 Pieces = KSh 20. Selling 1 pack of 3 automatically deducts 3 base pieces from inventory!
                     </small>
                   </div>
 

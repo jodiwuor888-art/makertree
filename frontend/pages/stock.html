@@ -434,11 +434,26 @@
                 <input type="text" id="edit-product-brand" class="form-control" placeholder="e.g. Unilever">
               </div>
               <div class="col-md-4">
-                <label class="form-label fw-bold small text-muted">Unit Selling Price (KSh) *</label>
+                <label class="form-label fw-bold small text-muted">Base Stock Unit *</label>
+                <select id="edit-product-base-unit" class="form-select fw-semibold text-navy">
+                  <option value="Piece">Piece (pcs)</option>
+                  <option value="Kilogram">Kilogram (kg)</option>
+                  <option value="Litre">Litre (L)</option>
+                  <option value="Bottle">Bottle</option>
+                  <option value="Packet">Packet</option>
+                  <option value="Box">Box</option>
+                  <option value="Meter">Meter (m)</option>
+                  <option value="Pair">Pair</option>
+                </select>
+                <div class="form-text small" style="font-size:0.75rem;">Inventory is counted in this unit</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-bold small text-muted">Base Unit Price (KSh) *</label>
                 <div class="input-group">
                   <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
                   <input type="number" id="edit-product-price" class="form-control fw-bold text-navy" min="0" step="0.5" required>
                 </div>
+                <div class="form-text small" style="font-size:0.75rem;">e.g. 1 piece = 10 KSh</div>
               </div>
               <div class="col-md-4">
                 <label class="form-label fw-bold small text-muted">Low Stock Alert Level *</label>
@@ -448,6 +463,44 @@
                 <label class="form-label fw-bold small text-muted">Description / Notes</label>
                 <textarea id="edit-product-description" class="form-control" rows="2" placeholder="Packaging, flavor, or barcode notes..."></textarea>
               </div>
+            </div>
+          </div>
+
+          <!-- Multiple Selling Units & Pack Pricing Section -->
+          <div class="card border-0 shadow-sm p-3 mb-2 bg-white" style="border-radius: 12px;">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <div>
+                <h6 class="fw-bold mb-0 text-navy d-flex align-items-center gap-1.5" style="font-size:0.9rem;">
+                  <i class="bi bi-diagram-3 text-emerald"></i> Multiple Selling Units &amp; Pack Pricing
+                </h6>
+                <span class="small text-muted" style="font-size:0.75rem;">
+                  Sell same product in different options (e.g. 1 for 10 and 3 for 20). Stock deducts automatically.
+                </span>
+              </div>
+              <div class="d-flex gap-1.5 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btn-edit-add-3pack" style="font-size: 0.78rem;">
+                  <i class="bi bi-lightning-charge"></i> Quick 3-Pack (3 for 20)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success" id="btn-edit-add-selling-unit" style="font-size: 0.78rem;">
+                  <i class="bi bi-plus-circle"></i> + Add Option
+                </button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.85rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th style="width: 38%;">Selling Option Label</th>
+                    <th style="width: 27%;">Conversion Qty</th>
+                    <th style="width: 25%;">Selling Price</th>
+                    <th style="width: 10%; text-align: center;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="edit-selling-units-tbody">
+                  <!-- Dynamically rendered -->
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

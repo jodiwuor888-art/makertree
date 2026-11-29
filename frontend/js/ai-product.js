@@ -572,13 +572,25 @@ const AIProduct = {
             <span class="badge ${score >= 80 ? 'bg-danger text-white' : 'bg-warning text-dark'} d-block mb-1 font-monospace" style="font-size: 0.72rem;">
               ${score}% Similarity
             </span>
-            <span class="text-white fw-bold" style="font-size: 0.8rem;">
+            <span class="text-white fw-bold d-block" style="font-size: 0.8rem;">
               KSh ${(item.unitPrice || 0).toLocaleString()}
             </span>
+            <button type="button" class="btn btn-sm btn-success py-0.5 px-2 mt-1 fw-semibold d-inline-flex align-items-center gap-1 btn-load-duplicate-product" data-product-id="${item.id}" style="font-size: 0.75rem;" title="Restore and update this existing product">
+              <i class="bi bi-arrow-repeat"></i> Update
+            </button>
           </div>
         </div>
       `;
     }).join('');
+
+    dupList.querySelectorAll('.btn-load-duplicate-product').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const pId = e.currentTarget.dataset.productId;
+        if (typeof window.loadProductForUpdate === 'function') {
+          window.loadProductForUpdate(pId);
+        }
+      });
+    });
   },
 
   renderAdvancedInsights(analysis) {
