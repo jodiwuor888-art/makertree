@@ -1257,93 +1257,207 @@ class ApiService {
   // =========================================================================
 
   async getDebtDashboard() {
-    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/dashboard`, {
-      headers: this._authHeaders()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch debt dashboard analytics.');
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/dashboard`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const data = await res.json();
+          this._setLocal('smart_duka_debts_dash_v2', data);
+          return data;
+        }
+      } catch (err) {
+        console.warn('API getDebtDashboard error, using local fallback:', err);
+      }
     }
-    return await res.json();
+    const localDebts = this._getLocal('smart_duka_debts_v2') || [];
+    const totalMoneyOwed = localDebts.reduce((sum, d) => sum + (Number(d.remainingBalance) || 0), 0);
+    const overdue = localDebts.filter(d => d.status === 'OVERDUE');
+    return {
+      totalMoneyOwed,
+      todayPayments: 0,
+      activeDebtorsCount: new Set(localDebts.map(d => d.debtorId)).size,
+      overdueDebtsCount: overdue.length,
+      unpaidDebtsCount: localDebts.filter(d => d.status === 'UNPAID').length,
+      partiallyPaidDebtsCount: localDebts.filter(d => d.status === 'PARTIALLY_PAID').length,
+      clearedDebtsCount: localDebts.filter(d => d.status === 'PAID').length,
+      overdueDebts: overdue,
+      upcomingDebts: [],
+      recentPayments: []
+    };
   }
 
   async getDebtors(search = '') {
-    const url = search ? `${API_CONFIG.BASE_URL}/debts/debtors?search=${encodeURIComponent(search)}` : `${API_CONFIG.BASE_URL}/debts/debtors`;
-    const res = await fetch(url, {
-      headers: this._authHeaders()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch debtors directory.');
+    if (this.isBackendOnline) {
+      try {
+        const url = search ? `${API_CONFIG.BASE_URL}/debts/debtors?search=${encodeURIComponent(search)}` : `${API_CONFIG.BASE_URL}/debts/debtors`;
+        const res = await fetch(url, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const list = await res.json();
+          this._setLocal('smart_duka_debtors_v2', list);
+          return list;
+        }
+      } catch (err) {
+        console.warn('API getDebtors error, using local fallback:', err);
+      }
     }
-    return await res.json();
+    const local = this._getLocal('smart_duka_debtors_v2') || [];
+    if (search) {
+      const q = search.toLowerCase();
+      return local.filter(d => (d.fullName || '').toLowerCase().includes(q) || (d.phone || '').includes(q));
+    }
+    return local;
   }
 
   async getDebtor(id) {
-    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
-      headers: this._authHeaders()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch debtor details.');
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          return await res.json();
+        }
+      } catch (err) {
+        console.warn('API getDebtor error, using local fallback:', err);
+      }
     }
-    return await res.json();
+    const debtors = this._getLocal('smart_duka_debtors_v2') || [];
+    return debtors.find(d => String(d.id) === String(id)) || null;
   }
 
   async createDebtor(data) {
-    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors`, {
-      method: 'POST',
-      headers: this._authHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to register debtor.');
+    let createdDebtor = null;
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify(data)
+        });
+        if (res.ok) {
+          createdDebtor = await res.json();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'Failed to register debtor.');
+        }
+      } catch (err) {
+        if (!createdDebtor) console.warn('API createDebtor network warning:', err);
+      }
     }
-    return await res.json();
+
+    if (!createdDebtor) {
+      createdDebtor = {
+        id: Date.now(),
+        fullName: data.fullName,
+        phone: data.phone,
+        email: data.email || '',
+        idNumber: data.idNumber || '',
+        address: data.address || '',
+        notes: data.notes || '',
+        isActive: true,
+        createdAt: new Date().toISOString()
+      };
+    }
+
+    const debtors = this._getLocal('smart_duka_debtors_v2') || [];
+    debtors.unshift(createdDebtor);
+    this._setLocal('smart_duka_debtors_v2', debtors);
+    return createdDebtor;
   }
 
   async updateDebtor(id, data) {
-    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
-      method: 'PUT',
-      headers: this._authHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to update debtor profile.');
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
+          method: 'PUT',
+          headers: this._authHeaders(),
+          body: JSON.stringify(data)
+        });
+        if (res.ok) {
+          const updated = await res.json();
+          return updated;
+        }
+      } catch (err) {
+        console.warn('API updateDebtor error:', err);
+      }
     }
-    return await res.json();
+    const debtors = this._getLocal('smart_duka_debtors_v2') || [];
+    const idx = debtors.findIndex(d => String(d.id) === String(id));
+    if (idx !== -1) {
+      debtors[idx] = { ...debtors[idx], ...data };
+      this._setLocal('smart_duka_debtors_v2', debtors);
+      return debtors[idx];
+    }
+    return data;
   }
 
   async getDebtorStatement(id) {
-    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}/statement`, {
-      headers: this._authHeaders()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to generate debtor account statement.');
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}/statement`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          return await res.json();
+        }
+      } catch (err) {
+        console.warn('API getDebtorStatement error, using fallback:', err);
+      }
     }
-    return await res.json();
+    const debtor = await this.getDebtor(id);
+    const debts = await this.getDebts({ debtorId: id });
+    const payments = await this.getDebtPayments({ debtorId: id });
+    const totalOwed = debts.reduce((s, d) => s + (Number(d.originalAmount) || 0), 0);
+    const totalPaid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+    return {
+      debtor: debtor || { id, fullName: 'Unknown', phone: '' },
+      totalOwed,
+      totalPaid,
+      currentBalance: Math.max(0, totalOwed - totalPaid),
+      activeDebtsCount: debts.filter(d => d.status !== 'PAID').length,
+      clearedDebtsCount: debts.filter(d => d.status === 'PAID').length,
+      debts,
+      payments
+    };
   }
 
   async getDebts({ debtorId, status, debtType, search } = {}) {
-    const params = new URLSearchParams();
-    if (debtorId) params.append('debtorId', debtorId);
-    if (status && status !== 'ALL') params.append('status', status);
-    if (debtType && debtType !== 'ALL') params.append('debtType', debtType);
-    if (search) params.append('search', search);
+    if (this.isBackendOnline) {
+      try {
+        const params = new URLSearchParams();
+        if (debtorId) params.append('debtorId', debtorId);
+        if (status && status !== 'ALL') params.append('status', status);
+        if (debtType && debtType !== 'ALL') params.append('debtType', debtType);
+        if (search) params.append('search', search);
 
-    const query = params.toString();
-    const url = query ? `${API_CONFIG.BASE_URL}/debts?${query}` : `${API_CONFIG.BASE_URL}/debts`;
-    const res = await fetch(url, {
-      headers: this._authHeaders()
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to fetch debts records.');
+        const query = params.toString();
+        const url = query ? `${API_CONFIG.BASE_URL}/debts?${query}` : `${API_CONFIG.BASE_URL}/debts`;
+        const res = await fetch(url, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const debts = await res.json();
+          this._setLocal('smart_duka_debts_v2', debts);
+          return debts;
+        }
+      } catch (err) {
+        console.warn('API getDebts error, using local fallback:', err);
+      }
     }
-    return await res.json();
+    const local = this._getLocal('smart_duka_debts_v2') || [];
+    let filtered = local;
+    if (debtorId) filtered = filtered.filter(d => String(d.debtorId) === String(debtorId));
+    if (status && status !== 'ALL') filtered = filtered.filter(d => d.status === status);
+    if (debtType && debtType !== 'ALL') filtered = filtered.filter(d => d.debtType === debtType);
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = filtered.filter(d => (d.debtorName || '').toLowerCase().includes(q) || (d.debtReference || '').toLowerCase().includes(q));
+    }
+    return filtered;
   }
 
   async getDebt(id) {
@@ -1449,30 +1563,57 @@ class ApiService {
     // Local intelligence fallback using offline local database
     const products = await this.getProducts();
     const sales = await this.getSales({ includeReversed: false });
-    const debts = (await this.getDebts?.()) || [];
+    let debts = [];
+    try {
+      debts = (await this.getDebts?.()) || [];
+    } catch (e) {
+      debts = this._getLocal('smart_duka_debts_v2') || [];
+    }
     const qLower = question.toLowerCase();
 
     const lowStock = products.filter(p => p.remainingQuantity > 0 && p.remainingQuantity <= (p.minStockThreshold || 5));
     const soldOut = products.filter(p => !p.remainingQuantity || p.remainingQuantity === 0);
     const totalStockVal = products.reduce((acc, p) => acc + (p.unitPrice * (p.remainingQuantity || 0)), 0);
 
+    // Fashion metrics
+    const isFashion = (p) => p.isFashion || p.isFashionProduct || p.size || p.color ||
+      ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt'].some(k => (p.category||'').toLowerCase().includes(k));
+    const fashionProducts = products.filter(isFashion);
+    const fashionUnits = fashionProducts.reduce((sum, p) => sum + (Number(p.remainingQuantity) || 0), 0);
+    const fashionValuation = fashionProducts.reduce((sum, p) => sum + ((Number(p.unitPrice) || 0) * (Number(p.remainingQuantity) || 0)), 0);
+    const lowStockFashion = fashionProducts.filter(p => (Number(p.remainingQuantity) || 0) <= (p.minStockThreshold !== undefined ? Number(p.minStockThreshold) : 5));
+
     const todayStr = new Date().toISOString().slice(0, 10);
     const yesterdayDate = new Date();
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
     const yesterdayStr = yesterdayDate.toISOString().slice(0, 10);
 
-    const todaySales = sales.filter(s => (s.createdAt || '').startsWith(todayStr));
-    const yesterdaySales = sales.filter(s => (s.createdAt || '').startsWith(yesterdayStr));
-    const todayTotal = todaySales.reduce((acc, s) => acc + (s.totalAmount || 0), 0);
-    const yesterdayTotal = yesterdaySales.reduce((acc, s) => acc + (s.totalAmount || 0), 0);
+    const todaySales = sales.filter(s => (s.createdAt || s.date || '').startsWith(todayStr));
+    const yesterdaySales = sales.filter(s => (s.createdAt || s.date || '').startsWith(yesterdayStr));
+    const todayTotal = todaySales.reduce((acc, s) => acc + (Number(s.saleAmount || s.totalAmount) || 0), 0);
+    const yesterdayTotal = yesterdaySales.reduce((acc, s) => acc + (Number(s.saleAmount || s.totalAmount) || 0), 0);
 
-    let answer = `Here is your shop data overview:\n- Today Sales: KSh ${todayTotal.toLocaleString()}\n- Yesterday Sales: KSh ${yesterdayTotal.toLocaleString()}\n- Stock Value: KSh ${totalStockVal.toLocaleString()}`;
+    let answer = `Here is your shop data overview:\n- Today Sales: KSh ${todayTotal.toLocaleString()}\n- Yesterday Sales: KSh ${yesterdayTotal.toLocaleString()}\n- General Stock Value: KSh ${totalStockVal.toLocaleString()}\n- Fashion Stock Value: KSh ${fashionValuation.toLocaleString()} (${fashionUnits} garments/pairs)`;
 
-    if (qLower.includes('yesterday')) {
+    if (qLower.includes('fashion') || qLower.includes('cloth') || qLower.includes('shoe') || qLower.includes('dress') || qLower.includes('shirt') || qLower.includes('trouser') || qLower.includes('wear') || qLower.includes('apparel') || qLower.includes('nguo') || qLower.includes('viatu')) {
+      if (fashionProducts.length === 0) {
+        answer = 'No clothing or fashion items are currently registered in your catalogue. Add them under **Clothing & Fashion**.';
+      } else {
+        answer = `### 👗 Clothing & Fashion Intelligence:\n\n` +
+          `- **Total Fashion Designs**: ${fashionProducts.length} registered\n` +
+          `- **Total Garments / Pairs in Stock**: ${fashionUnits.toLocaleString()} units\n` +
+          `- **Fashion Inventory Valuation**: **KSh ${fashionValuation.toLocaleString()}**\n` +
+          `- **Low Stock Alerts**: ${lowStockFashion.length} apparel item(s) below reorder threshold\n\n` +
+          (lowStockFashion.length ? `⚠️ *Reorder Priority*: ${lowStockFashion.slice(0, 3).map(p => p.name + ' (' + p.remainingQuantity + ' left)').join(', ')}` : '✅ All fashion stock levels are healthy.');
+      }
+    } else if (qLower.includes('yesterday')) {
       answer = `Total verified sales recorded yesterday were **KSh ${yesterdayTotal.toLocaleString()}** (${yesterdaySales.length} receipt transactions).`;
-    } else if (qLower.includes('debt') || qLower.includes('owe') || qLower.includes('credit')) {
-      const totalDebt = debts.reduce((acc, d) => acc + (d.remainingBalance || 0), 0);
-      answer = `Total outstanding debt is **KSh ${totalDebt.toLocaleString()}** across ${debts.length} active credit record(s).`;
+    } else if (qLower.includes('debt') || qLower.includes('owe') || qLower.includes('credit') || qLower.includes('madeni') || qLower.includes('deni')) {
+      const totalDebt = debts.reduce((acc, d) => acc + (Number(d.remainingBalance) || 0), 0);
+      const overdue = debts.filter(d => d.status === 'OVERDUE');
+      answer = `Total outstanding debt is **KSh ${totalDebt.toLocaleString()}** across ${debts.length} active credit record(s).\n\n` +
+        `- Overdue: **${overdue.length} debt(s)**\n` +
+        `- View full details on the **Debt Management** page.`;
     } else if (qLower.includes('low') || qLower.includes('run out')) {
       if (lowStock.length === 0 && soldOut.length === 0) {
         answer = 'All inventory items are currently well-stocked above minimum thresholds.';
@@ -1483,7 +1624,7 @@ class ApiService {
     } else if (qLower.includes('sold most') || qLower.includes('best sell') || qLower.includes('popular')) {
       const countMap = {};
       sales.forEach(s => {
-        countMap[s.productName] = (countMap[s.productName] || 0) + (s.quantitySold || 1);
+        countMap[s.productName] = (countMap[s.productName] || 0) + (Number(s.quantitySold) || 1);
       });
       const top = Object.entries(countMap).sort((a,b) => b[1] - a[1]).slice(0, 5);
       answer = top.length ? 'Top products sold:\n' + top.map((t, i) => `${i+1}. **${t[0]}**: ${t[1]} units`).join('\n') : 'No sales recorded yet.';

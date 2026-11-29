@@ -361,16 +361,16 @@ public class DebtService {
     public Map<String, Object> mapDebt(Debt d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", d.getId());
-        m.put("debtReference", d.getDebtReference());
-        m.put("debtorId", d.getDebtor().getId());
-        m.put("debtorName", d.getDebtor().getFullName());
-        m.put("debtorPhone", d.getDebtor().getPhone());
+        m.put("debtReference", d.getDebtReference() != null ? d.getDebtReference() : ("DEBT-" + d.getId()));
+        m.put("debtorId", d.getDebtor() != null ? d.getDebtor().getId() : null);
+        m.put("debtorName", d.getDebtor() != null ? d.getDebtor().getFullName() : "Unknown Debtor");
+        m.put("debtorPhone", d.getDebtor() != null ? d.getDebtor().getPhone() : "");
         m.put("debtType", d.getDebtType());
-        m.put("reason", d.getReason());
-        m.put("originalAmount", d.getOriginalAmount());
-        m.put("amountPaid", d.getAmountPaid());
-        m.put("remainingBalance", d.getRemainingBalance());
-        m.put("status", d.getStatus());
+        m.put("reason", d.getReason() != null ? d.getReason() : "");
+        m.put("originalAmount", d.getOriginalAmount() != null ? d.getOriginalAmount() : BigDecimal.ZERO);
+        m.put("amountPaid", d.getAmountPaid() != null ? d.getAmountPaid() : BigDecimal.ZERO);
+        m.put("remainingBalance", d.getRemainingBalance() != null ? d.getRemainingBalance() : BigDecimal.ZERO);
+        m.put("status", d.getStatus() != null ? d.getStatus() : "UNPAID");
         m.put("debtDate", d.getDebtDate() != null ? d.getDebtDate().toString() : null);
         m.put("dueDate", d.getDueDate() != null ? d.getDueDate().toString() : null);
         m.put("notes", d.getNotes());

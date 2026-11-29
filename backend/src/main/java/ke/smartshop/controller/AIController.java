@@ -43,7 +43,7 @@ public class AIController {
     // POST /api/ai/ask-assistant (Authorized Admin AI Business Intelligence)
     // =========================================================================
     @PostMapping("/ask-assistant")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'JUNIOR_ADMIN')")
     public ResponseEntity<Map<String, Object>> askAssistant(
             @RequestBody Map<String, String> body,
             Authentication auth) {

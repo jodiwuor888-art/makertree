@@ -170,12 +170,30 @@ public class BusinessAssistantService {
                 .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
                 .sum();
 
+        // Fashion & Apparel Segment Metrics
+        List<Product> fashionProducts = allProducts.stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIsFashion()) || p.getSize() != null || p.getColor() != null || isFashionCategory(p.getCategory()))
+                .collect(Collectors.toList());
+
+        BigDecimal fashionStockValue = fashionProducts.stream()
+                .map(Product::getTotalRemainingValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        int totalFashionUnits = fashionProducts.stream()
+                .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
+                .sum();
+
+        List<Product> lowStockFashion = fashionProducts.stream()
+                .filter(p -> p.getRemainingQuantity() != null && p.getRemainingQuantity() <= (p.getMinStockThreshold() != null ? p.getMinStockThreshold() : 5))
+                .collect(Collectors.toList());
+
         // 2. Build Deterministic Fast Fallback Answer (in case AI key is missing or offline)
         String fallbackAnswer = generateHeuristicAnswer(
                 question, today, yesterday, totalUnitsInStock, totalStockValue,
                 todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
                 soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
-                overdueDebts, slowMovingProducts, expiringProducts, allProducts
+                overdueDebts, slowMovingProducts, expiringProducts, allProducts,
+                fashionProducts, fashionStockValue, totalFashionUnits, lowStockFashion
         );
 
         // 3. If Gemini AI is enabled and key is present, generate natural response enriched with data
@@ -185,7 +203,8 @@ public class BusinessAssistantService {
                     question, today, yesterday, totalUnitsInStock, totalStockValue,
                     todayTotal, yesterdayTotal, bestSellersWeek, lowStockProducts,
                     soldOutProducts, totalOutstandingDebt, activeDebtorsCount,
-                    overdueDebts, slowMovingProducts, expiringProducts, fallbackAnswer
+                    overdueDebts, slowMovingProducts, expiringProducts, fallbackAnswer,
+                    fashionProducts.size(), totalFashionUnits, fashionStockValue, lowStockFashion.size()
             );
         }
 
@@ -207,6 +226,16 @@ public class BusinessAssistantService {
         return result;
     }
 
+    private boolean isFashionCategory(String cat) {
+        if (cat == null) return false;
+        String lower = cat.toLowerCase();
+        String[] keywords = {"cloth", "shoe", "wear", "jacket", "sandal", "fashion", "trouser", "shirt", "dress", "sneaker", "handbag", "backpack", "belt", "apparel", "boot", "heel", "skirt", "hoodie", "coat"};
+        for (String k : keywords) {
+            if (lower.contains(k)) return true;
+        }
+        return false;
+    }
+
     private String generateHeuristicAnswer(
             String q, LocalDate today, LocalDate yesterday,
             int totalUnits, BigDecimal stockValue,
@@ -217,9 +246,40 @@ public class BusinessAssistantService {
             List<Debt> overdueDebts,
             List<Map<String, Object>> slowMoving,
             List<Product> expiringProducts,
-            List<Product> allProducts) {
+            List<Product> allProducts,
+            List<Product> fashionProducts,
+            BigDecimal fashionStockValue,
+            int totalFashionUnits,
+            List<Product> lowStockFashion) {
 
         String lower = q.toLowerCase();
+
+        // Question: Fashion / Clothing / Shoes inventory?
+        if (lower.contains("fashion") || lower.contains("cloth") || lower.contains("shoe") || lower.contains("dress")
+                || lower.contains("shirt") || lower.contains("trouser") || lower.contains("wear") || lower.contains("apparel")
+                || lower.contains("nguo") || lower.contains("viatu") || lower.contains("raba") || lower.contains("sandal")) {
+            if (fashionProducts.isEmpty()) {
+                return "You currently have no Clothing & Fashion items registered. You can add apparel, shoes, and fashion accessories on the **Add Fashion Item** page.";
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append(String.format("### 👗 Clothing & Fashion Segment Overview:\n\n" +
+                    "- **Total Fashion Items**: %d designs in catalogue\n" +
+                    "- **Total Physical Stock**: %d garments / pairs in store\n" +
+                    "- **Fashion Retail Valuation**: **KSh %s**\n" +
+                    "- **Low Stock Alerts**: %d fashion item(s) below threshold\n\n",
+                    fashionProducts.size(), totalFashionUnits, fashionStockValue.toPlainString(), lowStockFashion.size()));
+
+            if (!lowStockFashion.isEmpty()) {
+                sb.append("⚠️ **Apparel Requiring Replenishment**:\n");
+                for (Product p : lowStockFashion) {
+                    String variant = (p.getSize() != null ? "Size " + p.getSize() : "") + (p.getColor() != null ? " • " + p.getColor() : "");
+                    sb.append(String.format("- **%s** (%s): %d units remaining (Min: %d)\n",
+                            p.getName(), variant.isEmpty() ? p.getCategory() : variant, p.getRemainingQuantity(), p.getMinStockThreshold() != null ? p.getMinStockThreshold() : 5));
+                }
+            }
+            sb.append("\nYou can view detailed apparel reports under **Reports > Clothes & Fashion Report**.");
+            return sb.toString();
+        }
 
         // Question: Which products sold most this week / best sellers?
         if (lower.contains("sold most") || lower.contains("best sell") || lower.contains("top sell") || lower.contains("popular")
@@ -389,7 +449,9 @@ public class BusinessAssistantService {
             List<Debt> overdueDebts,
             List<Map<String, Object>> slowMoving,
             List<Product> expiringProducts,
-            String heuristicFallback) {
+            String heuristicFallback,
+            int fashionDesignsCount, int fashionUnitsCount,
+            BigDecimal fashionStockValue, int lowStockFashionCount) {
 
         try {
             String url = baseUrl + "/models/" + textModel + ":generateContent?key=" + apiKey;
@@ -405,6 +467,7 @@ public class BusinessAssistantService {
                 - Yesterday's Total Sales: KSh %s
                 - Total Remaining Inventory: %d units across catalogue
                 - Total Shop Inventory Valuation: KSh %s
+                - Clothes & Fashion Inventory: %d designs, %d physical units valued at KSh %s (%d low-stock alert(s))
                 - Products Running Low: %s
                 - Products Sold Out (0 stock): %s
                 - Top Selling Products This Week: %s
@@ -426,6 +489,7 @@ public class BusinessAssistantService {
                 yesterdayTotal,
                 totalUnits,
                 stockValue,
+                fashionDesignsCount, fashionUnitsCount, (fashionStockValue != null ? fashionStockValue.toPlainString() : "0.00"), lowStockFashionCount,
                 lowStock.stream().map(p -> p.getName() + " (" + p.getRemainingQuantity() + " left, min: " + p.getMinStockThreshold() + ")").collect(Collectors.joining(", ")),
                 soldOut.stream().map(Product::getName).collect(Collectors.joining(", ")),
                 bestSellers.toString(),

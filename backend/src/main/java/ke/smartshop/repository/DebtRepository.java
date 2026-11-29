@@ -12,23 +12,26 @@ import java.util.List;
 @Repository
 public interface DebtRepository extends JpaRepository<Debt, Long> {
 
-    List<Debt> findByDebtorIdOrderByCreatedAtDesc(Long debtorId);
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE d.debtor.id = :debtorId ORDER BY d.createdAt DESC")
+    List<Debt> findByDebtorIdOrderByCreatedAtDesc(@Param("debtorId") Long debtorId);
 
-    List<Debt> findByStatusOrderByCreatedAtDesc(String status);
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE UPPER(d.status) = UPPER(:status) ORDER BY d.createdAt DESC")
+    List<Debt> findByStatusOrderByCreatedAtDesc(@Param("status") String status);
 
-    List<Debt> findByDebtTypeOrderByCreatedAtDesc(String debtType);
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE UPPER(d.debtType) = UPPER(:debtType) ORDER BY d.createdAt DESC")
+    List<Debt> findByDebtTypeOrderByCreatedAtDesc(@Param("debtType") String debtType);
 
     @org.springframework.data.jpa.repository.Modifying
     @Query("UPDATE Debt d SET d.product = null WHERE d.product.id = :productId")
     void detachProductFromDebts(@Param("productId") Long productId);
 
-    @Query("SELECT d FROM Debt d ORDER BY d.createdAt DESC")
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy ORDER BY d.createdAt DESC")
     List<Debt> findAllOrderByCreatedAtDesc();
 
-    @Query("SELECT d FROM Debt d WHERE d.dueDate IS NOT NULL AND d.dueDate < :today AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE d.dueDate IS NOT NULL AND d.dueDate < :today AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
     List<Debt> findOverdueDebts(@Param("today") LocalDate today);
 
-    @Query("SELECT d FROM Debt d WHERE d.dueDate IS NOT NULL AND d.dueDate >= :start AND d.dueDate <= :end AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
+    @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE d.dueDate IS NOT NULL AND d.dueDate >= :start AND d.dueDate <= :end AND d.remainingBalance > 0 ORDER BY d.dueDate ASC")
     List<Debt> findUpcomingDebts(@Param("start") LocalDate start, @Param("end") LocalDate end);
 
     @Query("SELECT COALESCE(SUM(d.remainingBalance), 0) FROM Debt d")

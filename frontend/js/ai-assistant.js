@@ -40,6 +40,9 @@
 
       <!-- Quick Question Prompt Pills -->
       <div class="ai-prompt-pills-bar">
+        <button class="ai-prompt-pill" data-q="What is my clothing & fashion stock status?">
+          <i class="bi bi-tag-fill text-info me-1"></i> Fashion &amp; Apparel
+        </button>
         <button class="ai-prompt-pill" data-q="Which products sold most this week?">
           <i class="bi bi-graph-up-arrow me-1"></i> Top Sellers
         </button>
@@ -62,7 +65,7 @@
         <div class="ai-msg ai-msg-bot">
           <div class="ai-msg-bubble">
             Hello Administrator! 👋 I am your <strong>AI Business Assistant</strong>.<br><br>
-            I analyze actual system records from your live inventory, sales, and debt ledgers. Ask me anything about your shop's performance, or tap one of the quick questions above.
+            I analyze actual system records from your live inventory, sales, customer debts, and clothing &amp; fashion ledgers. Ask me anything about your shop's performance, or tap one of the quick questions above.
           </div>
           <div class="ai-msg-time">Just now</div>
         </div>
@@ -72,7 +75,7 @@
       <div class="ai-chat-footer">
         <form id="ai-chat-form" class="d-flex gap-2 align-items-center">
           <input type="text" id="ai-chat-input" class="form-control form-control-sm ai-input-dark"
-            placeholder="Ask about sales, stock, debts, or inventory..." autocomplete="off">
+            placeholder="Ask about sales, stock, debts, fashion, or inventory..." autocomplete="off">
           <button type="submit" class="btn btn-emerald btn-sm px-3 d-flex align-items-center justify-content-center" id="btn-ai-send">
             <i class="bi bi-send-fill"></i>
           </button>
@@ -375,6 +378,8 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
+      // Headings ### text
+      escaped = escaped.replace(/###\s*(.*?)(?:\n|$)/g, '<div class="fw-bold text-info fs-6 mt-1 mb-1">$1</div>');
       // Bold **text**
       escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
       // Italics *text*

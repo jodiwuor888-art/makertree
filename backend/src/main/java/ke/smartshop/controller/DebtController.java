@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/debts")
+@org.springframework.transaction.annotation.Transactional(readOnly = true)
 public class DebtController {
 
     private final DebtService debtService;
@@ -149,7 +150,8 @@ public class DebtController {
             @RequestParam(required = false) Long debtorId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String debtType,
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            Authentication auth) {
 
         List<Debt> debts;
 
@@ -163,17 +165,28 @@ public class DebtController {
             debts = debtRepository.findAllOrderByCreatedAtDesc();
         }
 
+        // Filter by tenant if multi-tenancy is active
+        Long tenantId = tenantResolver.resolveTenantId(auth);
+        if (tenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            debts = debts.stream().filter(d -> {
+                if (d.getDebtor() == null) return false;
+                Tenant t = d.getDebtor().getTenant();
+                return t == null || t.getId().equals(tenantId);
+            }).collect(Collectors.toList());
+        }
+
         // Recalculate status for overdue dynamic checks
         debts.forEach(Debt::recalculateStatus);
 
         if (search != null && !search.isBlank()) {
             String q = search.trim().toLowerCase();
-            debts = debts.stream().filter(d ->
-                d.getDebtor().getFullName().toLowerCase().contains(q) ||
-                d.getDebtor().getPhone().toLowerCase().contains(q) ||
-                d.getDebtReference().toLowerCase().contains(q) ||
-                d.getReason().toLowerCase().contains(q)
-            ).collect(Collectors.toList());
+            debts = debts.stream().filter(d -> {
+                String name = d.getDebtor() != null && d.getDebtor().getFullName() != null ? d.getDebtor().getFullName().toLowerCase() : "";
+                String phone = d.getDebtor() != null && d.getDebtor().getPhone() != null ? d.getDebtor().getPhone().toLowerCase() : "";
+                String ref = d.getDebtReference() != null ? d.getDebtReference().toLowerCase() : "";
+                String reason = d.getReason() != null ? d.getReason().toLowerCase() : "";
+                return name.contains(q) || phone.contains(q) || ref.contains(q) || reason.contains(q);
+            }).collect(Collectors.toList());
         }
 
         return ResponseEntity.ok(debts.stream().map(debtService::mapDebt).collect(Collectors.toList()));
