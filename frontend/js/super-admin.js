@@ -658,10 +658,46 @@ async function loadPaymentHistory() {
 }
 
 // =========================================================================
-// 6. REAL-TIME LOGIN ACTIVITY MONITORING & PASSKEY EVENTS
+// 6. REAL-TIME LOGIN ACTIVITY MONITORING, THREAT ALERTS & EMERGENCY CONTROLS
 // =========================================================================
 async function loadSecurityActivity() {
   const tbody = document.getElementById('security-table-body');
+  const alertsContainer = document.getElementById('security-alerts-container');
+
+  // Load threat alerts
+  try {
+    if (alertsContainer) {
+      const alerts = await window.API.getSuperAdminSecurityAlerts();
+      if (!alerts || alerts.length === 0) {
+        alertsContainer.innerHTML = `
+          <div class="alert alert-success bg-success bg-opacity-10 border-success border-opacity-25 text-success small d-flex align-items-center gap-2 mb-0 rounded-4">
+            <i class="bi bi-shield-check-fill fs-5"></i>
+            <div><strong>Threat Telemetry Clear:</strong> No active security intrusions or anomalous threats detected.</div>
+          </div>
+        `;
+      } else {
+        alertsContainer.innerHTML = alerts.map(alt => `
+          <div class="alert ${alt.severity === 'CRITICAL' ? 'alert-danger bg-danger' : 'alert-warning bg-warning'} bg-opacity-10 border-${alt.severity === 'CRITICAL' ? 'danger' : 'warning'} border-opacity-25 text-white small d-flex justify-content-between align-items-center mb-2 rounded-4">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-exclamation-triangle-fill text-${alt.severity === 'CRITICAL' ? 'danger' : 'warning'} fs-5"></i>
+              <div>
+                <strong class="text-uppercase">${escapeHtml(alt.severity)}:</strong> ${escapeHtml(alt.alertType)} — ${escapeHtml(alt.details || 'Suspicious event detected')}
+                <div class="text-muted small">User: ${escapeHtml(alt.username || 'System')} • IP: ${escapeHtml(alt.ipAddress || '—')} • ${formatDateSafely(alt.createdAt)}</div>
+              </div>
+            </div>
+            ${!alt.isResolved ? `
+              <button class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="resolveSecurityAlertItem(${alt.id})">
+                <i class="bi bi-check2 me-1"></i> Resolve
+              </button>
+            ` : `<span class="badge bg-secondary-subtle text-secondary">Resolved</span>`}
+          </div>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.warn('Failed to load threat alerts:', err);
+  }
+
   if (!tbody) return;
 
   try {
@@ -701,6 +737,63 @@ async function loadSecurityActivity() {
 
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger">Failed to load security activity: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+async function resolveSecurityAlertItem(id) {
+  try {
+    await window.API.resolveSecurityAlert(id);
+    showToast('Alert marked as resolved.');
+    loadSecurityActivity();
+  } catch (err) {
+    Swal.fire({ title: 'Error', text: err.message, icon: 'error' });
+  }
+}
+
+async function triggerEmergencyLockdownPrompt() {
+  const { value: formValues } = await Swal.fire({
+    title: 'Trigger Emergency Security Lockdown',
+    html: `
+      <div class="text-start">
+        <p class="small text-danger mb-2">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i> 
+          This will immediately suspend the target account, invalidate their sessions, and block all further authentication for 24 hours.
+        </p>
+        <label class="small text-muted mb-1">Target Username (Leave blank for system alert) *</label>
+        <input id="swal-lockdown-user" class="form-control bg-dark text-white border-danger mb-2" placeholder="e.g. suspicious_user">
+
+        <label class="small text-muted mb-1">Lockdown Reason *</label>
+        <textarea id="swal-lockdown-reason" class="form-control bg-dark text-white border-secondary mb-2" rows="2" placeholder="e.g. Credential stuffing or unauthorized privilege escalation attempt"></textarea>
+      </div>
+    `,
+    background: '#0F172A',
+    color: '#F8FAFC',
+    showCancelButton: true,
+    confirmButtonColor: '#EF4444',
+    confirmButtonText: 'Enforce Emergency Lockdown',
+    preConfirm: () => {
+      const username = document.getElementById('swal-lockdown-user').value.trim();
+      const reason = document.getElementById('swal-lockdown-reason').value.trim();
+      if (!reason) {
+        Swal.showValidationMessage('A reason is required to audit this emergency action.');
+        return false;
+      }
+      return { username, reason };
+    }
+  });
+
+  if (formValues) {
+    try {
+      await window.API.triggerEmergencyLockdown(formValues.username, formValues.reason);
+      Swal.fire({
+        title: 'Lockdown Enforced',
+        text: 'The emergency security lockdown has been successfully applied and recorded in audit logs.',
+        icon: 'success'
+      });
+      loadSecurityActivity();
+    } catch (err) {
+      Swal.fire({ title: 'Error', text: err.message, icon: 'error' });
+    }
   }
 }
 

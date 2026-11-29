@@ -2202,6 +2202,41 @@ class ApiService {
     return [];
   }
 
+  async getSuperAdminSecurityAlerts() {
+    try {
+      const res = await this._fetch('/super-admin/security/alerts');
+      if (res && res.ok) {
+        return await res.json();
+      }
+    } catch (err) {
+      console.warn('Super Admin security alerts error:', err);
+    }
+    return [];
+  }
+
+  async resolveSecurityAlert(alertId) {
+    const res = await this._fetch(`/super-admin/security/alerts/${alertId}/resolve`, {
+      method: 'PUT'
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to resolve alert.');
+    }
+    return await res.json();
+  }
+
+  async triggerEmergencyLockdown(username, reason) {
+    const res = await this._fetch('/super-admin/security/emergency-lockdown', {
+      method: 'POST',
+      body: JSON.stringify({ username, reason })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to trigger emergency lockdown.');
+    }
+    return await res.json();
+  }
+
   async unsuspendUser(userId) {
     const res = await this._fetch(`/super-admin/users/${userId}/unsuspend`, {
       method: 'PUT'

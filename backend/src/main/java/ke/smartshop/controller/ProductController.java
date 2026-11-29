@@ -121,8 +121,9 @@ public class ProductController {
 
     // ---- GET single product ----
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getProduct(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getProduct(@PathVariable Long id, Authentication auth) {
         return productRepository.findById(id)
+                .filter(p -> p.getTenant() == null || tenantResolver.canAccessTenant(auth, p.getTenant().getId()))
                 .map(p -> ResponseEntity.ok(toResponseMap(p)))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -338,9 +339,14 @@ public class ProductController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateProduct(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body) {
+            @RequestBody Map<String, Object> body,
+            Authentication auth) {
         Product p = productRepository.findById(id).orElse(null);
         if (p == null) return ResponseEntity.notFound().build();
+
+        if (p.getTenant() != null && !tenantResolver.canAccessTenant(auth, p.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         if (body.containsKey("name") && body.get("name") != null) {
             String name = getString(body, "name");
@@ -398,6 +404,9 @@ public class ProductController {
         }
 
         Product product = optionalProduct.get();
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
         String productName = product.getName();
         int remainingQty = product.getRemainingQuantity() != null ? product.getRemainingQuantity() : 0;
         BigDecimal stockValuation = product.getTotalRemainingValue();

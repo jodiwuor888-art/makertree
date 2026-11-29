@@ -35,6 +35,8 @@ public class SuperAdminController {
     private final ProductRepository productRepository;
     private final SaleRepository saleRepository;
     private final LoginActivityRepository loginActivityRepository;
+    private final ke.smartshop.service.SecurityAlertService securityAlertService;
+    private final ke.smartshop.service.TokenBlacklistService tokenBlacklistService;
 
     public SuperAdminController(UserRepository userRepository,
                                 AdminSubscriptionRepository subscriptionRepository,
@@ -47,7 +49,9 @@ public class SuperAdminController {
                                 TenantRepository tenantRepository,
                                 ProductRepository productRepository,
                                 SaleRepository saleRepository,
-                                LoginActivityRepository loginActivityRepository) {
+                                LoginActivityRepository loginActivityRepository,
+                                ke.smartshop.service.SecurityAlertService securityAlertService,
+                                ke.smartshop.service.TokenBlacklistService tokenBlacklistService) {
         this.userRepository = userRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.paymentRepository = paymentRepository;
@@ -60,6 +64,8 @@ public class SuperAdminController {
         this.productRepository = productRepository;
         this.saleRepository = saleRepository;
         this.loginActivityRepository = loginActivityRepository;
+        this.securityAlertService = securityAlertService;
+        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     // =========================================================================
@@ -670,5 +676,51 @@ public class SuperAdminController {
             fallback.put("timestamp", java.time.LocalDateTime.now().toString());
             return ResponseEntity.ok(fallback);
         }
+    }
+
+    // =========================================================================
+    // 7. THREAT DETECTION & EMERGENCY SECURITY CONTROLS
+    // =========================================================================
+
+    @GetMapping("/security/alerts")
+    public ResponseEntity<List<SecurityAlert>> getSecurityAlerts() {
+        return ResponseEntity.ok(securityAlertService.getRecentAlerts());
+    }
+
+    @PutMapping("/security/alerts/{id}/resolve")
+    public ResponseEntity<?> resolveSecurityAlert(@PathVariable Long id, Authentication auth) {
+        String adminUser = auth != null ? auth.getName() : "SUPER_ADMIN";
+        SecurityAlert resolved = securityAlertService.resolveAlert(id, adminUser);
+        return ResponseEntity.ok(Map.of("message", "Alert resolved successfully", "alert", resolved));
+    }
+
+    @PostMapping("/security/emergency-lockdown")
+    public ResponseEntity<?> emergencyLockdown(@RequestBody(required = false) Map<String, String> body, Authentication auth) {
+        String targetUsername = body != null ? body.get("username") : null;
+        String reason = body != null && body.containsKey("reason") ? body.get("reason") : "Emergency administrative security lockdown";
+
+        if (targetUsername != null && !targetUsername.isBlank()) {
+            userRepository.findByUsernameIgnoreCase(targetUsername.trim()).ifPresent(u -> {
+                u.setIsSuspended(true);
+                u.setLockoutUntil(java.time.LocalDateTime.now().plusHours(24));
+                userRepository.save(u);
+            });
+        }
+
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("EMERGENCY_LOCKDOWN");
+            audit.setPerformedByUsername(auth != null ? auth.getName() : "SUPER_ADMIN");
+            audit.setDetails("Triggered emergency security lockdown: " + reason + (targetUsername != null ? " on user " + targetUsername : ""));
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        securityAlertService.raiseAlert("CRITICAL", "EMERGENCY_LOCKDOWN", targetUsername, "SYSTEM", reason);
+
+        return ResponseEntity.ok(Map.of(
+            "message", "Emergency security lockdown successfully applied.",
+            "target", targetUsername != null ? targetUsername : "SYSTEM_WIDE",
+            "reason", reason
+        ));
     }
 }

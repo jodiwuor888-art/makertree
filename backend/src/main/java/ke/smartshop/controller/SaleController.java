@@ -92,6 +92,10 @@ public class SaleController {
             return ResponseEntity.badRequest().body(Map.of("error", "Product not found"));
         }
 
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
+
         double conversionFactor = 1.0;
         if (body.get("conversionFactor") instanceof Number n) {
             conversionFactor = n.doubleValue();
@@ -180,6 +184,10 @@ public class SaleController {
 
         Sale sale = saleRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Sale not found"));
+
+        if (sale.getTenant() != null && !tenantResolver.canAccessTenant(auth, sale.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: sale record belongs to another store"));
+        }
 
         if (sale.getIsReversed()) {
             return ResponseEntity.badRequest().body(Map.of("error", "This sale has already been reversed"));

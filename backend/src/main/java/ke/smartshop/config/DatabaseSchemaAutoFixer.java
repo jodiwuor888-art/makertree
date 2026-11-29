@@ -56,6 +56,22 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
                     ")");
         } catch (Exception ignored) {}
 
+        // Ensure security_alerts table exists for Threat Detection & Monitoring
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS security_alerts (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "severity VARCHAR(20) NOT NULL DEFAULT 'MEDIUM', " +
+                    "alert_type VARCHAR(50) NOT NULL, " +
+                    "username VARCHAR(100), " +
+                    "ip_address VARCHAR(50), " +
+                    "details TEXT, " +
+                    "is_resolved BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "created_at TIMESTAMP NOT NULL DEFAULT NOW(), " +
+                    "resolved_at TIMESTAMP, " +
+                    "resolved_by VARCHAR(100)" +
+                    ")");
+        } catch (Exception ignored) {}
+
         // Ensure audit_logs table exists
         try {
             jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS audit_logs (" +

@@ -582,15 +582,31 @@
 
         <!-- TAB 5: LOGIN ACTIVITY & SECURITY MONITORING -->
         <div class="tab-pane fade" id="tab-security" role="tabpanel">
+          <!-- Emergency Controls & Alert Banner -->
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 class="text-white fw-bold mb-0"><i class="bi bi-shield-shaded text-danger me-2"></i> Threat Defense &amp; Security Controls</h5>
+              <small class="text-muted">Real-time attack telemetry, emergency lockdown controls, and FIDO2 passkey event logs</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-danger btn-sm rounded-pill fw-semibold" onclick="triggerEmergencyLockdownPrompt()">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i> Emergency Lockdown
+              </button>
+              <button class="btn btn-outline-light btn-sm rounded-pill" onclick="loadSecurityActivity()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Logs
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Security Threat Alerts Container -->
+          <div id="security-alerts-container" class="mb-4"></div>
+
           <div class="data-table-card">
             <div class="p-3 border-bottom border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
               <div>
                 <h6 class="text-white fw-bold mb-0"><i class="bi bi-shield-check text-info me-2"></i> Real-time Authentication &amp; Login Monitoring</h6>
                 <small class="text-muted">Sign-in audits, Passkey authentications, rate limiting lockouts, and 2FA activities</small>
               </div>
-              <button class="btn btn-outline-light btn-sm rounded-pill" onclick="loadSecurityActivity()">
-                <i class="bi bi-arrow-clockwise me-1"></i> Refresh Logs
-              </button>
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle mb-0 text-white">
