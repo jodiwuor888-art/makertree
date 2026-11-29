@@ -42,7 +42,7 @@ public class Sale {
     @Column(name = "unit_name", length = 50)
     private String unitName;
 
-    @Column(name = "conversion_factor", precision = 10, scale = 4)
+    @Column(name = "conversion_factor")
     private Double conversionFactor = 1.0;
 
     @Column(name = "base_units_deducted")

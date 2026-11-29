@@ -36,7 +36,7 @@ public class ProductUnit {
 
     @NotNull(message = "Conversion factor is required")
     @DecimalMin(value = "0.0001", message = "Conversion factor must be greater than zero")
-    @Column(name = "conversion_factor", nullable = false, precision = 10, scale = 4)
+    @Column(name = "conversion_factor", nullable = false)
     private Double conversionFactor = 1.0;
 
     @NotNull(message = "Selling price is required")
