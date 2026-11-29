@@ -182,6 +182,9 @@ public class ProductController {
         product.setSize(getString(body, "size"));
         product.setColor(getString(body, "color"));
         product.setSupplier(getString(body, "supplier"));
+        Boolean isFashion = body.get("isFashion") instanceof Boolean b ? b : 
+                           (body.get("isFashionProduct") instanceof Boolean b2 ? b2 : false);
+        product.setIsFashion(isFashion);
         product.setInitialQuantity(initialQuantity);
         product.setRemainingQuantity(initialQuantity);
         product.setMinStockThreshold(minStockThreshold);
@@ -350,6 +353,11 @@ public class ProductController {
         if (body.containsKey("size")) p.setSize(getString(body, "size"));
         if (body.containsKey("color")) p.setColor(getString(body, "color"));
         if (body.containsKey("supplier")) p.setSupplier(getString(body, "supplier"));
+        if (body.containsKey("isFashion")) {
+            p.setIsFashion(body.get("isFashion") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashion"))));
+        } else if (body.containsKey("isFashionProduct")) {
+            p.setIsFashion(body.get("isFashionProduct") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashionProduct"))));
+        }
         if (body.containsKey("remainingQuantity") && body.get("remainingQuantity") != null) {
             int qty = getInt(body, "remainingQuantity");
             if (qty >= 0) p.setRemainingQuantity(qty);
@@ -427,6 +435,8 @@ public class ProductController {
         m.put("size", p.getSize());
         m.put("color", p.getColor());
         m.put("supplier", p.getSupplier());
+        m.put("isFashion", p.getIsFashion());
+        m.put("isFashionProduct", p.getIsFashion());
         m.put("initialQuantity", p.getInitialQuantity());
         m.put("remainingQuantity", p.getRemainingQuantity());
         m.put("minStockThreshold", p.getMinStockThreshold());

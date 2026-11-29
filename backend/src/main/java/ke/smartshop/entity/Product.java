@@ -61,6 +61,9 @@ public class Product {
     @Column(name = "supplier", length = 150)
     private String supplier;
 
+    @Column(name = "is_fashion", nullable = false)
+    private Boolean isFashion = false;
+
     @Min(value = 0, message = "Initial quantity must be zero or greater")
     @Column(name = "initial_quantity", nullable = false)
     private Integer initialQuantity;
@@ -272,6 +275,9 @@ public class Product {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public Boolean getIsFashion() { return isFashion != null ? isFashion : false; }
+    public void setIsFashion(Boolean isFashion) { this.isFashion = isFashion != null ? isFashion : false; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

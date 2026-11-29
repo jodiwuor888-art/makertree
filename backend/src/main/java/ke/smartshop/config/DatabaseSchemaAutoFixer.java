@@ -107,6 +107,13 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
             jdbcTemplate.update("UPDATE users SET failed_login_attempts = 0 WHERE failed_login_attempts IS NULL");
         } catch (Exception ignored) {}
 
+        // Ensure products table has fashion/apparel fields
+        addColumnIfNotExists("products", "buying_price", "NUMERIC(15,2) DEFAULT 0.00");
+        addColumnIfNotExists("products", "size", "VARCHAR(50) NULL");
+        addColumnIfNotExists("products", "color", "VARCHAR(50) NULL");
+        addColumnIfNotExists("products", "supplier", "VARCHAR(150) NULL");
+        addColumnIfNotExists("products", "is_fashion", "BOOLEAN DEFAULT FALSE");
+
         // Widen passkey_credentials columns to support full WebAuthn credentials safely
         try {
             jdbcTemplate.execute("ALTER TABLE passkey_credentials ALTER COLUMN authenticator_type TYPE VARCHAR(100)");

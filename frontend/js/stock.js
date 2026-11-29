@@ -114,6 +114,11 @@ function getFilteredProducts() {
   const sortMode = document.getElementById('stock-sort-filter')?.value || 'name_asc';
 
   return allProducts.filter((product) => {
+    // Exclude dedicated fashion items from General Products Stock (they have their own Fashion Stock page)
+    if (product.isFashion === true || product.isFashionProduct === true) {
+      return false;
+    }
+
     const effectiveThreshold = product.minStockThreshold !== undefined ? Number(product.minStockThreshold) : globalLowThreshold;
     const qty = Number(product.remainingQuantity) || 0;
 
