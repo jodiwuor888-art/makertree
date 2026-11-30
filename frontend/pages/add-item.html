@@ -544,9 +544,9 @@
 
                   <!-- Field 5: Price & Quantity Row -->
                   <div class="row g-2 mb-3">
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                       <label class="form-label-custom" for="unit-price">
-                        Base Unit Price (KSh) <span class="text-danger">*</span>
+                        Unit Selling Price (KSh) <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
                         <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
@@ -556,72 +556,18 @@
                       <div class="form-feedback-invalid d-none" id="price-feedback">Enter a valid price greater than zero.</div>
                     </div>
 
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                       <label class="form-label-custom" for="initial-quantity">
-                        Initial Stock Qty <span class="text-danger">*</span>
+                        Initial Quantity <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
                         <span class="input-group-text bg-light"><i class="bi bi-layers text-muted"></i></span>
                         <input type="number" id="initial-quantity" class="form-control form-control-custom fw-bold fs-5"
                           placeholder="10" min="1" step="1" required>
+                        <span class="input-group-text bg-light text-muted">Units</span>
                       </div>
                       <div class="form-feedback-invalid d-none" id="qty-feedback">Enter at least 1 unit.</div>
                     </div>
-
-                    <div class="col-md-4">
-                      <label class="form-label-custom" for="base-unit">
-                        Base Stock Unit <span class="text-danger">*</span>
-                      </label>
-                      <select id="base-unit" class="form-select form-control-custom fw-semibold">
-                        <option value="Piece" selected>Piece(s) / Pcs</option>
-                        <option value="Kilogram">Kilogram(s) / kg</option>
-                        <option value="Litre">Litre(s) / L</option>
-                        <option value="Bottle">Bottle(s)</option>
-                        <option value="Packet">Packet(s) / Pkt</option>
-                        <option value="Box">Box(es)</option>
-                        <option value="Can">Can(s)</option>
-                        <option value="Meter">Meter(s)</option>
-                        <option value="Pair">Pair(s)</option>
-                      </select>
-                      <small class="text-muted" style="font-size:0.7rem;">Primary inventory tracking unit</small>
-                    </div>
-                  </div>
-
-                  <!-- Field 5B: Multiple Selling Units & Pack Pricing Section -->
-                  <div class="card p-3 mb-3 border bg-light rounded-3" style="border-left: 4px solid #10B981 !important;">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                      <div>
-                        <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-boxes text-success me-1"></i> Multiple Selling Units &amp; Pack Pricing</h6>
-                        <small class="text-muted" style="font-size: 0.78rem;">Define wholesale packs, dozens, or portions. Sales automatically deduct from base stock.</small>
-                      </div>
-                      <div class="d-flex gap-1.5 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-quick-3pack" style="font-size: 0.75rem;" title="e.g. 1 for 10 and 3 for 20">
-                          <i class="bi bi-lightning-charge"></i> Quick 3-Pack (3 for 20)
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-success" id="btn-add-unit-row" style="font-size: 0.75rem;">
-                          <i class="bi bi-plus-circle me-1"></i> Add Selling Option
-                        </button>
-                      </div>
-                    </div>
-
-                    <div class="table-responsive">
-                      <table class="table table-sm table-bordered bg-white align-middle mb-1" id="selling-units-table">
-                        <thead class="table-light small text-muted">
-                          <tr>
-                            <th>Selling Option / Pack Name</th>
-                            <th style="width: 170px;">Conversion Qty <span class="badge bg-secondary-subtle text-secondary" id="base-unit-label">Pieces</span></th>
-                            <th style="width: 180px;">Selling Price (KSh)</th>
-                            <th style="width: 50px;" class="text-center">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody id="selling-units-tbody">
-                          <!-- Populated dynamically via add-item.js -->
-                        </tbody>
-                      </table>
-                    </div>
-                    <small class="text-muted" id="units-help-text" style="font-size: 0.72rem;">
-                      Example: For items like <strong>Steelwools</strong>, set Base Option: 1 Piece = KSh 10, then add a 3-Pack: 3 Pieces = KSh 20. Selling 1 pack of 3 automatically deducts 3 base pieces from inventory!
-                    </small>
                   </div>
 
                   <!-- Field 6: Min Stock Alert & Expiry Date Row -->
