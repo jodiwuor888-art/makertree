@@ -1,92 +1,132 @@
 /**
- * RECORD SALE / POS CONTROLLER  (record-sale.js)
- * ------------------------------------------------
- * Multi-product shopping cart with pack-tier selling options.
- * - Products with sellingUnits → show each defined pack tier
- * - Products without sellingUnits → auto-create "Single <baseUnit>" option
- * - Quantity entered = number of packs/units sold
- * - Stock deducted  = qty × conversionFactor  (base units)
- * - Cart checkout   → POST /api/sales/checkout  (atomic, transactional)
- * - Falls back to sequential recordSale() calls offline
+ * RECORD SALE CONTROLLER  (record-sale.js)
+ * -------------------------------------------------------------------------
+ * Point of Sale (POS) single-transaction recorder with multi-unit / pack pricing:
+ * - Dynamic pack pricing (e.g., Steel Wool: 1 piece @ 10sh, 3 pieces @ 20sh)
+ * - Intelligent default pack suggestions for common retail items
+ * - Custom pack / bulk pricing tier editor
+ * - Real-time stock math & inventory deduction preview (matching add-item.html)
+ * - Strict inventory constraints (cannot sell more base units than in stock)
+ * - Direct submission to window.API.recordSale(...)
+ * - Professional thermal receipt preview and direct printing (58mm/80mm)
+ * -------------------------------------------------------------------------
  */
 
 'use strict';
 
-/* ================================================================
+/* =========================================================================
    MODULE STATE
-   ================================================================ */
-let availableProducts  = [];   // in-stock products from API
-let selectedProduct    = null; // product currently loaded in the form
-let selectedSellingUnit = null; // the unit option currently chosen
-let saleCart           = [];   // array of cart-item objects
+   ========================================================================= */
+let availableProducts = [];
+let selectedProduct = null;
+let currentSellingOptions = [];
+let selectedOption = null;
 
-/* ================================================================
+/* =========================================================================
    BILINGUAL SEARCH SYNONYMS (English ↔ Swahili)
-   ================================================================ */
+   ========================================================================= */
 const BILINGUAL_SALE_SYNONYMS = {
-  unga:      ['flour', 'maize', 'wheat', 'ugali', 'meal'],
+  unga:      ['flour', 'maize', 'wheat', 'ugali', 'meal', 'dola', 'jogoo', 'pembe'],
   flour:     ['unga', 'ngano', 'mahindi'],
-  mafuta:    ['oil', 'cooking oil', 'fat', 'alizeti', 'sunflower', 'siagi'],
-  oil:       ['mafuta', 'alizeti', 'kupikia'],
-  sabuni:    ['soap', 'detergent', 'bar soap', 'kuoga', 'omo', 'ariel', 'sunlight'],
-  soap:      ['sabuni', 'geisha', 'dettol', 'menengai'],
-  maziwa:    ['milk', 'dairy', 'lala', 'mala', 'uht'],
+  mafuta:    ['oil', 'cooking oil', 'fat', 'alizeti', 'sunflower', 'siagi', 'cowboy', 'golden fry'],
+  oil:       ['mafuta', 'alizeti', 'kupikia', 'salit'],
+  sabuni:    ['soap', 'detergent', 'bar soap', 'kuoga', 'omo', 'ariel', 'sunlight', 'geisha', 'jamaa'],
+  soap:      ['sabuni', 'geisha', 'dettol', 'menengai', 'jamaa', 'ushindi'],
+  maziwa:    ['milk', 'dairy', 'lala', 'mala', 'uht', 'kinangop', 'brookside', 'kcc'],
   milk:      ['maziwa', 'lala', 'mtindi'],
-  sukari:    ['sugar', 'mumias'],
+  sukari:    ['sugar', 'mumias', 'ndhiwa', 'sony'],
   sugar:     ['sukari'],
-  mchele:    ['rice', 'wali', 'pishori', 'basmati'],
+  mchele:    ['rice', 'wali', 'pishori', 'basmati', 'biryani'],
   rice:      ['mchele', 'wali', 'pishori'],
-  chai:      ['tea', 'ketepa'],
+  chai:      ['tea', 'ketepa', 'fahari', 'majani'],
   tea:       ['chai', 'ketepa'],
-  mkate:     ['bread', 'loaf', 'supaloaf'],
-  bread:     ['mkate', 'supaloaf'],
-  mayai:     ['egg', 'eggs', 'yai'],
-  eggs:      ['mayai'],
+  mkate:     ['bread', 'loaf', 'supaloaf', 'broadways', 'festive'],
+  bread:     ['mkate', 'supaloaf', 'toast'],
+  mayai:     ['egg', 'eggs', 'yai', 'trei'],
+  eggs:      ['mayai', 'egg'],
   chumvi:    ['salt', 'kensalt'],
   salt:      ['chumvi'],
-  dawa:      ['medicine', 'panadol', 'paracetamol'],
+  dawa:      ['medicine', 'panadol', 'paracetamol', 'mara moja', 'cough'],
   kuku:      ['chicken'],
   nyama:     ['meat', 'beef', 'mbuzi'],
-  samaki:    ['fish', 'omena'],
-  maharage:  ['beans'],
-  soda:      ['coke', 'fanta', 'sprite', 'soft drink']
+  samaki:    ['fish', 'omena', 'ngege', 'mbuta'],
+  steelwool: ['steel wool', 'chuma', 'scrubber', 'cleaning', 'wire'],
+  wire:      ['steelwool', 'steel wool']
 };
 
-/* ================================================================
-   BOOT
-   ================================================================ */
+/* =========================================================================
+   INITIALIZATION
+   ========================================================================= */
 document.addEventListener('DOMContentLoaded', async () => {
+  initDateDisplay();
+  checkApiStatus();
   await loadSaleProducts();
   checkUrlParamsForProduct();
   setupEventListeners();
+
   window.addEventListener('shop:stock-updated', async () => {
     await loadSaleProducts();
   });
   window.addEventListener('shop:backend-online', async () => {
+    checkApiStatus();
     await loadSaleProducts();
   });
 });
 
-/* ================================================================
-   LOAD PRODUCTS
-   ================================================================ */
+function initDateDisplay() {
+  const dateEl = document.getElementById('topbar-current-date');
+  if (dateEl) {
+    const now = new Date();
+    dateEl.innerHTML = `<i class="bi bi-calendar3"></i> ${now.toLocaleDateString('en-KE', {
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    })}`;
+  }
+}
+
+async function checkApiStatus() {
+  const badge = document.getElementById('backend-status-badge');
+  if (!badge) return;
+
+  if (window.API && typeof window.API.checkBackendStatus === 'function') {
+    try {
+      const isOnline = await window.API.checkBackendStatus();
+      if (isOnline) {
+        badge.className = 'badge bg-success-subtle text-success-emphasis border border-success-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = '<i class="bi bi-check-circle-fill text-success"></i> API Online';
+      } else {
+        badge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = '<i class="bi bi-exclamation-triangle-fill text-warning"></i> Local Storage Mode';
+      }
+    } catch {
+      badge.className = 'badge bg-secondary-subtle text-secondary border d-inline-flex align-items-center gap-1';
+      badge.innerHTML = '<i class="bi bi-hdd-network"></i> Offline';
+    }
+  }
+}
+
+/* =========================================================================
+   PRODUCT LOADING & SEARCH
+   ========================================================================= */
 async function loadSaleProducts() {
   if (!window.API) return;
   try {
     const products = await window.API.getProducts();
-    availableProducts = products.filter(p => Number(p.remainingQuantity) > 0);
-    renderSaleProductOptions('');
+    // Only products with remaining stock > 0 can be sold
+    availableProducts = (products || []).filter(p => Number(p.remainingQuantity) > 0);
+    renderProductDropdown('');
   } catch (err) {
-    console.error('Failed to load sale products:', err);
+    console.error('Failed to load products for sale:', err);
     const sel = document.getElementById('sale-product-select');
-    if (sel) sel.innerHTML = '<option value="">⚠ Could not load products. Check connection.</option>';
+    if (sel) {
+      sel.innerHTML = '<option value="">⚠ Could not load stock. Please refresh.</option>';
+    }
   }
 }
 
-/* ================================================================
-   RENDER PRODUCT DROPDOWN
-   ================================================================ */
-function renderSaleProductOptions(filterTerm) {
+function renderProductDropdown(filterTerm) {
   const select = document.getElementById('sale-product-select');
   if (!select) return;
 
@@ -96,7 +136,9 @@ function renderSaleProductOptions(filterTerm) {
   if (term) {
     filtered = availableProducts.filter(p => {
       const haystack = [p.name, p.category, p.subcategory, p.brand, p.description]
-        .join(' ').toLowerCase();
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
       if (haystack.includes(term)) return true;
       const synonyms = BILINGUAL_SALE_SYNONYMS[term] || [];
       return synonyms.some(s => haystack.includes(s));
@@ -104,667 +146,747 @@ function renderSaleProductOptions(filterTerm) {
   }
 
   if (availableProducts.length === 0) {
-    select.innerHTML = '<option value="">No products in stock — restock first.</option>';
+    select.innerHTML = '<option value="">No products in stock — please restock first.</option>';
+    onProductSelected(null);
     return;
   }
 
   if (filtered.length === 0) {
-    select.innerHTML = `<option value="">No match for "${escapeHtml(filterTerm)}" — try another term.</option>`;
+    select.innerHTML = `<option value="">No match for "${escapeHtml(filterTerm)}" — try another term</option>`;
     onProductSelected(null);
     return;
   }
 
   select.innerHTML =
-    `<option value="">— Choose item from stock (${filtered.length} available) —</option>` +
+    `<option value="">-- Choose an item from stock (${filtered.length} available) --</option>` +
     filtered.map(p => {
       const isFashion = p.isFashion || p.isFashionProduct || p.size || p.color;
       const tag = isFashion
         ? ` [${[p.size && 'Size ' + p.size, p.color].filter(Boolean).join(' · ')}]`
         : '';
       const baseUnit = p.baseUnit || 'Piece';
-      return `<option value="${p.id}">${escapeHtml(p.name)}${tag} — ${p.remainingQuantity} ${baseUnit}s in stock</option>`;
+      return `<option value="${p.id}">${escapeHtml(p.name)}${tag} — ${p.remainingQuantity} ${baseUnit}s @ KSh ${Number(p.unitPrice).toFixed(2)}</option>`;
     }).join('');
 
-  // Auto-select when exactly one result matches
+  // If search matches exactly one item, auto-select it
   if (filtered.length === 1 && term.length >= 2) {
     select.value = filtered[0].id;
     onProductSelected(String(filtered[0].id));
   }
 }
 
-/* ================================================================
-   GET SELLING UNITS (fall back to single base unit if none defined)
-   ================================================================ */
-function getProductSellingUnits(p) {
-  if (Array.isArray(p.sellingUnits) && p.sellingUnits.length > 0) {
-    return p.sellingUnits;
+/* =========================================================================
+   PACK PRICING & SELLING UNITS GENERATION
+   ========================================================================= */
+function generateSellingOptions(product) {
+  const baseUnit = product.baseUnit || 'Piece';
+  const basePrice = Number(product.unitPrice) || 0;
+  const stock = Number(product.remainingQuantity) || 0;
+  const nameDesc = `${product.name} ${product.description || ''}`.toLowerCase();
+
+  const options = [];
+
+  // Option 1: Standard Base Unit
+  options.push({
+    id: 'base_unit',
+    unitName: `1 ${baseUnit}`,
+    conversionFactor: 1,
+    price: basePrice,
+    isCustom: false,
+    badge: 'Base Price'
+  });
+
+  // Pre-configured selling units from product object if defined
+  if (Array.isArray(product.sellingUnits) && product.sellingUnits.length > 0) {
+    product.sellingUnits.forEach((su, idx) => {
+      const factor = Number(su.conversionFactor) || 1;
+      const price = Number(su.sellingPrice || su.unitPrice || (basePrice * factor));
+      if (factor > 1) {
+        options.push({
+          id: `product_su_${idx}`,
+          unitName: su.unitName || `${factor}-Pack`,
+          conversionFactor: factor,
+          price: price,
+          isCustom: false,
+          badge: su.badge || `${factor} × ${baseUnit}s`
+        });
+      }
+    });
   }
-  const baseUnit = p.baseUnit || 'Piece';
-  return [{
-    unitName: `Single ${baseUnit}`,
-    conversionFactor: 1.0,
-    sellingPrice: Number(p.unitPrice) || 0,
-    isBaseUnit: true
-  }];
+
+  // Intelligent Kenya retail presets:
+  // 1. Steel wool special: 1 for 10sh, 3 for 20sh (User's specific example!)
+  if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool') || nameDesc.includes('scrubber')) {
+    const alreadyHas3 = options.some(o => o.conversionFactor === 3);
+    if (!alreadyHas3) {
+      options.push({
+        id: 'preset_steelwool_3',
+        unitName: '3 Pieces (Special Deal)',
+        conversionFactor: 3,
+        price: 20.00,
+        isCustom: false,
+        badge: 'Popular: 3 for 20/-'
+      });
+    }
+  }
+
+  // 2. Eggs / Mayai presets
+  if (nameDesc.includes('egg') || nameDesc.includes('mayai') || nameDesc.includes('yai')) {
+    if (stock >= 15 && !options.some(o => o.conversionFactor === 15)) {
+      options.push({
+        id: 'preset_eggs_half_tray',
+        unitName: 'Half Tray (15 Eggs)',
+        conversionFactor: 15,
+        price: Math.round(basePrice * 15 * 0.95),
+        isCustom: false,
+        badge: 'Half Tray'
+      });
+    }
+    if (stock >= 30 && !options.some(o => o.conversionFactor === 30)) {
+      options.push({
+        id: 'preset_eggs_full_tray',
+        unitName: 'Full Tray (30 Eggs)',
+        conversionFactor: 30,
+        price: Math.round(basePrice * 30 * 0.92),
+        isCustom: false,
+        badge: 'Full Tray (Save 8%)'
+      });
+    }
+  }
+
+  // 3. General retail multiples for items sold by Piece/Item/Bottle/Packet
+  if (options.length === 1 && (baseUnit.toLowerCase() === 'piece' || baseUnit.toLowerCase() === 'item' || baseUnit.toLowerCase() === 'packet')) {
+    if (stock >= 3) {
+      options.push({
+        id: 'preset_gen_3',
+        unitName: `3-Pack (${baseUnit}s)`,
+        conversionFactor: 3,
+        price: Math.round(basePrice * 3),
+        isCustom: false,
+        badge: '3 Units'
+      });
+    }
+    if (stock >= 6) {
+      options.push({
+        id: 'preset_gen_6',
+        unitName: `Half Dozen (6 ${baseUnit}s)`,
+        conversionFactor: 6,
+        price: Math.round(basePrice * 6),
+        isCustom: false,
+        badge: '6 Units'
+      });
+    }
+  }
+
+  return options;
 }
 
-/* ================================================================
-   PRODUCT SELECTED
-   ================================================================ */
+/* =========================================================================
+   ON PRODUCT SELECTED
+   ========================================================================= */
 function onProductSelected(productId) {
-  const qtyInput   = document.getElementById('sale-qty-input');
-  const priceInput = document.getElementById('sale-price-input');
-  const unitSelect = document.getElementById('sale-unit-select');
-  const addBtn     = document.getElementById('btn-add-to-cart');
-  const infoBox    = document.getElementById('product-info-box');
+  const infoBox = document.getElementById('product-info-box');
+  const optionGroup = document.getElementById('sale-option-group');
+  const qtyInput = document.getElementById('sale-qty-input');
+  const submitBtn = document.getElementById('btn-submit-sale');
 
   if (!productId) {
-    selectedProduct     = null;
-    selectedSellingUnit = null;
-    if (qtyInput)   { qtyInput.disabled = true;   qtyInput.value = '1'; }
-    if (priceInput) { priceInput.disabled = true;  priceInput.value = ''; }
-    if (unitSelect) { unitSelect.disabled = true;  unitSelect.innerHTML = '<option value="">— Select a product first —</option>'; }
-    if (addBtn)     addBtn.disabled = true;
-    if (infoBox)    infoBox.classList.add('d-none');
-    resetLineCalc();
+    selectedProduct = null;
+    selectedOption = null;
+    currentSellingOptions = [];
+
+    if (infoBox) infoBox.classList.add('d-none');
+    if (optionGroup) optionGroup.classList.add('d-none');
+    if (qtyInput) {
+      qtyInput.disabled = true;
+      qtyInput.value = '1';
+    }
+    if (submitBtn) submitBtn.disabled = true;
+
+    resetLiveCalculation();
     return;
   }
 
   selectedProduct = availableProducts.find(p => String(p.id) === String(productId));
-  if (!selectedProduct) return;
+  if (!selectedProduct) {
+    onProductSelected(null);
+    return;
+  }
 
-  /* Info box */
   const baseUnit = selectedProduct.baseUnit || 'Piece';
-  infoBox && infoBox.classList.remove('d-none');
+  const stock = Number(selectedProduct.remainingQuantity) || 0;
+  const basePrice = Number(selectedProduct.unitPrice) || 0;
 
-  const infoStock    = document.getElementById('info-avail-stock');
-  const infoBaseUnit = document.getElementById('info-base-unit');
-  if (infoStock) {
-    // Subtract what's already in cart for this product
-    const alreadyDeducted = cartDeductionsFor(selectedProduct.id);
-    const effectiveStock  = Number(selectedProduct.remainingQuantity) - alreadyDeducted;
-    infoStock.textContent = `${effectiveStock} ${baseUnit}s available`;
-  }
-  if (infoBaseUnit) infoBaseUnit.textContent = baseUnit;
-
-  /* Selling unit dropdown */
-  const units = getProductSellingUnits(selectedProduct);
-  selectedSellingUnit = units[0];
-
-  if (unitSelect) {
-    unitSelect.disabled = false;
-    unitSelect.innerHTML = units.map((u, i) => {
-      const label = `${u.unitName} — KSh ${Number(u.sellingPrice).toFixed(2)} (${u.conversionFactor} ${baseUnit}${Number(u.conversionFactor) > 1 ? 's' : ''})`;
-      return `<option value="${i}"${u.isBaseUnit ? ' selected' : ''}>${escapeHtml(label)}</option>`;
-    }).join('');
+  // Show quick info box
+  if (infoBox) {
+    infoBox.classList.remove('d-none');
+    const availEl = document.getElementById('info-avail-stock');
+    const priceEl = document.getElementById('info-unit-price');
+    if (availEl) availEl.textContent = `${stock} ${baseUnit}${stock !== 1 ? 's' : ''}`;
+    if (priceEl) priceEl.textContent = `KSh ${basePrice.toFixed(2)} per ${baseUnit}`;
   }
 
-  /* Conversion badge */
-  updateConversionBadge();
+  // Generate options
+  currentSellingOptions = generateSellingOptions(selectedProduct);
+  selectedOption = currentSellingOptions[0]; // Default to base unit
 
-  /* Price field */
-  if (priceInput) {
-    priceInput.disabled = false;
-    priceInput.value    = Number(selectedSellingUnit.sellingPrice).toFixed(2);
-  }
+  renderSellingOptionsContainer();
 
-  /* Qty field */
+  // Show options section
+  if (optionGroup) optionGroup.classList.remove('d-none');
+
+  // Enable Qty input
   if (qtyInput) {
     qtyInput.disabled = false;
-    qtyInput.value    = '1';
+    qtyInput.value = '1';
+    qtyInput.min = '1';
   }
 
-  updateLineCalc();
+  updateCalculation();
 }
 
-/* ================================================================
-   UNIT OPTION SELECTED
-   ================================================================ */
-function onUnitSelected(unitIndex) {
-  if (!selectedProduct) return;
-  const units = getProductSellingUnits(selectedProduct);
-  const idx   = parseInt(unitIndex, 10);
-  selectedSellingUnit = isNaN(idx) ? units[0] : (units[idx] || units[0]);
+/* =========================================================================
+   RENDER SELLING OPTION CARDS
+   ========================================================================= */
+function renderSellingOptionsContainer() {
+  const container = document.getElementById('selling-options-container');
+  if (!container || !selectedProduct) return;
 
-  updateConversionBadge();
-
-  const priceInput = document.getElementById('sale-price-input');
-  if (priceInput) priceInput.value = Number(selectedSellingUnit.sellingPrice).toFixed(2);
-
-  updateLineCalc();
-}
-
-function updateConversionBadge() {
-  if (!selectedSellingUnit || !selectedProduct) return;
-  const baseUnit = selectedProduct.baseUnit || 'Piece';
-  const badge    = document.getElementById('unit-conversion-badge');
-  if (badge) {
-    badge.textContent = `1 ${selectedSellingUnit.unitName} = ${selectedSellingUnit.conversionFactor} ${baseUnit}${Number(selectedSellingUnit.conversionFactor) > 1 ? 's' : ''}`;
-  }
-  /* update qty label */
-  const qtyLabel = document.getElementById('qty-input-unit-label');
-  if (qtyLabel) qtyLabel.textContent = selectedSellingUnit.unitName || 'Packs';
-}
-
-/* ================================================================
-   LIVE LINE CALCULATION
-   ================================================================ */
-function updateLineCalc() {
-  const qtyInput   = document.getElementById('sale-qty-input');
-  const priceInput = document.getElementById('sale-price-input');
-  const feedback   = document.getElementById('qty-sale-feedback');
-  const addBtn     = document.getElementById('btn-add-to-cart');
-
-  const lineTotal     = document.getElementById('line-calc-total');
-  const lineDeduction = document.getElementById('line-calc-deduction');
-  const lineRemaining = document.getElementById('line-calc-remaining');
-
-  if (!selectedProduct || !selectedSellingUnit) {
-    resetLineCalc();
-    return;
-  }
-
-  const qty      = parseFloat(qtyInput  ? qtyInput.value  : '0') || 0;
-  const price    = parseFloat(priceInput ? priceInput.value : '0') || 0;
-  const factor   = Number(selectedSellingUnit.conversionFactor) || 1;
   const baseUnit = selectedProduct.baseUnit || 'Piece';
 
-  /* How many base units already in cart for this product */
-  const alreadyDeducted = cartDeductionsFor(selectedProduct.id);
-  const effectiveStock  = Number(selectedProduct.remainingQuantity) - alreadyDeducted;
-
-  const baseUnitsDeducted = Math.round(qty * factor * 100) / 100;
-  const totalAfterSale    = effectiveStock - baseUnitsDeducted;
-
-  let invalid = false;
-  if (!qtyInput || !priceInput) return;
-
-  if (qty <= 0 || !Number.isFinite(qty)) {
-    showFeedback(feedback, qtyInput, 'Enter a quantity of at least 1.');
-    invalid = true;
-  } else if (price <= 0) {
-    showFeedback(feedback, qtyInput, 'Enter a valid selling price.');
-    invalid = true;
-  } else if (baseUnitsDeducted > effectiveStock) {
-    showFeedback(feedback, qtyInput,
-      `Only ${effectiveStock} ${baseUnit}s available${alreadyDeducted > 0 ? ' (after cart reservations)' : ''}. ` +
-      `This requires ${baseUnitsDeducted} ${baseUnit}s.`);
-    invalid = true;
-  } else {
-    clearFeedback(feedback, qtyInput);
-  }
-
-  if (addBtn) addBtn.disabled = invalid;
-
-  const amount = invalid ? 0 : qty * price;
-
-  if (lineTotal)     lineTotal.textContent     = `KSh ${amount.toFixed(2)}`;
-  if (lineDeduction) lineDeduction.textContent  = `${invalid ? 0 : baseUnitsDeducted} ${baseUnit}${baseUnitsDeducted !== 1 ? 's' : ''} deducted`;
-  if (lineRemaining) {
-    lineRemaining.textContent = invalid
-      ? '—'
-      : `${Math.max(0, totalAfterSale)} ${baseUnit}s remaining`;
-  }
-}
-
-function resetLineCalc() {
-  const lineTotal     = document.getElementById('line-calc-total');
-  const lineDeduction = document.getElementById('line-calc-deduction');
-  const lineRemaining = document.getElementById('line-calc-remaining');
-  const addBtn        = document.getElementById('btn-add-to-cart');
-  if (lineTotal)     lineTotal.textContent     = 'KSh 0.00';
-  if (lineDeduction) lineDeduction.textContent  = '0 units';
-  if (lineRemaining) lineRemaining.textContent  = '—';
-  if (addBtn)        addBtn.disabled            = true;
-}
-
-function showFeedback(fbEl, inputEl, msg) {
-  if (fbEl) { fbEl.textContent = msg; fbEl.classList.remove('d-none'); }
-  if (inputEl) inputEl.classList.add('is-invalid');
-}
-
-function clearFeedback(fbEl, inputEl) {
-  if (fbEl) { fbEl.textContent = ''; fbEl.classList.add('d-none'); }
-  if (inputEl) inputEl.classList.remove('is-invalid');
-}
-
-/* ================================================================
-   CART: how many base units are already in cart for a product
-   ================================================================ */
-function cartDeductionsFor(productId) {
-  return saleCart
-    .filter(item => String(item.productId) === String(productId))
-    .reduce((sum, item) => sum + item.baseUnitsDeducted, 0);
-}
-
-/* ================================================================
-   ADD TO CART
-   ================================================================ */
-function addToCart() {
-  if (!selectedProduct || !selectedSellingUnit) return;
-
-  const qtyInput   = document.getElementById('sale-qty-input');
-  const priceInput = document.getElementById('sale-price-input');
-
-  const qty   = parseFloat(qtyInput  ? qtyInput.value  : '1') || 1;
-  const price = parseFloat(priceInput ? priceInput.value : selectedSellingUnit.sellingPrice) || Number(selectedSellingUnit.sellingPrice);
-  const factor       = Number(selectedSellingUnit.conversionFactor) || 1;
-  const baseUnit     = selectedProduct.baseUnit || 'Piece';
-  const alreadyDeducted = cartDeductionsFor(selectedProduct.id);
-  const effectiveStock  = Number(selectedProduct.remainingQuantity) - alreadyDeducted;
-  const baseUnitsDeducted = Math.round(qty * factor * 100) / 100;
-
-  if (qty <= 0 || price <= 0 || baseUnitsDeducted > effectiveStock) {
-    updateLineCalc(); // show validation messages
-    return;
-  }
-
-  const cartItem = {
-    id:                    Date.now() + Math.random(), // unique for removal
-    productId:             selectedProduct.id,
-    productName:           selectedProduct.name,
-    baseUnit:              baseUnit,
-    remainingQuantityBefore: effectiveStock,
-    unitName:              selectedSellingUnit.unitName,
-    conversionFactor:      factor,
-    sellingPrice:          price,
-    quantitySold:          qty,
-    baseUnitsDeducted:     baseUnitsDeducted,
-    lineTotal:             qty * price
-  };
-
-  saleCart.push(cartItem);
-  renderCart();
-
-  /* Reset left panel for next item */
-  const productSelect = document.getElementById('sale-product-select');
-  const searchInput   = document.getElementById('pos-product-search');
-  if (productSelect) productSelect.value = '';
-  if (searchInput)   searchInput.value   = '';
-  onProductSelected(null);
-
-  /* Toast */
-  showToast(`✓ ${escapeHtml(cartItem.productName)} (${qty} × ${cartItem.unitName}) added to cart`, 'success');
-}
-
-/* ================================================================
-   RENDER CART
-   ================================================================ */
-function renderCart() {
-  const cartList        = document.getElementById('cart-items-list');
-  const emptyPlaceholder = document.getElementById('cart-empty-placeholder');
-  const countBadge      = document.getElementById('cart-item-count');
-  const clearBtn        = document.getElementById('btn-clear-cart');
-  const checkoutBtn     = document.getElementById('btn-complete-checkout');
-
-  const isEmpty = saleCart.length === 0;
-
-  if (emptyPlaceholder) emptyPlaceholder.style.display = isEmpty ? '' : 'none';
-  if (cartList)         cartList.style.display          = isEmpty ? 'none' : 'flex';
-  if (countBadge)       countBadge.textContent           = `${saleCart.length} item${saleCart.length !== 1 ? 's' : ''}`;
-  if (clearBtn)         clearBtn.style.display           = isEmpty ? 'none' : '';
-  if (checkoutBtn)      checkoutBtn.disabled             = isEmpty;
-
-  if (!cartList) return;
-
-  cartList.innerHTML = saleCart.map(item => {
-    const itemId = CSS.escape ? String(item.id) : item.id;
+  let html = currentSellingOptions.map(opt => {
+    const isSelected = selectedOption && selectedOption.id === opt.id;
     return `
-      <div class="d-flex justify-content-between align-items-start p-2 bg-white rounded-3 border mb-1 shadow-sm" id="cart-row-${item.id}">
-        <div class="flex-grow-1 me-2">
-          <div class="fw-semibold text-dark small text-truncate" style="max-width:220px;" title="${escapeHtml(item.productName)}">${escapeHtml(item.productName)}</div>
-          <div class="text-muted" style="font-size:0.78rem;">
-            ${item.quantitySold} × <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">${escapeHtml(item.unitName)}</span>
-            @ KSh ${item.sellingPrice.toFixed(2)}
-            = <strong class="text-success">KSh ${item.lineTotal.toFixed(2)}</strong>
-          </div>
-          <div class="text-warning-emphasis" style="font-size:0.73rem;">
-            <i class="bi bi-box-arrow-up me-1"></i>${item.baseUnitsDeducted} ${escapeHtml(item.baseUnit)}${item.baseUnitsDeducted !== 1 ? 's' : ''} deducted from stock
+      <div class="selling-option-card ${isSelected ? 'active' : ''}" onclick="selectSellingOption('${opt.id}')">
+        <div class="d-flex align-items-center">
+          <input type="radio" name="selling_option_choice" id="radio_${opt.id}" value="${opt.id}" ${isSelected ? 'checked' : ''}>
+          <div>
+            <label class="mb-0 fw-bold text-dark cursor-pointer" for="radio_${opt.id}">
+              ${escapeHtml(opt.unitName)}
+            </label>
+            <div class="small text-muted" style="font-size:0.75rem;">
+              Deducts ${opt.conversionFactor} × ${escapeHtml(baseUnit)}${opt.conversionFactor > 1 ? 's' : ''} from stock
+            </div>
           </div>
         </div>
-        <button class="btn btn-sm btn-outline-danger py-0 px-2 flex-shrink-0" style="font-size:1rem; line-height:1.6;"
-          onclick="removeFromCart(${item.id})" title="Remove item">
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>`;
+        <div class="text-end">
+          <span class="fw-bold text-emerald fs-6">KSh ${Number(opt.price).toFixed(2)}</span>
+          ${opt.badge ? `<div class="badge bg-success-subtle text-success border border-success-subtle d-block" style="font-size:0.65rem;">${escapeHtml(opt.badge)}</div>` : ''}
+        </div>
+      </div>
+    `;
   }).join('');
 
-  updateCartTotals();
-}
+  // Add Custom Pack Option Card
+  const isCustom = selectedOption && selectedOption.id === 'custom';
+  html += `
+    <div class="selling-option-card ${isCustom ? 'active' : ''}" onclick="selectSellingOption('custom')">
+      <div class="d-flex align-items-center">
+        <input type="radio" name="selling_option_choice" id="radio_custom" value="custom" ${isCustom ? 'checked' : ''}>
+        <div>
+          <label class="mb-0 fw-bold text-dark cursor-pointer" for="radio_custom">
+            <i class="bi bi-plus-circle-fill text-primary me-1"></i> Custom Pack / Deal Option
+          </label>
+          <div class="small text-muted" style="font-size:0.75rem;">
+            Set custom quantity pieces &amp; bundle price
+          </div>
+        </div>
+      </div>
+      <div class="text-end">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Custom</span>
+      </div>
+    </div>
+  `;
 
-/* ================================================================
-   REMOVE FROM CART
-   ================================================================ */
-function removeFromCart(itemId) {
-  saleCart = saleCart.filter(i => i.id !== itemId);
-  renderCart();
-  /* Refresh line calc in case the removed item freed stock */
-  updateLineCalc();
-}
+  container.innerHTML = html;
 
-/* ================================================================
-   UPDATE CART TOTALS
-   ================================================================ */
-function updateCartTotals() {
-  const subtotal      = saleCart.reduce((s, i) => s + i.lineTotal, 0);
-  const totalDeducted = saleCart.reduce((s, i) => s + i.baseUnitsDeducted, 0);
-  const discount      = parseFloat((document.getElementById('cart-discount-input') || {}).value || '0') || 0;
-  const finalTotal    = Math.max(0, subtotal - discount);
-
-  const el = id => document.getElementById(id);
-  if (el('cart-summary-items'))      el('cart-summary-items').textContent      = `${saleCart.length} line item${saleCart.length !== 1 ? 's' : ''}`;
-  if (el('cart-summary-deductions')) el('cart-summary-deductions').textContent = `${totalDeducted} base units`;
-  if (el('cart-summary-subtotal'))   el('cart-summary-subtotal').textContent   = `KSh ${subtotal.toFixed(2)}`;
-  if (el('cart-final-total'))        el('cart-final-total').textContent        = `KSh ${finalTotal.toFixed(2)}`;
-}
-
-/* ================================================================
-   CLEAR CART
-   ================================================================ */
-function clearCart() {
-  if (saleCart.length === 0) return;
-  Swal.fire({
-    title: 'Clear cart?',
-    text: 'All items will be removed from the cart.',
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonText: 'Yes, clear',
-    cancelButtonText: 'Cancel',
-    confirmButtonColor: '#EF4444',
-    cancelButtonColor: '#6B7280'
-  }).then(res => {
-    if (res.isConfirmed) {
-      saleCart = [];
-      renderCart();
-      updateLineCalc();
+  // Toggle custom panel visibility
+  const customPanel = document.getElementById('custom-option-panel');
+  if (customPanel) {
+    if (isCustom) {
+      customPanel.classList.remove('d-none');
+    } else {
+      customPanel.classList.add('d-none');
     }
-  });
+  }
 }
 
-/* ================================================================
-   CHECKOUT
-   ================================================================ */
-async function handleCheckout() {
-  if (saleCart.length === 0) {
-    Swal.fire({ icon: 'info', title: 'Cart is empty', text: 'Add at least one product before checking out.' });
+/* =========================================================================
+   SELECT OPTION
+   ========================================================================= */
+function selectSellingOption(optionId) {
+  if (optionId === 'custom') {
+    const nameInput = document.getElementById('custom-pack-name');
+    const convInput = document.getElementById('custom-pack-conversion');
+    const priceInput = document.getElementById('custom-pack-price');
+
+    const convVal = Math.max(1, parseInt(convInput ? convInput.value : '3', 10) || 3);
+    const priceVal = Math.max(0.01, parseFloat(priceInput ? priceInput.value : '20') || 20);
+    const nameVal = (nameInput && nameInput.value.trim()) || `${convVal}-Pack`;
+
+    selectedOption = {
+      id: 'custom',
+      unitName: nameVal,
+      conversionFactor: convVal,
+      price: priceVal,
+      isCustom: true,
+      badge: 'Custom'
+    };
+  } else {
+    selectedOption = currentSellingOptions.find(o => o.id === optionId) || currentSellingOptions[0];
+  }
+
+  renderSellingOptionsContainer();
+  updateCalculation();
+}
+window.selectSellingOption = selectSellingOption;
+
+function handleCustomInputChanged() {
+  if (selectedOption && selectedOption.id === 'custom') {
+    selectSellingOption('custom');
+  }
+}
+
+/* =========================================================================
+   LIVE MATH CALCULATION & INVENTORY AUDIT
+   ========================================================================= */
+function updateCalculation() {
+  const qtyInput = document.getElementById('sale-qty-input');
+  const unitLabel = document.getElementById('qty-input-unit-label');
+  const hintText = document.getElementById('deduction-hint-text');
+  const feedback = document.getElementById('qty-sale-feedback');
+  const submitBtn = document.getElementById('btn-submit-sale');
+
+  if (!selectedProduct || !selectedOption) {
+    resetLiveCalculation();
     return;
   }
 
-  const paymentMethod = (document.getElementById('cart-payment-method') || {}).value || 'CASH';
-  const notes         = (document.getElementById('cart-notes-input') || {}).value || '';
-  const discount      = parseFloat((document.getElementById('cart-discount-input') || {}).value || '0') || 0;
-  const subtotal      = saleCart.reduce((s, i) => s + i.lineTotal, 0);
-  const finalTotal    = Math.max(0, subtotal - discount);
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  const remainingStock = Number(selectedProduct.remainingQuantity) || 0;
+  const basePrice = Number(selectedProduct.unitPrice) || 0;
 
-  /* Confirm dialog */
-  const itemLines = saleCart.map(i =>
-    `<div class="d-flex justify-content-between border-bottom py-1">
-       <span class="text-start small">${escapeHtml(i.productName)}<br>
-         <span class="text-muted" style="font-size:0.75rem;">${i.quantitySold} × ${escapeHtml(i.unitName)}</span></span>
-       <span class="fw-bold small">KSh ${i.lineTotal.toFixed(2)}</span>
-     </div>`
-  ).join('');
+  // Update input unit label
+  if (unitLabel) {
+    unitLabel.textContent = selectedOption.conversionFactor > 1 ? 'Packs' : `${baseUnit}s`;
+  }
 
-  const confirmed = await Swal.fire({
-    title: '<i class="bi bi-cart-check text-success me-2"></i>Confirm Checkout',
+  const qtySold = parseInt(qtyInput ? qtyInput.value : '1', 10) || 0;
+  const piecesToDeduct = Math.round(qtySold * selectedOption.conversionFactor);
+  const lineTotal = Math.round(qtySold * selectedOption.price * 100) / 100;
+  const postStock = remainingStock - piecesToDeduct;
+  const postStockValue = Math.max(0, postStock) * basePrice;
+
+  // Deduction hint
+  if (hintText) {
+    hintText.innerHTML = `Deducts <strong>${piecesToDeduct}</strong> ${baseUnit}${piecesToDeduct !== 1 ? 's' : ''} from inventory (${Math.max(0, postStock)} remaining)`;
+  }
+
+  // Stock & Qty Validation
+  let isValid = true;
+  let errorMsg = '';
+
+  if (qtySold <= 0) {
+    isValid = false;
+    errorMsg = 'Please enter a valid quantity of at least 1.';
+  } else if (piecesToDeduct > remainingStock) {
+    isValid = false;
+    const maxPacks = Math.floor(remainingStock / selectedOption.conversionFactor);
+    errorMsg = `Stock Exceeded! Only ${remainingStock} ${baseUnit}s available. You can sell at most ${maxPacks} ${selectedOption.unitName}${maxPacks !== 1 ? 's' : ''}.`;
+  }
+
+  if (!isValid) {
+    if (feedback) {
+      feedback.textContent = errorMsg;
+      feedback.classList.remove('d-none');
+    }
+    if (qtyInput) qtyInput.classList.add('is-invalid');
+    if (submitBtn) submitBtn.disabled = true;
+  } else {
+    if (feedback) {
+      feedback.textContent = '';
+      feedback.classList.add('d-none');
+    }
+    if (qtyInput) qtyInput.classList.remove('is-invalid');
+    if (submitBtn) submitBtn.disabled = false;
+  }
+
+  // Update Right Column: Live Sale Calculation Card
+  const el = id => document.getElementById(id);
+  if (el('preview-sale-item'))    el('preview-sale-item').textContent = selectedProduct.name;
+  if (el('preview-sale-option'))  el('preview-sale-option').textContent = `${selectedOption.unitName} (${selectedOption.conversionFactor} × ${baseUnit})`;
+  if (el('preview-sale-price'))   el('preview-sale-price').textContent = `KSh ${Number(selectedOption.price).toFixed(2)}`;
+  if (el('preview-sale-qty'))     el('preview-sale-qty').textContent = `${qtySold} ${selectedOption.conversionFactor > 1 ? 'pack' : baseUnit}${qtySold !== 1 ? 's' : ''}`;
+  if (el('preview-stock-deduct')) el('preview-stock-deduct').textContent = `${piecesToDeduct} ${baseUnit}${piecesToDeduct !== 1 ? 's' : ''}`;
+  if (el('preview-sale-amount'))  el('preview-sale-amount').textContent = `KSh ${lineTotal.toFixed(2)}`;
+  if (el('preview-remaining-qty')) el('preview-remaining-qty').textContent = isValid ? `${postStock} ${baseUnit}s` : '—';
+  if (el('preview-remaining-val')) el('preview-remaining-val').textContent = isValid ? `KSh ${postStockValue.toFixed(2)}` : '—';
+}
+
+function resetLiveCalculation() {
+  const el = id => document.getElementById(id);
+  if (el('preview-sale-item'))    el('preview-sale-item').textContent = '—';
+  if (el('preview-sale-option'))  el('preview-sale-option').textContent = '—';
+  if (el('preview-sale-price'))   el('preview-sale-price').textContent = 'KSh 0.00';
+  if (el('preview-sale-qty'))     el('preview-sale-qty').textContent = '0';
+  if (el('preview-stock-deduct')) el('preview-stock-deduct').textContent = '0 units';
+  if (el('preview-sale-amount'))  el('preview-sale-amount').textContent = 'KSh 0.00';
+  if (el('preview-remaining-qty')) el('preview-remaining-qty').textContent = '—';
+  if (el('preview-remaining-val')) el('preview-remaining-val').textContent = '—';
+}
+
+/* =========================================================================
+   STEPPER HELPERS (EXPOSED GLOBALLY)
+   ========================================================================= */
+window.setQuickQty = function(val) {
+  if (!selectedProduct || !selectedOption) return;
+  const qtyInput = document.getElementById('sale-qty-input');
+  if (!qtyInput) return;
+
+  const remaining = Number(selectedProduct.remainingQuantity) || 0;
+  const factor = Number(selectedOption.conversionFactor) || 1;
+  const maxPacks = Math.max(1, Math.floor(remaining / factor));
+
+  qtyInput.value = Math.min(val, maxPacks);
+  updateCalculation();
+};
+
+window.setMaxQty = function() {
+  if (!selectedProduct || !selectedOption) return;
+  const qtyInput = document.getElementById('sale-qty-input');
+  if (!qtyInput) return;
+
+  const remaining = Number(selectedProduct.remainingQuantity) || 0;
+  const factor = Number(selectedOption.conversionFactor) || 1;
+  const maxPacks = Math.max(1, Math.floor(remaining / factor));
+
+  qtyInput.value = maxPacks;
+  updateCalculation();
+};
+
+/* =========================================================================
+   FORM SUBMISSION (RECORD SALE)
+   ========================================================================= */
+async function handleSaleSubmit(e) {
+  if (e) e.preventDefault();
+
+  if (!selectedProduct || !selectedOption) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'Item Required',
+      text: 'Please select an in-stock product to record sale.',
+      confirmButtonColor: '#10B981'
+    });
+    return;
+  }
+
+  const qtyInput = document.getElementById('sale-qty-input');
+  const qtySold = parseInt(qtyInput ? qtyInput.value : '1', 10) || 1;
+  const conversionFactor = Number(selectedOption.conversionFactor) || 1;
+  const piecesToDeduct = Math.round(qtySold * conversionFactor);
+  const remainingStock = Number(selectedProduct.remainingQuantity) || 0;
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+
+  if (piecesToDeduct > remainingStock) {
+    Swal.fire({
+      icon: 'error',
+      title: 'Insufficient Inventory',
+      text: `Cannot sell ${piecesToDeduct} ${baseUnit}s. Only ${remainingStock} are available in stock.`,
+      confirmButtonColor: '#EF4444'
+    });
+    return;
+  }
+
+  const paymentMethod = document.getElementById('sale-payment-method').value || 'Cash';
+  const customerNote = (document.getElementById('sale-note').value || '').trim();
+  const unitPrice = Number(selectedOption.price);
+  const totalAmount = Math.round(qtySold * unitPrice * 100) / 100;
+
+  // Confirmation dialog
+  const confirmResult = await Swal.fire({
+    title: '<i class="bi bi-cart-check text-emerald me-2"></i>Confirm Transaction',
     html: `
-      <div class="text-start">
-        ${itemLines}
-        <div class="d-flex justify-content-between mt-2">
-          <span class="text-muted small">Subtotal</span>
-          <span>KSh ${subtotal.toFixed(2)}</span>
+      <div class="text-start p-2">
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted small">Product:</span>
+          <strong>${escapeHtml(selectedProduct.name)}</strong>
         </div>
-        ${discount > 0 ? `<div class="d-flex justify-content-between text-danger small"><span>Discount</span><span>− KSh ${discount.toFixed(2)}</span></div>` : ''}
-        <div class="d-flex justify-content-between fw-bold fs-5 mt-1 pt-1 border-top">
-          <span>TOTAL</span><span class="text-success">KSh ${finalTotal.toFixed(2)}</span>
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted small">Selling Option:</span>
+          <span class="badge bg-emerald-subtle text-emerald border">${escapeHtml(selectedOption.unitName)}</span>
         </div>
-        <div class="mt-2 text-muted small"><i class="bi bi-credit-card me-1"></i>${paymentMethod.replace('_', ' ')}</div>
-      </div>`,
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted small">Quantity Sold:</span>
+          <span>${qtySold} (${piecesToDeduct} ${escapeHtml(baseUnit)}${piecesToDeduct !== 1 ? 's' : ''} deducted)</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted small">Unit / Pack Price:</span>
+          <span>KSh ${unitPrice.toFixed(2)}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted small">Payment Method:</span>
+          <span>${escapeHtml(paymentMethod)}</span>
+        </div>
+        <div class="d-flex justify-content-between fw-bold fs-5 mt-2 pt-2 border-top">
+          <span>TOTAL PAYABLE:</span>
+          <span class="text-emerald">KSh ${totalAmount.toFixed(2)}</span>
+        </div>
+      </div>
+    `,
     icon: 'question',
     showCancelButton: true,
-    confirmButtonText: '<i class="bi bi-check2-circle me-1"></i> Complete Sale',
-    cancelButtonText:  'Review Cart',
+    confirmButtonText: '<i class="bi bi-check2-circle me-1"></i> Confirm &amp; Save',
+    cancelButtonText: 'Cancel',
     confirmButtonColor: '#10B981',
-    cancelButtonColor:  '#6B7280',
-    width: 420
+    cancelButtonColor: '#6B7280'
   });
 
-  if (!confirmed.isConfirmed) return;
+  if (!confirmResult.isConfirmed) return;
 
-  /* Show processing */
+  // Show loading modal
   Swal.fire({
-    title: 'Processing sale…',
-    html: '<p class="text-muted small">Deducting stock and saving records...</p>',
+    title: 'Recording Sale...',
+    html: '<p class="text-muted small">Updating stock balance and generating receipt...</p>',
     allowOutsideClick: false,
     didOpen: () => Swal.showLoading()
   });
 
+  const salePayload = {
+    productId: selectedProduct.id,
+    quantitySold: qtySold,
+    unitPrice: unitPrice,
+    unitName: selectedOption.unitName,
+    conversionFactor: conversionFactor,
+    baseUnitsDeducted: piecesToDeduct,
+    paymentMethod: paymentMethod,
+    customerNote: customerNote
+  };
+
   try {
-    const checkoutPayload = {
-      items: saleCart.map(i => ({
-        productId:         i.productId,
-        quantitySold:      i.quantitySold,
-        unitPrice:         i.sellingPrice,
-        unitName:          i.unitName,
-        conversionFactor:  i.conversionFactor,
-        baseUnitsDeducted: i.baseUnitsDeducted
-      })),
-      paymentMethod,
-      discount,
-      notes
-    };
-
-    const result = await window.API.checkoutCart(checkoutPayload);
-
+    const saleResult = await window.API.recordSale(salePayload);
     Swal.close();
 
-    const receiptNo = result.receiptNo || result.id || 'N/A';
-    const totalPaid = result.totalAmount || finalTotal;
-    const cashier   = result.cashier || 'Staff';
+    const receiptNo = saleResult.receiptNo || ('REC-' + Date.now().toString().slice(-6));
+    const postRemaining = Math.max(0, remainingStock - piecesToDeduct);
 
+    // Show Success Modal with thermal receipt print button
     await Swal.fire({
-      title: '<i class="bi bi-check-circle-fill text-success me-2"></i>Sale Complete!',
+      title: '<i class="bi bi-check-circle-fill text-success me-2"></i>Sale Recorded!',
       html: `
         <div class="text-start p-2">
           <div class="d-flex justify-content-between mb-1">
-            <span class="text-muted small">Receipt #</span>
-            <strong class="font-monospace">${escapeHtml(String(receiptNo))}</strong>
+            <span class="text-muted small">Receipt #:</span>
+            <strong class="font-monospace text-navy">${escapeHtml(receiptNo)}</strong>
           </div>
           <div class="d-flex justify-content-between mb-1">
-            <span class="text-muted small">Cashier</span><span>${escapeHtml(cashier)}</span>
+            <span class="text-muted small">Item:</span>
+            <span>${escapeHtml(selectedProduct.name)}</span>
           </div>
           <div class="d-flex justify-content-between mb-1">
-            <span class="text-muted small">Items Sold</span><span>${saleCart.length}</span>
+            <span class="text-muted small">Option:</span>
+            <span>${escapeHtml(selectedOption.unitName)}</span>
           </div>
-          ${discount > 0 ? `<div class="d-flex justify-content-between mb-1"><span class="text-muted small">Discount</span><span class="text-danger">− KSh ${discount.toFixed(2)}</span></div>` : ''}
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">Deducted Stock:</span>
+            <span class="text-warning-emphasis fw-bold">−${piecesToDeduct} ${escapeHtml(baseUnit)}s</span>
+          </div>
+          <div class="d-flex justify-content-between mb-1">
+            <span class="text-muted small">Remaining Stock:</span>
+            <span class="fw-bold">${postRemaining} ${escapeHtml(baseUnit)}s</span>
+          </div>
           <div class="d-flex justify-content-between fw-bold fs-5 mt-2 pt-2 border-top">
-            <span>TOTAL PAID</span><span class="text-success">KSh ${Number(totalPaid).toFixed(2)}</span>
+            <span>TOTAL COLLECTED:</span>
+            <span class="text-emerald">KSh ${totalAmount.toFixed(2)}</span>
           </div>
-        </div>`,
+        </div>
+      `,
       icon: 'success',
       showCancelButton: true,
-      confirmButtonText: '<i class="bi bi-printer me-1"></i> Print Receipt',
-      cancelButtonText:  'New Sale',
+      confirmButtonText: '<i class="bi bi-printer me-1"></i> Print Thermal Receipt',
+      cancelButtonText: '<i class="bi bi-plus-circle me-1"></i> Record Next Sale',
       confirmButtonColor: '#10B981',
-      cancelButtonColor:  '#14213D'
+      cancelButtonColor: '#14213D'
     }).then(res => {
       if (res.isConfirmed) {
-        printCartReceipt(result, saleCart, { paymentMethod, discount, notes });
+        printThermalReceipt(saleResult, salePayload, selectedProduct);
       }
     });
 
-    /* Reset everything */
-    saleCart = [];
-    renderCart();
-    onProductSelected(null);
-    if (document.getElementById('cart-discount-input')) document.getElementById('cart-discount-input').value = '0';
-    if (document.getElementById('cart-notes-input'))    document.getElementById('cart-notes-input').value    = '';
-    if (document.getElementById('pos-product-search'))  document.getElementById('pos-product-search').value  = '';
-
-    /* Refresh available products */
+    // Reset Form & Reload Stock
+    resetSaleForm();
     await loadSaleProducts();
 
   } catch (err) {
     Swal.close();
+    console.error('Failed to record sale:', err);
     Swal.fire({
-      title: 'Checkout Failed',
-      text:  err.message || 'Could not complete the sale. Check your connection.',
-      icon:  'error',
+      icon: 'error',
+      title: 'Sale Failed',
+      text: err.message || 'Could not record sale. Please try again.',
       confirmButtonColor: '#EF4444'
     });
-    console.error('Checkout error:', err);
   }
 }
 
-/* ================================================================
-   PRINT CART RECEIPT
-   ================================================================ */
-function printCartReceipt(checkoutResult, cartSnapshot, opts) {
-  const receiptNo     = String(checkoutResult.receiptNo || checkoutResult.id || 'REC').slice(-10).toUpperCase();
-  const paymentMethod = (opts && opts.paymentMethod) || checkoutResult.paymentMethod || 'Cash';
-  const discount      = Number((opts && opts.discount) || checkoutResult.discount || 0);
-  const cashier       = checkoutResult.cashier || 'Staff';
-  const now           = new Date();
-  const dateStr       = now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeStr       = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+function resetSaleForm() {
+  const form = document.getElementById('record-sale-form');
+  if (form) form.reset();
+  const searchInput = document.getElementById('pos-product-search');
+  if (searchInput) searchInput.value = '';
+  onProductSelected(null);
+}
 
-  /* Use returned sales data if available, fall back to cart snapshot */
-  const items = Array.isArray(checkoutResult.sales) && checkoutResult.sales.length > 0
-    ? checkoutResult.sales
-    : cartSnapshot || [];
+/* =========================================================================
+   THERMAL RECEIPT PRINTING (58mm / 80mm)
+   ========================================================================= */
+function printThermalReceipt(saleResult, saleData, product) {
+  const receiptNo = String(saleResult.receiptNo || 'REC-' + Date.now().toString().slice(-6)).toUpperCase();
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
+  const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+  const cashier = (window.API && window.API.getCurrentUser && window.API.getCurrentUser()?.name) || 'Attendant';
+  const paymentMethod = saleData.paymentMethod || 'Cash';
+  const totalAmount = Number(saleResult.saleAmount || (saleData.quantitySold * saleData.unitPrice)).toFixed(2);
+  const baseUnit = product.baseUnit || 'Piece';
 
-  const subtotal = items.reduce((s, i) => s + (Number(i.totalAmount || i.lineTotal) || 0), 0);
-  const totalPaid = Number(checkoutResult.totalAmount || checkoutResult.cartSubtotal || subtotal) - 0 ;
-  const finalPaid = discount > 0 ? Math.max(0, subtotal - discount) : subtotal;
-
-  const lineItems = items.map(i => {
-    const name    = escapeHtml(i.productName || i.name || '');
-    const unit    = escapeHtml(i.unitName    || '');
-    const qty     = Number(i.quantitySold   || i.quantity || 0);
-    const price   = Number(i.unitPrice      || i.sellingPrice || 0);
-    const amount  = Number(i.totalAmount    || i.lineTotal   || qty * price);
-    const deduct  = Number(i.baseUnitsDeducted || 0);
-    const base    = escapeHtml(i.baseUnit   || '');
-
-    return `
-      <div class="line">
-        <div class="bold">${name}</div>
-        <div class="small-text">${unit}${deduct > 0 && base ? ` (${deduct} ${base}s deducted)` : ''}</div>
-        <div class="flex">
-          <span>${qty} × ${formatCurrency ? formatCurrency(price, false) : 'KSh ' + price.toFixed(2)}</span>
-          <span class="bold">${formatCurrency ? formatCurrency(amount, true) : 'KSh ' + amount.toFixed(2)}</span>
-        </div>
-      </div>`;
-  }).join('');
-
-  const html = `<!DOCTYPE html>
+  const receiptHtml = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
   <title>Receipt #${receiptNo}</title>
   <style>
-    * { box-sizing: border-box; }
-    body { font-family: 'Courier New', monospace; font-size: 12px; margin: 0; padding: 16px; line-height: 1.5; color: #111; max-width: 320px; }
-    .center { text-align: center; }
-    .bold   { font-weight: bold; }
-    .flex   { display: flex; justify-content: space-between; align-items: baseline; }
-    .dashed { border-bottom: 1px dashed #555; margin: 8px 0; }
-    .small-text { font-size: 11px; color: #555; }
-    .total-row  { font-size: 15px; font-weight: bold; border-top: 2px solid #111; padding-top: 6px; margin-top: 6px; }
-    .footer     { margin-top: 16px; font-size: 11px; color: #444; }
-    .line       { margin-bottom: 8px; }
-    @media print { body { margin: 0; padding: 8px; } }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      color: #000;
+      padding: 12px;
+      width: 280px;
+      margin: 0 auto;
+    }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .bold { font-weight: bold; }
+    .dashed-line {
+      border-top: 1px dashed #000;
+      margin: 6px 0;
+    }
+    .double-line {
+      border-top: 2px solid #000;
+      margin: 6px 0;
+    }
+    .flex-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    .item-title {
+      font-weight: bold;
+      margin-bottom: 2px;
+    }
+    .small {
+      font-size: 10px;
+    }
+    @media print {
+      body { width: 100%; padding: 4px; }
+      @page { margin: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="center bold" style="font-size:16px;">SMART SHOP RETAIL</div>
-  <div class="center small-text">Kenya Retail POS System</div>
-  <div class="center small-text">Tel: +254 712 345 678</div>
-  <div class="dashed"></div>
-
-  <div class="flex"><span>Receipt #:</span><span class="bold">${receiptNo}</span></div>
-  <div class="flex"><span>Date:</span><span>${dateStr} ${timeStr}</span></div>
-  <div class="flex"><span>Cashier:</span><span>${escapeHtml(cashier)}</span></div>
-  <div class="flex"><span>Payment:</span><span>${escapeHtml(paymentMethod.replace('_', ' '))}</span></div>
-  <div class="dashed"></div>
-
-  ${lineItems}
-
-  <div class="dashed"></div>
-  <div class="flex"><span>Subtotal:</span><span>KSh ${subtotal.toFixed(2)}</span></div>
-  ${discount > 0 ? `<div class="flex"><span>Discount:</span><span>- KSh ${discount.toFixed(2)}</span></div>` : ''}
-  <div class="flex total-row">
-    <span>TOTAL PAID:</span>
-    <span>KSh ${(discount > 0 ? Math.max(0, subtotal - discount) : subtotal).toFixed(2)}</span>
+  <div class="text-center bold" style="font-size: 15px;">SMART SHOP RETAIL</div>
+  <div class="text-center small">General Merchandise &amp; Provisions</div>
+  <div class="text-center small">Tel: +254 700 000 000</div>
+  
+  <div class="dashed-line"></div>
+  
+  <div class="flex-row small"><span>Receipt:</span><span class="bold">#${receiptNo}</span></div>
+  <div class="flex-row small"><span>Date:</span><span>${dateStr} ${timeStr}</span></div>
+  <div class="flex-row small"><span>Cashier:</span><span>${escapeHtml(cashier)}</span></div>
+  <div class="flex-row small"><span>Payment:</span><span>${escapeHtml(paymentMethod)}</span></div>
+  
+  <div class="dashed-line"></div>
+  
+  <div class="item-title">${escapeHtml(product.name)}</div>
+  <div class="flex-row small">
+    <span>Option:</span>
+    <span>${escapeHtml(saleData.unitName)}</span>
   </div>
-
-  <div class="dashed"></div>
-  <div class="center footer">
-    Asante sana kwa biashara!<br>
-    Karibu tena! 🛒
+  <div class="flex-row small">
+    <span>Deduction:</span>
+    <span>${saleData.baseUnitsDeducted} ${escapeHtml(baseUnit)}${saleData.baseUnitsDeducted !== 1 ? 's' : ''}</span>
+  </div>
+  <div class="flex-row" style="margin-top: 4px;">
+    <span>${saleData.quantitySold} × KSh ${Number(saleData.unitPrice).toFixed(2)}</span>
+    <span class="bold">KSh ${totalAmount}</span>
+  </div>
+  
+  <div class="double-line"></div>
+  
+  <div class="flex-row bold" style="font-size: 13px;">
+    <span>TOTAL:</span>
+    <span>KSh ${totalAmount}</span>
+  </div>
+  <div class="flex-row small" style="margin-top: 2px;">
+    <span>PAID VIA:</span>
+    <span>${escapeHtml(paymentMethod.toUpperCase())}</span>
+  </div>
+  
+  <div class="dashed-line"></div>
+  
+  <div class="text-center small" style="margin-top: 8px;">
+    Asante kwa kununua nasi!<br>
+    Karibu tena Smart Shop 🛒
   </div>
 </body>
 </html>`;
 
-  /* Try popup first, fall back to SweetAlert */
-  const popup = window.open('', '_blank', 'width=400,height=600,scrollbars=yes');
-  if (popup) {
-    popup.document.write(html);
-    popup.document.close();
-    popup.focus();
-    setTimeout(() => popup.print(), 300);
+  const printWindow = window.open('', '_blank', 'width=340,height=520,scrollbars=yes');
+  if (printWindow) {
+    printWindow.document.write(receiptHtml);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 250);
   } else {
-    /* Popup blocked — show in SweetAlert */
+    // If popups are blocked in the browser, fallback to modal preview
     Swal.fire({
       title: `Receipt #${receiptNo}`,
-      html: `<div class="text-start font-monospace p-2 bg-light rounded border" style="font-size:12px; white-space:pre-wrap;">
-        <strong>SMART SHOP RETAIL</strong><br>
-        ${dateStr} ${timeStr} · ${escapeHtml(paymentMethod)}<br>
-        ──────────────────────<br>
-        ${items.map(i => `${escapeHtml(i.productName||'')} ${i.quantitySold}×KSh${Number(i.unitPrice||i.sellingPrice||0).toFixed(2)} = KSh${Number(i.totalAmount||i.lineTotal||0).toFixed(2)}`).join('<br>')}
-        <br>──────────────────────<br>
-        <strong>TOTAL: KSh ${(discount > 0 ? Math.max(0, subtotal - discount) : subtotal).toFixed(2)}</strong>
-      </div>`,
-      confirmButtonText: 'Print Page',
+      html: `
+        <div class="text-start font-monospace p-3 bg-light rounded border" style="font-size: 12px;">
+          <div class="text-center fw-bold">SMART SHOP RETAIL</div>
+          <div class="text-center small text-muted">${dateStr} ${timeStr} · ${escapeHtml(paymentMethod)}</div>
+          <hr class="my-2">
+          <div class="fw-bold">${escapeHtml(product.name)}</div>
+          <div class="small text-muted">${escapeHtml(saleData.unitName)} (${saleData.baseUnitsDeducted} ${escapeHtml(baseUnit)}s deducted)</div>
+          <div class="d-flex justify-content-between mt-1">
+            <span>${saleData.quantitySold} × KSh ${Number(saleData.unitPrice).toFixed(2)}</span>
+            <span class="fw-bold">KSh ${totalAmount}</span>
+          </div>
+          <hr class="my-2">
+          <div class="d-flex justify-content-between fw-bold fs-6">
+            <span>TOTAL PAID:</span>
+            <span>KSh ${totalAmount}</span>
+          </div>
+        </div>
+      `,
+      confirmButtonText: '<i class="bi bi-printer me-1"></i> Print Page',
       confirmButtonColor: '#10B981'
-    }).then(() => window.print());
+    }).then(() => {
+      window.print();
+    });
   }
 }
 
-/* ================================================================
-   QUICK QTY STEPPERS
-   ================================================================ */
-function setQuickQty(qty) {
-  if (!selectedProduct || !selectedSellingUnit) return;
-  const qtyInput = document.getElementById('sale-qty-input');
-  if (!qtyInput) return;
-  const factor         = Number(selectedSellingUnit.conversionFactor) || 1;
-  const alreadyIn      = cartDeductionsFor(selectedProduct.id);
-  const effectiveStock = Number(selectedProduct.remainingQuantity) - alreadyIn;
-  const maxPacks       = Math.floor(effectiveStock / factor);
-  qtyInput.value       = Math.min(qty, maxPacks);
-  updateLineCalc();
-}
-
-function setMaxQty() {
-  if (!selectedProduct || !selectedSellingUnit) return;
-  const qtyInput = document.getElementById('sale-qty-input');
-  if (!qtyInput) return;
-  const factor         = Number(selectedSellingUnit.conversionFactor) || 1;
-  const alreadyIn      = cartDeductionsFor(selectedProduct.id);
-  const effectiveStock = Number(selectedProduct.remainingQuantity) - alreadyIn;
-  const maxPacks       = Math.floor(effectiveStock / factor);
-  qtyInput.value       = maxPacks;
-  updateLineCalc();
-}
-
-/* ================================================================
-   URL PARAM PRE-SELECT (e.g. from Dashboard "Sell" button)
-   ================================================================ */
+/* =========================================================================
+   URL PARAM PRE-SELECT (e.g. from Dashboard or Stock page)
+   ========================================================================= */
 function checkUrlParamsForProduct() {
   const urlParams = new URLSearchParams(window.location.search);
   const productId = urlParams.get('productId');
   if (!productId) return;
+
   const sel = document.getElementById('sale-product-select');
   if (sel) {
     sel.value = productId;
@@ -772,46 +894,42 @@ function checkUrlParamsForProduct() {
   }
 }
 
-/* ================================================================
-   EVENT LISTENERS
-   ================================================================ */
+/* =========================================================================
+   EVENT LISTENERS SETUP
+   ========================================================================= */
 function setupEventListeners() {
   const on = (id, evt, fn) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener(evt, fn);
   };
 
-  on('pos-product-search',   'input',  e => renderSaleProductOptions(e.target.value));
-  on('sale-product-select',  'change', e => onProductSelected(e.target.value));
-  on('sale-unit-select',     'change', e => onUnitSelected(e.target.value));
-  on('sale-price-input',     'input',  updateLineCalc);
-  on('sale-qty-input',       'input',  updateLineCalc);
-  on('btn-add-to-cart',      'click',  addToCart);
-  on('btn-clear-cart',       'click',  clearCart);
-  on('btn-complete-checkout','click',  handleCheckout);
-  on('cart-discount-input',  'input',  updateCartTotals);
+  // Product search filter
+  on('pos-product-search', 'input', e => renderProductDropdown(e.target.value));
+
+  // Product select dropdown
+  on('sale-product-select', 'change', e => onProductSelected(e.target.value));
+
+  // Quantity input
+  on('sale-qty-input', 'input', updateCalculation);
+
+  // Custom pack inputs
+  on('custom-pack-name', 'input', handleCustomInputChanged);
+  on('custom-pack-conversion', 'input', handleCustomInputChanged);
+  on('custom-pack-price', 'input', handleCustomInputChanged);
+
+  // Form submission
+  on('record-sale-form', 'submit', handleSaleSubmit);
 }
 
-/* ================================================================
-   TINY TOAST  (non-blocking feedback)
-   ================================================================ */
-function showToast(msg, type) {
-  const bg = type === 'success' ? '#10B981' : '#3B82F6';
-  const toast = document.createElement('div');
-  toast.style.cssText = `
-    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
-    background:${bg}; color:#fff; padding:10px 20px; border-radius:8px;
-    font-size:13px; font-weight:600; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,.2);
-    animation: fadeInUp 0.3s ease;`;
-  toast.textContent = msg;
-
-  if (!document.getElementById('toast-anim-style')) {
-    const s = document.createElement('style');
-    s.id = 'toast-anim-style';
-    s.textContent = `@keyframes fadeInUp{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}`;
-    document.head.appendChild(s);
-  }
-
-  document.body.appendChild(toast);
-  setTimeout(() => toast.remove(), 2800);
+/* =========================================================================
+   UTILITIES
+   ========================================================================= */
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
