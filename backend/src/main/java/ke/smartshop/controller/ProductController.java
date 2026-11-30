@@ -189,6 +189,7 @@ public class ProductController {
         Boolean isFashion = body.get("isFashion") instanceof Boolean b ? b : 
                            (body.get("isFashionProduct") instanceof Boolean b2 ? b2 : false);
         product.setIsFashion(isFashion);
+        product.setIsFashionProduct(isFashion);
         product.setInitialQuantity(initialQuantity);
         product.setRemainingQuantity(initialQuantity);
         product.setMinStockThreshold(minStockThreshold);
@@ -368,9 +369,13 @@ public class ProductController {
         if (body.containsKey("color")) p.setColor(getString(body, "color"));
         if (body.containsKey("supplier")) p.setSupplier(getString(body, "supplier"));
         if (body.containsKey("isFashion")) {
-            p.setIsFashion(body.get("isFashion") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashion"))));
+            Boolean fashVal = body.get("isFashion") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashion")));
+            p.setIsFashion(fashVal);
+            p.setIsFashionProduct(fashVal);
         } else if (body.containsKey("isFashionProduct")) {
-            p.setIsFashion(body.get("isFashionProduct") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashionProduct"))));
+            Boolean fashVal = body.get("isFashionProduct") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashionProduct")));
+            p.setIsFashion(fashVal);
+            p.setIsFashionProduct(fashVal);
         }
         if (body.containsKey("remainingQuantity") && body.get("remainingQuantity") != null) {
             int qty = getInt(body, "remainingQuantity");

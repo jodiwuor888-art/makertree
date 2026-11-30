@@ -794,7 +794,7 @@ function printThermalReceipt(saleResult, saleData, product) {
   </style>
 </head>
 <body>
-  <div class="text-center bold" style="font-size: 15px;">SMART SHOP RETAIL</div>
+  <div class="text-center bold" style="font-size: 15px;">MAMAVELMA SMART SHOP</div>
   <div class="text-center small">General Merchandise &amp; Provisions</div>
   <div class="text-center small">Tel: +254 700 000 000</div>
   
@@ -836,7 +836,7 @@ function printThermalReceipt(saleResult, saleData, product) {
   
   <div class="text-center small" style="margin-top: 8px;">
     Asante kwa kununua nasi!<br>
-    Karibu tena Smart Shop 🛒
+    Karibu tena MamaVelma Smart Shop 🛒
   </div>
 </body>
 </html>`;
@@ -855,7 +855,7 @@ function printThermalReceipt(saleResult, saleData, product) {
       title: `Receipt #${receiptNo}`,
       html: `
         <div class="text-start font-monospace p-3 bg-light rounded border" style="font-size: 12px;">
-          <div class="text-center fw-bold">SMART SHOP RETAIL</div>
+          <div class="text-center fw-bold">MAMAVELMA SMART SHOP</div>
           <div class="text-center small text-muted">${dateStr} ${timeStr} · ${escapeHtml(paymentMethod)}</div>
           <hr class="my-2">
           <div class="fw-bold">${escapeHtml(product.name)}</div>

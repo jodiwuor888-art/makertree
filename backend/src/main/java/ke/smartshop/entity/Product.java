@@ -70,6 +70,9 @@ public class Product {
     @Column(name = "is_fashion", nullable = false)
     private Boolean isFashion = false;
 
+    @Column(name = "is_fashion_product", nullable = false)
+    private Boolean isFashionProduct = false;
+
     @Min(value = 0, message = "Initial quantity must be zero or greater")
     @Column(name = "initial_quantity", nullable = false)
     private Integer initialQuantity;
@@ -161,11 +164,16 @@ public class Product {
         if (this.remainingQuantity == null) {
             this.remainingQuantity = this.initialQuantity;
         }
+        // Keep is_fashion and is_fashion_product in sync
+        if (this.isFashion == null) this.isFashion = false;
+        if (this.isFashionProduct == null) this.isFashionProduct = this.isFashion;
     }
 
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+        // Keep is_fashion and is_fashion_product in sync
+        if (this.isFashionProduct == null) this.isFashionProduct = this.isFashion != null ? this.isFashion : false;
     }
 
     public BigDecimal getTotalRemainingValue() {
@@ -289,7 +297,10 @@ public class Product {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     public Boolean getIsFashion() { return isFashion != null ? isFashion : false; }
-    public void setIsFashion(Boolean isFashion) { this.isFashion = isFashion != null ? isFashion : false; }
+    public void setIsFashion(Boolean isFashion) { this.isFashion = isFashion != null ? isFashion : false; this.isFashionProduct = this.isFashion; }
+
+    public Boolean getIsFashionProduct() { return isFashionProduct != null ? isFashionProduct : false; }
+    public void setIsFashionProduct(Boolean v) { this.isFashionProduct = v != null ? v : false; this.isFashion = this.isFashionProduct; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }

@@ -542,6 +542,10 @@ class ApiService {
       : 5;
 
     const baseUnit = productData.baseUnit || 'Piece';
+    const isFashion = Boolean(productData.isFashion || productData.isFashionProduct);
+    productData.isFashion = isFashion;
+    productData.isFashionProduct = isFashion;
+
     const newProduct = {
       id: 'prod_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       name: productData.name.trim(),
@@ -555,6 +559,12 @@ class ApiService {
       remainingQuantity: numQty,
       minStockThreshold: minThreshold,
       expiryDate: productData.expiryDate || null,
+      isFashion: isFashion,
+      isFashionProduct: isFashion,
+      size: productData.size || null,
+      color: productData.color || null,
+      supplier: productData.supplier || null,
+      buyingPrice: Number(productData.buyingPrice) || 0,
       imageUrl: productData.imageUrl || null,
       imageSource: productData.imageSource || null,
       imageType: productData.imageType || null,
@@ -1045,7 +1055,9 @@ class ApiService {
     const dateFormatted = now.toISOString().split('T')[0].replace(/-/g, '');
     const uniqueReceiptNo = backendSale?.receiptNo || `REC-${dateFormatted}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const isFashion = !!(product.isFashion || product.isFashionProduct || product.size || product.color);
+    const isFashion = (product.isFashion === false && product.isFashionProduct === false) 
+      ? false 
+      : Boolean(product.isFashion || product.isFashionProduct);
     const saleRecord = {
       id: backendSale?.id || ('sale_' + Date.now()),
       receiptNo: uniqueReceiptNo,
@@ -1330,7 +1342,9 @@ class ApiService {
       await this.updateProduct(product.id, { remainingQuantity: newQuantity });
     }
 
-    const isFashion = !!(product.isFashion || product.isFashionProduct || product.size || product.color);
+    const isFashion = (product.isFashion === false && product.isFashionProduct === false) 
+      ? false 
+      : Boolean(product.isFashion || product.isFashionProduct);
     const now = new Date();
     const conditionRecord = {
       id: 'cond_' + Date.now(),
@@ -2017,9 +2031,12 @@ class ApiService {
     const soldOut = products.filter(p => !p.remainingQuantity || p.remainingQuantity === 0);
     const totalStockVal = products.reduce((acc, p) => acc + (p.unitPrice * (p.remainingQuantity || 0)), 0);
 
-    // Fashion metrics
-    const isFashion = (p) => p.isFashion || p.isFashionProduct || p.size || p.color ||
-      ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt'].some(k => (p.category||'').toLowerCase().includes(k));
+    // Fashion metrics - strictly differentiate from general grocery/provisions
+    const isFashion = (p) => {
+      if (p.isFashion === true || p.isFashionProduct === true) return true;
+      if (p.isFashion === false && p.isFashionProduct === false) return false;
+      return ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt'].some(k => (p.category||'').toLowerCase().includes(k));
+    };
     const fashionProducts = products.filter(isFashion);
     const fashionUnits = fashionProducts.reduce((sum, p) => sum + (Number(p.remainingQuantity) || 0), 0);
     const fashionValuation = fashionProducts.reduce((sum, p) => sum + ((Number(p.unitPrice) || 0) * (Number(p.remainingQuantity) || 0)), 0);

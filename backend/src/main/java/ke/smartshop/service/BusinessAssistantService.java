@@ -170,9 +170,13 @@ public class BusinessAssistantService {
                 .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
                 .sum();
 
-        // Fashion & Apparel Segment Metrics
+        // Fashion & Apparel Segment Metrics — strict separation from general grocery / provisions
         List<Product> fashionProducts = allProducts.stream()
-                .filter(p -> Boolean.TRUE.equals(p.getIsFashion()) || p.getSize() != null || p.getColor() != null || isFashionCategory(p.getCategory()))
+                .filter(p -> {
+                    if (Boolean.TRUE.equals(p.getIsFashion()) || Boolean.TRUE.equals(p.getIsFashionProduct())) return true;
+                    if (Boolean.FALSE.equals(p.getIsFashion()) || Boolean.FALSE.equals(p.getIsFashionProduct())) return false;
+                    return isFashionCategory(p.getCategory());
+                })
                 .collect(Collectors.toList());
 
         BigDecimal fashionStockValue = fashionProducts.stream()

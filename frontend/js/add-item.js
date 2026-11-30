@@ -220,6 +220,8 @@ document.addEventListener('DOMContentLoaded', () => {
       initialQuantity,
       minStockThreshold,
       expiryDate,
+      isFashion: false,
+      isFashionProduct: false,
       // Image data
       imageUrl: imgData?.base64 ? '' : (imgData?.url || imageUrl || ''),
       imageSource: imageSource || (imgData?.source || 'MANUAL'),

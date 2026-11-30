@@ -433,7 +433,7 @@ function reprintReceipt(saleId) {
 </head>
 <body>
   ${isVoid ? '<div class="void-stamp">*** VOID / REVERSED TRANSACTION ***</div>' : ''}
-  <div class="center bold" style="font-size:16px;">SMART SHOP RETAIL</div>
+  <div class="center bold" style="font-size:16px;">MAMAVELMA SMART SHOP</div>
   <div class="center" style="font-size:11px;">Kenya Retail POS System</div>
   <div class="center" style="font-size:11px;">Tel: +254 712 345 678</div>
   <div class="line"></div>
@@ -451,7 +451,7 @@ function reprintReceipt(saleId) {
   ${isVoid ? `<div class="line"></div><div style="color:#dc2626;font-size:11px;"><strong>Reversal Reason:</strong> ${sale.reversalReason || 'Cancelled'}</div>` : ''}
   <div class="line"></div>
   <div class="center" style="margin-top:14px; font-size:11px;">
-    ${isVoid ? 'TRANSACTION REVERSED' : 'Asante sana kwa biashara!<br>Karibu tena! 🛒'}
+    ${isVoid ? 'TRANSACTION REVERSED' : 'Asante sana kwa biashara!<br>Karibu tena MamaVelma Smart Shop! 🛒'}
   </div>
 </body>
 </html>`;
