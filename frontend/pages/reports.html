@@ -219,6 +219,10 @@
         <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
           Admin Mode
         </span>
+        <span id="backend-status-badge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1">
+          <span class="spinner-grow spinner-grow-sm" style="width: 0.5rem; height: 0.5rem;" role="status"></span>
+          Checking API...
+        </span>
         <div class="topbar-actions">
           <button class="btn btn-outline-secondary d-flex align-items-center gap-1.5" onclick="exportActiveReportExcel()">
             <i class="bi bi-file-earmark-excel"></i>
@@ -612,38 +616,60 @@
 <script>
 let reportData = { products: [], sales: [], movements: [], metrics: {}, expiry: {} };
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function loadReportData() {
   if (!window.API) return;
-  reportData.products = await window.API.getProducts();
-  reportData.sales = await window.API.getSales();
-  reportData.movements = await window.API.getStockMovements();
-  reportData.metrics = await window.API.getDashboardMetrics();
-  reportData.expiry = await window.API.getExpiryAnalytics();
-  const settings = await window.API.getSettings();
+  try {
+    reportData.products = await window.API.getProducts();
+    reportData.sales = await window.API.getSales();
+    reportData.movements = await window.API.getStockMovements();
+    reportData.metrics = await window.API.getDashboardMetrics();
+    reportData.expiry = await window.API.getExpiryAnalytics();
+    const settings = await window.API.getSettings();
 
-  // Header info
-  document.getElementById('report-shop-name').textContent = settings.shopName;
-  document.getElementById('report-shop-details').textContent = `${settings.location || 'Kenya'} • Tel: ${settings.phone} • Manager: ${settings.ownerName}`;
-  document.getElementById('report-date').textContent = `Generated on: ${formatDate(new Date())}`;
+    // Header info
+    document.getElementById('report-shop-name').textContent = settings.shopName;
+    document.getElementById('report-shop-details').textContent = `${settings.location || 'Kenya'} • Tel: ${settings.phone} • Manager: ${settings.ownerName}`;
+    document.getElementById('report-date').textContent = `Generated on: ${formatDate(new Date())}`;
 
-  // Stat cards
-  document.getElementById('rep-total-val').textContent = formatCurrency(reportData.metrics.totalStockValue, true);
-  document.getElementById('rep-total-units').textContent = `${formatNumber(reportData.metrics.totalRemainingStock)} units`;
+    // Stat cards
+    document.getElementById('rep-total-val').textContent = formatCurrency(reportData.metrics.totalStockValue, true);
+    document.getElementById('rep-total-units').textContent = `${formatNumber(reportData.metrics.totalRemainingStock)} units`;
 
-  const validSales = reportData.sales.filter(s => !s.reversed);
-  const totalSalesRev = validSales.reduce((sum, s) => sum + (Number(s.saleAmount) || 0), 0);
-  document.getElementById('rep-total-sales').textContent = formatCurrency(totalSalesRev, true);
-  document.getElementById('rep-stock-health').textContent = `${reportData.metrics.lowStockItems.length + reportData.metrics.soldOutItems.length} alerts`;
+    const validSales = reportData.sales.filter(s => !s.reversed);
+    const totalSalesRev = validSales.reduce((sum, s) => sum + (Number(s.saleAmount) || 0), 0);
+    document.getElementById('rep-total-sales').textContent = formatCurrency(totalSalesRev, true);
+    document.getElementById('rep-stock-health').textContent = `${reportData.metrics.lowStockItems.length + reportData.metrics.soldOutItems.length} alerts`;
 
-  // Tab 1: Category Breakdown
-  renderCategoryBreakdown();
-  renderTopSellingList();
+    // Tab 1: Category Breakdown
+    renderCategoryBreakdown();
+    renderTopSellingList();
 
-  // Tab 2: Payment Methods & Periodic Sales
-  renderPaymentMethods(validSales);
-  renderPeriodicSales(validSales);
+    // Tab 2: Payment Methods & Periodic Sales
+    renderPaymentMethods(validSales);
+    renderPeriodicSales(validSales);
 
-  // Tab 3: Low Stock Report
+    // Tab 3: Low Stock Report
+    renderLowStockReport();
+
+    // Tab 4: Expiry Risk Report
+    renderExpiryRiskReport();
+
+    // Tab 5: Movement Audit Summary
+    renderMovementSummary();
+  } catch (err) {
+    console.error('Failed to load report data:', err);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadReportData();
+  window.addEventListener('shop:backend-online', async () => {
+    await loadReportData();
+  });
+  window.addEventListener('shop:stock-updated', async () => {
+    await loadReportData();
+  });
+});
   renderLowStockReport();
 
   // Tab 4: Movements Report

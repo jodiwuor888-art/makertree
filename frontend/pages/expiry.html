@@ -219,6 +219,10 @@
         <span id="topbar-role-badge" class="badge bg-success-subtle text-success border border-success-subtle">
           Admin Mode
         </span>
+        <span id="backend-status-badge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1">
+          <span class="spinner-grow spinner-grow-sm" style="width: 0.5rem; height: 0.5rem;" role="status"></span>
+          Checking API...
+        </span>
         <div class="topbar-actions" data-role-require="ADMIN">
           <button class="btn btn-danger d-inline-flex align-items-center gap-1.5" onclick="openConditionWriteoffModal()">
             <i class="bi bi-trash3"></i>
@@ -365,6 +369,12 @@ let currentConditionFilter = 'ALL';
 
 document.addEventListener('DOMContentLoaded', async () => {
   await loadExpiryData();
+  window.addEventListener('shop:backend-online', async () => {
+    await loadExpiryData();
+  });
+  window.addEventListener('shop:stock-updated', async () => {
+    await loadExpiryData();
+  });
 });
 
 function setConditionTypeFilter(type) {

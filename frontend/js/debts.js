@@ -33,6 +33,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Setup search & filter listeners
   setupEventListeners();
 
+  window.addEventListener('shop:backend-online', async () => {
+    await loadAllDebtData();
+  });
+
   // Load initial data
   await loadAllDebtData();
 });
