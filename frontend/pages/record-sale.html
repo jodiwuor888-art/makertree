@@ -199,22 +199,22 @@
     <main class="page-container">
       <div class="form-card-wrapper">
         <div class="form-layout-grid">
-          <!-- 8.1 RECORD SALE FORM -->
+          <!-- 8.1 PRODUCT SELECTION & LINE CONFIGURATION -->
           <div class="app-card">
             <div class="app-card-header">
               <div>
-                <h3 class="app-card-title"><i class="bi bi-cart4 text-emerald"></i> Customer Transaction</h3>
-                <p class="app-card-subtitle">Select item and enter sold quantity</p>
+                <h3 class="app-card-title"><i class="bi bi-cart4 text-emerald"></i> 1. Product Selection &amp; Selling Option</h3>
+                <p class="app-card-subtitle">Choose product, selling quantity option, and set price</p>
               </div>
             </div>
 
             <div class="app-card-body">
-              <form id="record-sale-form" novalidate>
-                <!-- Step 1 & 2: Search and Select Product -->
+              <form id="record-sale-form" novalidate onsubmit="return false;">
+                <!-- Step 1: Search and Select Product -->
                 <div class="form-group-custom">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label-custom mb-0" for="sale-product-select">
-                      1. Select In-Stock Product <span class="text-danger">*</span>
+                      Select In-Stock Product <span class="text-danger">*</span>
                     </label>
                     <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">
                       <i class="bi bi-translate text-emerald me-1"></i> English &amp; Swahili Search
@@ -223,7 +223,7 @@
                   <div class="input-group input-group-sm mb-2">
                     <span class="input-group-text bg-light text-muted"><i class="bi bi-search"></i></span>
                     <input type="text" id="pos-product-search" class="form-control"
-                      placeholder="Type in English or Swahili (e.g. unga, mafuta, soap, milk, rice, bread)...">
+                      placeholder="Search product (e.g. steel wool, bread, unga, milk, groundnuts)...">
                   </div>
                   <select id="sale-product-select" class="form-select form-control-custom fw-bold" required>
                     <option value="">-- Choose an item from stock --</option>
@@ -238,8 +238,8 @@
                     <span class="fw-bold fs-6 text-navy" id="info-avail-stock">0 units</span>
                   </div>
                   <div class="d-flex justify-content-between align-items-center">
-                    <span class="text-muted small fw-bold text-uppercase">Selected Pack Price:</span>
-                    <span class="fw-bold text-success fs-6" id="info-unit-price">KSh 0.00</span>
+                    <span class="text-muted small fw-bold text-uppercase">Base Stock Unit:</span>
+                    <span class="badge bg-secondary-subtle text-secondary" id="info-base-unit">Piece</span>
                   </div>
                 </div>
 
@@ -247,7 +247,7 @@
                 <div class="form-group-custom mb-3" id="sale-unit-wrapper">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label-custom mb-0" for="sale-unit-select">
-                      2. Selling Option / Pack Tier <span class="badge bg-light text-primary border ms-1" style="font-size:0.65rem;"><i class="bi bi-boxes me-1"></i>Pack Pricing</span>
+                      Selling Option / Pack Quantity <span class="badge bg-light text-primary border ms-1" style="font-size:0.65rem;"><i class="bi bi-boxes me-1"></i>Pack Tiers</span>
                     </label>
                     <span class="badge bg-light text-secondary border font-monospace" id="unit-conversion-badge" style="font-size: 0.72rem;">1 pack = 1 unit</span>
                   </div>
@@ -256,11 +256,39 @@
                   </select>
                 </div>
 
-                <!-- Step 3: Enter Quantity Sold -->
-                <div class="form-group-custom">
+                <!-- Custom Option Fields (Shown when Custom Option is selected) -->
+                <div class="p-2.5 bg-light rounded-3 border mb-3 d-none" id="custom-option-card">
+                  <div class="row g-2">
+                    <div class="col-7">
+                      <label class="form-label small fw-bold text-muted mb-1">Custom Pack Name</label>
+                      <input type="text" id="custom-unit-name" class="form-control form-control-sm" placeholder="e.g. 5 Sachets, Big Loaf">
+                    </div>
+                    <div class="col-5">
+                      <label class="form-label small fw-bold text-muted mb-1">Conversion Qty</label>
+                      <input type="number" id="custom-conversion-factor" class="form-control form-control-sm" min="0.01" step="any" value="1" placeholder="e.g. 5">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Step 3: Selling Price (Auto-set, Cashier Editable) -->
+                <div class="form-group-custom mb-3">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label-custom mb-0" for="sale-price-input">
+                      Selling Price (KSh) <span class="text-danger">*</span>
+                    </label>
+                    <span class="text-muted small" style="font-size: 0.72rem;">Auto-populated per option, editable</span>
+                  </div>
+                  <div class="input-group">
+                    <span class="input-group-text bg-light fw-bold text-muted">KSh</span>
+                    <input type="number" id="sale-price-input" class="form-control form-control-custom fw-bold fs-5 text-navy" min="0.01" step="any" required disabled placeholder="0.00">
+                  </div>
+                </div>
+
+                <!-- Step 4: Enter Quantity Sold -->
+                <div class="form-group-custom mb-3">
                   <div class="d-flex justify-content-between align-items-center mb-1">
                     <label class="form-label-custom mb-0" for="sale-qty-input">
-                      3. Quantity Sold <span class="text-danger">*</span>
+                      Quantity of Units / Packs to Sell <span class="text-danger">*</span>
                     </label>
                     <div class="quick-qty-steppers" id="quick-steppers">
                       <button type="button" class="btn-stepper" onclick="setQuickQty(1)">+1</button>
@@ -271,110 +299,120 @@
                     </div>
                   </div>
                   <div class="input-group">
-                    <input type="number" id="sale-qty-input" class="form-control form-control-custom fw-bold fs-4" placeholder="e.g. 4" min="1" step="1" required disabled>
-                    <span class="input-group-text bg-light text-muted">Units</span>
+                    <input type="number" id="sale-qty-input" class="form-control form-control-custom fw-bold fs-4" placeholder="1" min="1" step="1" value="1" required disabled>
+                    <span class="input-group-text bg-light text-muted" id="qty-input-unit-label">Packs</span>
                   </div>
                   <div class="form-feedback-invalid d-none" id="qty-sale-feedback"></div>
                 </div>
 
-                <!-- Step 5: Payment Method -->
-                <div class="form-group-custom">
-                  <label class="form-label-custom" for="sale-payment-method">3. Payment Method</label>
-                  <select id="sale-payment-method" class="form-select form-control-custom">
-                    <option value="Cash">Cash (Ndege/Coins)</option>
-                    <option value="M-Pesa">M-Pesa Mobile Money</option>
-                    <option value="Credit">Store Credit / Book</option>
-                  </select>
+                <!-- Live Line Calculation Preview Box -->
+                <div class="p-3 rounded-3 border mb-3 bg-white" id="line-math-card" style="box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                  <div class="d-flex justify-content-between align-items-center mb-1.5">
+                    <span class="small text-muted">Line Item Amount:</span>
+                    <strong class="text-emerald fs-6" id="line-calc-total">KSh 0.00</strong>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center mb-1.5">
+                    <span class="small text-muted">Stock Deduction:</span>
+                    <span class="badge bg-warning-subtle text-warning-emphasis font-monospace" id="line-calc-deduction">0 pieces</span>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="small text-muted">Remaining Stock After Sale:</span>
+                    <span class="small fw-bold text-navy" id="line-calc-remaining">—</span>
+                  </div>
                 </div>
 
-                <!-- Customer Note -->
-                <div class="form-group-custom">
-                  <label class="form-label-custom" for="sale-note">Customer / Receipt Note (Optional)</label>
-                  <input type="text" id="sale-note" class="form-control form-control-custom" placeholder="e.g. Regular customer, change given">
-                </div>
-
-                <!-- Submit Button -->
-                <div class="form-buttons-row">
-                  <a href="stock.html" class="btn-cancel-secondary">Cancel</a>
-                  <button type="submit" class="btn-submit-primary" id="btn-submit-sale" disabled>
-                    <i class="bi bi-cart-check-fill fs-5"></i>
-                    <span>Record Sale</span>
-                  </button>
-                </div>
+                <!-- Add to Cart Button -->
+                <button type="button" class="btn-submit-primary w-100" id="btn-add-to-cart" disabled style="min-height: 48px;">
+                  <i class="bi bi-cart-plus fs-5"></i>
+                  <span>Add Product to Sale Cart</span>
+                </button>
               </form>
             </div>
           </div>
 
-          <!-- 8.2 LIVE SALE CALCULATION CARD (Prompt Requirement) -->
+          <!-- 8.2 SALE CART & COMPLETE CHECKOUT (Cart, Calculations, Payment, Receipt) -->
           <div>
             <div class="live-calc-card">
-              <div class="calc-header">
-                <span class="calc-title">
-                  <i class="bi bi-receipt-cutoff"></i> Sale Calculation
+              <div class="calc-header d-flex justify-content-between align-items-center">
+                <span class="calc-title d-flex align-items-center gap-2">
+                  <i class="bi bi-receipt-cutoff"></i> Sale Cart
+                  <span class="badge bg-emerald text-white rounded-pill px-2.5 py-0.5" id="cart-item-count" style="font-size: 0.75rem;">0 items</span>
                 </span>
-                <span class="calc-formula-tag">Live Math</span>
+                <button type="button" class="btn btn-sm btn-outline-light py-0.5 px-2" id="btn-clear-cart" style="display:none; font-size: 0.72rem;">
+                  <i class="bi bi-trash me-1"></i> Clear Cart
+                </button>
               </div>
 
-              <div class="small text-white-50 mb-3">
-                Formula: <code>Sale Amount = Unit Price × Quantity Sold</code>
+              <!-- Cart Items List Container -->
+              <div id="cart-items-container" class="my-3" style="min-height: 140px; max-height: 280px; overflow-y: auto;">
+                <div class="text-center py-4 text-white-50" id="cart-empty-placeholder">
+                  <i class="bi bi-cart3 fs-1 d-block mb-2 opacity-50"></i>
+                  <span>Sale cart is currently empty.</span>
+                  <div class="small opacity-75 mt-1">Select products on the left and click "Add Product to Sale Cart".</div>
+                </div>
+                <div id="cart-items-list" class="d-flex flex-column gap-2" style="display: none;"></div>
               </div>
 
+              <!-- Cart Calculations Breakdown -->
               <div class="calc-preview-box">
                 <div class="calc-row">
-                  <span class="calc-label">Selected Item</span>
-                  <span class="calc-value" id="preview-sale-item">—</span>
+                  <span class="calc-label">Total Items in Cart</span>
+                  <span class="calc-value" id="cart-summary-items">0 items</span>
                 </div>
                 <div class="calc-row">
-                  <span class="calc-label">Selling Option</span>
-                  <span class="calc-value text-info" id="preview-sale-option">Base Unit</span>
+                  <span class="calc-label">Total Stock Deductions</span>
+                  <span class="calc-value text-warning" id="cart-summary-deductions">0 base units</span>
                 </div>
                 <div class="calc-row">
-                  <span class="calc-label">Pack Price</span>
-                  <span class="calc-value text-emerald currency-ksh" id="preview-sale-price">KSh 0.00</span>
+                  <span class="calc-label">Cart Subtotal</span>
+                  <span class="calc-value text-white fw-bold" id="cart-summary-subtotal">KSh 0.00</span>
                 </div>
-                <div class="calc-row">
-                  <span class="calc-label">Packs Sold</span>
-                  <span class="calc-value" id="preview-sale-qty">0 units</span>
-                </div>
-                <div class="calc-row">
-                  <span class="calc-label">Stock Deduction</span>
-                  <span class="calc-value text-warning" id="preview-sale-deduction">0 units</span>
+                <div class="calc-row align-items-center">
+                  <span class="calc-label">Authorized Discount (KSh)</span>
+                  <div style="max-width: 130px;">
+                    <input type="number" id="cart-discount-input" class="form-control form-control-sm text-end fw-bold" placeholder="0" min="0" step="any" value="0">
+                  </div>
                 </div>
               </div>
 
-              <!-- Real-time Sale Total -->
-              <div class="calc-total-highlight">
+              <!-- Final Total Highlight -->
+              <div class="calc-total-highlight mb-3">
                 <div>
-                  <span class="calc-total-label">Total Sale Amount</span>
-                  <div class="calc-total-amount currency-ksh" id="preview-sale-amount">KSh 0.00</div>
+                  <span class="calc-total-label">Final Amount Payable</span>
+                  <div class="calc-total-amount currency-ksh" id="cart-final-total">KSh 0.00</div>
                 </div>
                 <div class="fs-1 text-emerald">
-                  <i class="bi bi-cash"></i>
+                  <i class="bi bi-cash-stack"></i>
                 </div>
               </div>
 
-              <!-- Post-Sale Stock Forecast -->
-              <div class="mt-4 pt-3 border-top border-white-10">
-                <div class="small text-uppercase fw-bold text-white-50 mb-2">Projected Stock Impact:</div>
+              <!-- Checkout Options: Payment Method & Notes -->
+              <div class="p-3 bg-white-10 rounded-3 border border-white-10 mb-3">
                 <div class="row g-2">
-                  <div class="col-6">
-                    <div class="p-2 bg-white-10 rounded border border-white-10 text-center">
-                      <div class="small text-white-50">Remaining Qty</div>
-                      <div class="fw-bold fs-6 text-white" id="preview-remaining-qty">—</div>
-                    </div>
+                  <div class="col-md-6">
+                    <label class="small text-white-50 fw-bold mb-1">Payment Method</label>
+                    <select id="cart-payment-method" class="form-select form-select-sm bg-dark text-white border-secondary">
+                      <option value="CASH">Cash (Ndege / Coins)</option>
+                      <option value="M-PESA">M-Pesa Mobile Money</option>
+                      <option value="STORE_CREDIT">Store Credit / Book</option>
+                      <option value="CARD">Debit / Credit Card</option>
+                    </select>
                   </div>
-                  <div class="col-6">
-                    <div class="p-2 bg-white-10 rounded border border-white-10 text-center">
-                      <div class="small text-white-50">Remaining Value</div>
-                      <div class="fw-bold fs-6 text-white currency-ksh" id="preview-remaining-val">—</div>
-                    </div>
+                  <div class="col-md-6">
+                    <label class="small text-white-50 fw-bold mb-1">Receipt Note (Optional)</label>
+                    <input type="text" id="cart-notes-input" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="e.g. Regular customer">
                   </div>
                 </div>
               </div>
+
+              <!-- Complete Checkout Button -->
+              <button type="button" class="btn btn-success w-100 fw-bold py-3 fs-5 shadow" id="btn-complete-checkout" disabled style="background-color: var(--emerald-green); border-color: var(--emerald-green); border-radius: 12px;">
+                <i class="bi bi-check2-circle me-1.5"></i> Complete Sale &amp; Print Receipt
+              </button>
 
               <p class="small text-white-50 mt-3 mb-0">
                 <i class="bi bi-shield-check text-emerald me-1"></i>
-                The system prevents entering quantities exceeding available store stock.
+                Transactional execution guarantees all inventory deductions and receipt generation happen atomically.
               </p>
             </div>
           </div>

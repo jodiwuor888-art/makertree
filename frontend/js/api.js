@@ -973,6 +973,96 @@ class ApiService {
   }
 
   /**
+   * Complete multi-item or single-item POS Cart Checkout
+   * Deducts inventory transactionally and records individual sale line items
+   */
+  async checkoutCart(cartData) {
+    if (!cartData || !Array.isArray(cartData.items) || cartData.items.length === 0) {
+      throw new Error('Sale cart is empty. Please add products before checkout.');
+    }
+
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/sales/checkout`, {
+          method: 'POST',
+          headers: this._authHeaders(),
+          body: JSON.stringify({
+            items: cartData.items.map(it => ({
+              productId: Number(it.productId),
+              quantitySold: Number(it.quantitySold),
+              unitPrice: Number(it.unitPrice),
+              unitName: it.unitName,
+              conversionFactor: Number(it.conversionFactor) || 1.0
+            })),
+            paymentMethod: cartData.paymentMethod || 'CASH',
+            discount: Number(cartData.discount) || 0,
+            notes: cartData.notes || ''
+          })
+        });
+
+        if (res.ok) {
+          const checkoutResult = await res.json();
+          // Update cached local products stock
+          if (Array.isArray(checkoutResult.sales)) {
+            const localProducts = this._getLocal('smart_duka_products_v2') || [];
+            checkoutResult.sales.forEach(s => {
+              const p = localProducts.find(lp => String(lp.id) === String(s.productId));
+              if (p) {
+                p.remainingQuantity = Math.max(0, (p.remainingQuantity || 0) - (s.baseUnitsDeducted || s.quantitySold));
+              }
+            });
+            this._setLocal('smart_duka_products_v2', localProducts);
+          }
+          await this.getProducts();
+          return checkoutResult;
+        } else {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'Checkout failed on backend');
+        }
+      } catch (e) {
+        if (!e.message.includes('fetch')) throw e;
+        console.warn('Backend checkout error, falling back locally:', e);
+      }
+    }
+
+    // Offline / Local storage fallback
+    const recordedSales = [];
+    let subtotal = 0;
+    let totalDeductions = 0;
+    const baseReceipt = `REC-${Date.now().toString().slice(-6)}`;
+
+    for (let i = 0; i < cartData.items.length; i++) {
+      const it = cartData.items[i];
+      const saleRec = await this.recordSale({
+        productId: it.productId,
+        quantitySold: it.quantitySold,
+        unitPrice: it.unitPrice,
+        unitName: it.unitName,
+        conversionFactor: it.conversionFactor,
+        paymentMethod: cartData.paymentMethod,
+        customerNote: cartData.notes
+      });
+      recordedSales.push(saleRec);
+      totalDeductions += saleRec.baseUnitsDeducted || it.quantitySold;
+      subtotal += saleRec.saleAmount || (it.unitPrice * it.quantitySold);
+    }
+
+    const discount = Number(cartData.discount) || 0;
+    return {
+      receiptNo: baseReceipt,
+      cartSubtotal: subtotal,
+      discount: discount,
+      totalAmount: Math.max(0, subtotal - discount),
+      totalPiecesDeducted: totalDeductions,
+      paymentMethod: cartData.paymentMethod || 'CASH',
+      itemCount: recordedSales.length,
+      cashier: this.getCurrentUser()?.fullName || this.getCurrentUser()?.username || 'Cashier',
+      createdAt: new Date().toISOString(),
+      sales: recordedSales
+    };
+  }
+
+  /**
    * Reverse / Cancel Sale (Admin Only)
    * Restores correct stock balance & records reversal in audit movement history
    */

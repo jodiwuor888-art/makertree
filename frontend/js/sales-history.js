@@ -381,51 +381,87 @@ function reprintReceipt(saleId) {
   if (!sale) return;
 
   const isVoid = sale.reversed;
-  const receiptWindow = window.open('', '_blank', 'width=380,height=580');
-  receiptWindow.document.write(`
-    <html>
-      <head>
-        <title>Receipt ${sale.receiptNo || sale.id}</title>
-        <style>
-          body { font-family: monospace; font-size: 12px; margin: 20px; line-height: 1.4; }
-          .center { text-align: center; }
-          .bold { font-weight: bold; }
-          .line { border-bottom: 1px dashed #000; margin: 8px 0; }
-          .flex { display: flex; justify-content: space-between; }
-          .void-stamp { color: #dc2626; font-size: 16px; font-weight: bold; border: 2px dashed #dc2626; padding: 4px; text-align: center; margin: 10px 0; }
-        </style>
-      </head>
-      <body>
-        ${isVoid ? '<div class="void-stamp">*** VOID / REVERSED TRANSACTION ***</div>' : ''}
-        <div class="center bold" style="font-size: 15px;">SMART SHOP RETAIL</div>
-        <div class="center">Kenya Retail POS System</div>
-        <div class="center">Tel: +254 712 345 678</div>
-        <div class="line"></div>
-        <div class="flex"><span>Receipt #:</span><span class="bold">${sale.receiptNo || sale.id}</span></div>
-        <div class="flex"><span>Date/Time:</span><span>${sale.date} ${sale.time}</span></div>
-        <div class="flex"><span>Cashier:</span><span>${sale.cashier || 'Cashier'}</span></div>
-        <div class="flex"><span>Payment:</span><span>${sale.paymentMethod || 'Cash'}</span></div>
-        <div class="line"></div>
-        <div class="bold">${sale.productName}</div>
-        ${sale.size || sale.color ? `<div style="font-size: 11px; color: #555;">[Apparel${sale.size ? ' • Size ' + sale.size : ''}${sale.color ? ' • ' + sale.color : ''}]</div>` : ''}
+
+  /* Group all sales sharing the same receipt prefix (multi-item cart) */
+  const baseReceiptNo = (sale.receiptNo || String(sale.id || '')).replace(/-\d+$/, '');
+  const receiptSales = allSales.filter(s => {
+    const sBase = (s.receiptNo || String(s.id || '')).replace(/-\d+$/, '');
+    return sBase === baseReceiptNo;
+  });
+  const cartSales = receiptSales.length > 1 ? receiptSales : [sale];
+  const displayReceiptNo = sale.receiptNo || String(sale.id || '').slice(-8).toUpperCase();
+
+  const cartTotal = cartSales.reduce((sum, s) => sum + (Number(s.saleAmount) || Number(s.totalAmount) || 0), 0);
+
+  const lineItems = cartSales.map(s => {
+    const unitLabel = s.unitName ? ` <span style="color:#555;font-size:11px;">[${s.unitName}]</span>` : '';
+    const deductNote = (s.baseUnitsDeducted && Number(s.baseUnitsDeducted) > 1)
+      ? `<div style="font-size:11px;color:#777;">${s.baseUnitsDeducted} ${s.baseUnit || 'units'} deducted</div>` : '';
+    return `
+      <div style="margin-bottom:6px;">
+        <div class="bold">${s.productName || ''}${unitLabel}</div>
+        ${s.size || s.color ? `<div style="font-size:11px;color:#555;">[Apparel${s.size ? ' · Size ' + s.size : ''}${s.color ? ' · ' + s.color : ''}]</div>` : ''}
+        ${deductNote}
         <div class="flex">
-          <span>${sale.quantitySold} x ${formatCurrency(sale.unitPrice, false)}</span>
-          <span class="bold">${formatCurrency(sale.saleAmount, true)}</span>
+          <span>${s.quantitySold} × ${formatCurrency(s.unitPrice, false)}</span>
+          <span class="bold">${formatCurrency(s.saleAmount || s.totalAmount, true)}</span>
         </div>
-        <div class="line"></div>
-        <div class="flex bold" style="font-size: 14px;">
-          <span>TOTAL:</span>
-          <span>${formatCurrency(sale.saleAmount, true)}</span>
-        </div>
-        ${isVoid ? `<div class="line"></div><div class="small" style="color: #dc2626;"><strong>Reversal Reason:</strong> ${sale.reversalReason || 'Cancelled'}</div>` : ''}
-        <div class="line"></div>
-        <div class="center" style="margin-top: 15px;">
-          ${isVoid ? 'TRANSACTION REVERSED' : 'Asante sana kwa biashara!<br>Karibu tena!'}
-        </div>
-      </body>
-    </html>
-  `);
-  receiptWindow.document.close();
-  receiptWindow.focus();
-  setTimeout(() => { receiptWindow.print(); }, 250);
+      </div>`;
+  }).join('');
+
+  const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Receipt ${displayReceiptNo}</title>
+  <style>
+    body { font-family: 'Courier New', monospace; font-size: 12px; margin: 0; padding: 16px; line-height: 1.5; color: #111; max-width: 320px; }
+    .center { text-align: center; }
+    .bold   { font-weight: bold; }
+    .flex   { display: flex; justify-content: space-between; }
+    .line   { border-bottom: 1px dashed #555; margin: 8px 0; }
+    .total-row { font-size: 14px; font-weight: bold; border-top: 2px solid #111; padding-top: 6px; margin-top: 6px; }
+    .void-stamp { color: #dc2626; font-size: 14px; font-weight: bold; border: 2px dashed #dc2626; padding: 4px; text-align: center; margin: 8px 0; }
+    @media print { body { margin: 0; padding: 8px; } }
+  </style>
+</head>
+<body>
+  ${isVoid ? '<div class="void-stamp">*** VOID / REVERSED TRANSACTION ***</div>' : ''}
+  <div class="center bold" style="font-size:16px;">SMART SHOP RETAIL</div>
+  <div class="center" style="font-size:11px;">Kenya Retail POS System</div>
+  <div class="center" style="font-size:11px;">Tel: +254 712 345 678</div>
+  <div class="line"></div>
+  <div class="flex"><span>Receipt #:</span><span class="bold">${displayReceiptNo}</span></div>
+  <div class="flex"><span>Date/Time:</span><span>${sale.date || ''} ${sale.time || ''}</span></div>
+  <div class="flex"><span>Cashier:</span><span>${sale.cashier || 'Cashier'}</span></div>
+  <div class="flex"><span>Payment:</span><span>${sale.paymentMethod || 'Cash'}</span></div>
+  <div class="line"></div>
+  ${lineItems}
+  <div class="line"></div>
+  <div class="flex total-row">
+    <span>TOTAL PAID:</span>
+    <span>${formatCurrency(cartTotal, true)}</span>
+  </div>
+  ${isVoid ? `<div class="line"></div><div style="color:#dc2626;font-size:11px;"><strong>Reversal Reason:</strong> ${sale.reversalReason || 'Cancelled'}</div>` : ''}
+  <div class="line"></div>
+  <div class="center" style="margin-top:14px; font-size:11px;">
+    ${isVoid ? 'TRANSACTION REVERSED' : 'Asante sana kwa biashara!<br>Karibu tena! 🛒'}
+  </div>
+</body>
+</html>`;
+
+  const receiptWindow = window.open('', '_blank', 'width=400,height=620,scrollbars=yes');
+  if (receiptWindow) {
+    receiptWindow.document.write(html);
+    receiptWindow.document.close();
+    receiptWindow.focus();
+    setTimeout(() => receiptWindow.print(), 300);
+  } else {
+    Swal.fire({
+      title: `Receipt #${displayReceiptNo}`,
+      html: `<div class="text-start font-monospace p-2 bg-light rounded border small">${cartSales.map(s => `${s.productName}: ${s.quantitySold}× = ${formatCurrency(s.saleAmount, true)}`).join('<br>')}<hr><strong>TOTAL: ${formatCurrency(cartTotal, true)}</strong></div>`,
+      confirmButtonText: 'Print',
+      confirmButtonColor: '#10B981'
+    }).then(() => window.print());
+  }
 }

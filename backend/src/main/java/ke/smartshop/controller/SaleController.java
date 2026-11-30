@@ -5,6 +5,7 @@ import ke.smartshop.repository.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -65,9 +66,14 @@ public class SaleController {
         return ResponseEntity.ok(Map.of("todayTotal", total != null ? total : BigDecimal.ZERO));
     }
 
-    // ---- POST record a sale ----
+    // ---- POST record a sale (Single item or multi-item cart) ----
     @PostMapping
+    @Transactional
     public ResponseEntity<?> recordSale(@RequestBody Map<String, Object> body, Authentication auth) {
+        if (body.containsKey("items") && body.get("items") instanceof List<?> list && !list.isEmpty()) {
+            return processCartCheckout(body, list, auth);
+        }
+
         Long productId = getLong(body, "productId");
         if (productId == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Valid productId is required"));
@@ -174,9 +180,164 @@ public class SaleController {
         return ResponseEntity.ok(toMap(saved));
     }
 
+    // ---- POST batch checkout (Cart sale with multi-item transactional execution) ----
+    @PostMapping("/checkout")
+    @Transactional
+    public ResponseEntity<?> checkout(@RequestBody Map<String, Object> body, Authentication auth) {
+        List<?> items = (List<?>) body.get("items");
+        if (items == null || items.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "At least one item is required in the sale"));
+        }
+        return processCartCheckout(body, items, auth);
+    }
+
+    private ResponseEntity<?> processCartCheckout(Map<String, Object> body, List<?> rawItems, Authentication auth) {
+        String rawPayment = (String) body.getOrDefault("paymentMethod", "CASH");
+        String paymentMethod = (rawPayment != null && !rawPayment.isBlank()) ? rawPayment.trim().toUpperCase() : "CASH";
+        if (paymentMethod.length() > 30) paymentMethod = paymentMethod.substring(0, 30);
+
+        String notes = (String) body.get("notes");
+        if (notes != null && notes.length() > 500) notes = notes.substring(0, 500);
+
+        BigDecimal discount = BigDecimal.ZERO;
+        if (body.get("discount") instanceof Number n) {
+            discount = BigDecimal.valueOf(n.doubleValue());
+        } else if (body.get("discount") instanceof String s && !s.isBlank()) {
+            try { discount = new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        }
+
+        // Phase 1: Pre-validation of all items in cart before modifying any records
+        for (Object itemObj : rawItems) {
+            if (!(itemObj instanceof Map<?, ?> item)) continue;
+            Long productId = getLongFromMap(item, "productId");
+            if (productId == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Each cart item must have a valid productId"));
+            }
+
+            int qty = getIntFromMap(item, "quantitySold");
+            if (qty <= 0) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Quantity sold must be greater than zero"));
+            }
+
+            Product product = productRepository.findById(productId).orElse(null);
+            if (product == null) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Product ID " + productId + " not found"));
+            }
+
+            if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+                return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+            }
+
+            double factor = getDoubleFromMap(item, "conversionFactor", 1.0);
+            if (factor <= 0) factor = 1.0;
+            int baseUnitsToDeduct = (int) Math.round(qty * factor);
+            if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
+
+            String unitName = (String) item.get("unitName");
+            if (unitName == null || unitName.isBlank()) unitName = product.getBaseUnit();
+
+            if (product.getRemainingQuantity() < baseUnitsToDeduct) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Insufficient stock for " + product.getName() + ": selling " + qty + " " + unitName +
+                             " requires " + baseUnitsToDeduct + " " + product.getBaseUnit() + "(s), but only " +
+                             product.getRemainingQuantity() + " available in stock."
+                ));
+            }
+        }
+
+        // Phase 2: Atomically deduct inventory, record sales, and log audit movements
+        User cashier = auth != null ? userRepository.findByUsername(auth.getName()).orElse(null) : null;
+        String baseReceiptNo = generateReceiptNo();
+        List<Sale> savedSales = new ArrayList<>();
+        BigDecimal cartTotal = BigDecimal.ZERO;
+        int totalBaseUnitsDeducted = 0;
+
+        for (int i = 0; i < rawItems.size(); i++) {
+            Object itemObj = rawItems.get(i);
+            if (!(itemObj instanceof Map<?, ?> item)) continue;
+
+            Long productId = getLongFromMap(item, "productId");
+            int qty = getIntFromMap(item, "quantitySold");
+            Product product = productRepository.findById(productId).get();
+
+            double factor = getDoubleFromMap(item, "conversionFactor", 1.0);
+            if (factor <= 0) factor = 1.0;
+            int baseUnitsToDeduct = (int) Math.round(qty * factor);
+            if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
+
+            String unitName = (String) item.get("unitName");
+            if (unitName == null || unitName.isBlank()) unitName = product.getBaseUnit();
+
+            BigDecimal price = getBigDecimalFromMap(item, "unitPrice", product.getUnitPrice());
+            BigDecimal lineTotal = price.multiply(BigDecimal.valueOf(qty));
+            cartTotal = cartTotal.add(lineTotal);
+            totalBaseUnitsDeducted += baseUnitsToDeduct;
+
+            Tenant tenant = tenantResolver.getCallerTenant(auth).orElse(product.getTenant());
+
+            // Deduct stock
+            int prevQty = product.getRemainingQuantity();
+            product.setRemainingQuantity(prevQty - baseUnitsToDeduct);
+            productRepository.save(product);
+
+            // Generate unique receipt number for line item (shared receipt prefix)
+            String itemReceiptNo = rawItems.size() == 1 ? baseReceiptNo : baseReceiptNo + "-" + (i + 1);
+
+            Sale sale = Sale.builder()
+                    .receiptNo(itemReceiptNo)
+                    .product(product)
+                    .quantitySold(qty)
+                    .unitPrice(price)
+                    .totalAmount(lineTotal)
+                    .unitName(unitName)
+                    .conversionFactor(factor)
+                    .baseUnitsDeducted(baseUnitsToDeduct)
+                    .paymentMethod(paymentMethod)
+                    .cashier(cashier)
+                    .isReversed(false)
+                    .notes(notes)
+                    .build();
+            sale.setTenant(tenant);
+            Sale saved = saleRepository.save(sale);
+            savedSales.add(saved);
+
+            // Record movement
+            StockMovement movement = StockMovement.builder()
+                    .product(product)
+                    .movementType(StockMovement.MovementType.SALE)
+                    .quantityChange(-baseUnitsToDeduct)
+                    .previousQty(prevQty)
+                    .newQty(product.getRemainingQuantity())
+                    .referenceId(saved.getId())
+                    .reason("Sale — Receipt: " + itemReceiptNo + " [" + qty + " " + unitName + " = " + baseUnitsToDeduct + " " + product.getBaseUnit() + "]")
+                    .performedBy(cashier)
+                    .build();
+            movement.setTenant(tenant);
+            movementRepository.save(movement);
+        }
+
+        BigDecimal finalPayable = cartTotal.subtract(discount);
+        if (finalPayable.compareTo(BigDecimal.ZERO) < 0) finalPayable = BigDecimal.ZERO;
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("receiptNo", baseReceiptNo);
+        response.put("cartSubtotal", cartTotal);
+        response.put("discount", discount);
+        response.put("totalAmount", finalPayable);
+        response.put("totalPiecesDeducted", totalBaseUnitsDeducted);
+        response.put("paymentMethod", paymentMethod);
+        response.put("itemCount", savedSales.size());
+        response.put("cashier", cashier != null ? cashier.getFullName() : "Cashier");
+        response.put("createdAt", java.time.LocalDateTime.now().toString());
+        response.put("sales", savedSales.stream().map(this::toMap).collect(Collectors.toList()));
+
+        return ResponseEntity.ok(response);
+    }
+
     // ---- POST reverse a sale (Admin only) ----
     @PostMapping("/{id}/reverse")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public ResponseEntity<?> reverseSale(
             @PathVariable Long id,
             @RequestBody Map<String, String> body,
@@ -279,5 +440,41 @@ public class SaleController {
         Object v = m.get(key);
         if (v instanceof Number n) return n.intValue();
         return 0;
+    }
+
+    private Long getLongFromMap(Map<?, ?> m, String key) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.longValue();
+        if (v instanceof String s) {
+            try { return Long.parseLong(s.trim()); } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private int getIntFromMap(Map<?, ?> m, String key) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.intValue();
+        if (v instanceof String s) {
+            try { return Integer.parseInt(s.trim()); } catch (Exception ignored) {}
+        }
+        return 0;
+    }
+
+    private double getDoubleFromMap(Map<?, ?> m, String key, double def) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.doubleValue();
+        if (v instanceof String s) {
+            try { return Double.parseDouble(s.trim()); } catch (Exception ignored) {}
+        }
+        return def;
+    }
+
+    private BigDecimal getBigDecimalFromMap(Map<?, ?> m, String key, BigDecimal def) {
+        Object v = m.get(key);
+        if (v instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
+        if (v instanceof String s && !s.isBlank()) {
+            try { return new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        }
+        return def;
     }
 }
