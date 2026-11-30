@@ -1055,9 +1055,11 @@ class ApiService {
     const dateFormatted = now.toISOString().split('T')[0].replace(/-/g, '');
     const uniqueReceiptNo = backendSale?.receiptNo || `REC-${dateFormatted}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const isFashion = (product.isFashion === false && product.isFashionProduct === false) 
-      ? false 
-      : Boolean(product.isFashion || product.isFashionProduct);
+    const isFashion = saleData.isFashion !== undefined 
+      ? Boolean(saleData.isFashion)
+      : ((product.isFashion === false && product.isFashionProduct === false) 
+          ? false 
+          : Boolean(product.isFashion || product.isFashionProduct));
     const saleRecord = {
       id: backendSale?.id || ('sale_' + Date.now()),
       receiptNo: uniqueReceiptNo,
@@ -1342,9 +1344,11 @@ class ApiService {
       await this.updateProduct(product.id, { remainingQuantity: newQuantity });
     }
 
-    const isFashion = (product.isFashion === false && product.isFashionProduct === false) 
-      ? false 
-      : Boolean(product.isFashion || product.isFashionProduct);
+    const isFashion = saleData.isFashion !== undefined 
+      ? Boolean(saleData.isFashion)
+      : ((product.isFashion === false && product.isFashionProduct === false) 
+          ? false 
+          : Boolean(product.isFashion || product.isFashionProduct));
     const now = new Date();
     const conditionRecord = {
       id: 'cond_' + Date.now(),

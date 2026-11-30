@@ -108,6 +108,29 @@ async function checkApiStatus() {
 }
 
 /* =========================================================================
+   DEPARTMENT SEPARATION (PRODUCTS vs CLOTHES & FASHION)
+   ========================================================================= */
+let currentPosDepartment = 'ALL'; // 'ALL' | 'PRODUCTS' | 'FASHION'
+
+function isProductFashion(p) {
+  if (!p) return false;
+  if (p.isFashion === false && p.isFashionProduct === false) return false;
+  if (p.isFashion === true || p.isFashionProduct === true) return true;
+  const cat = (p.category || '').toLowerCase();
+  const keywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
+  return keywords.some(k => cat.includes(k));
+}
+
+window.setPosDepartment = function(dept) {
+  currentPosDepartment = dept;
+  document.getElementById('btn-dep-all')?.classList.toggle('active', dept === 'ALL');
+  document.getElementById('btn-dep-products')?.classList.toggle('active', dept === 'PRODUCTS');
+  document.getElementById('btn-dep-fashion')?.classList.toggle('active', dept === 'FASHION');
+  const searchVal = document.getElementById('pos-product-search')?.value || '';
+  renderProductDropdown(searchVal);
+};
+
+/* =========================================================================
    PRODUCT LOADING & SEARCH
    ========================================================================= */
 async function loadSaleProducts() {
@@ -133,9 +156,17 @@ function renderProductDropdown(filterTerm) {
   const term = (filterTerm || '').toLowerCase().trim();
   let filtered = availableProducts;
 
+  // 1. Filter by Department (Strictly separate Products from Clothes & Fashion)
+  if (currentPosDepartment === 'PRODUCTS') {
+    filtered = filtered.filter(p => !isProductFashion(p));
+  } else if (currentPosDepartment === 'FASHION') {
+    filtered = filtered.filter(p => isProductFashion(p));
+  }
+
+  // 2. Filter by search term
   if (term) {
-    filtered = availableProducts.filter(p => {
-      const haystack = [p.name, p.category, p.subcategory, p.brand, p.description]
+    filtered = filtered.filter(p => {
+      const haystack = [p.name, p.category, p.subcategory, p.brand, p.description, p.size, p.color]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -146,27 +177,49 @@ function renderProductDropdown(filterTerm) {
   }
 
   if (availableProducts.length === 0) {
-    select.innerHTML = '<option value="">No products in stock — please restock first.</option>';
+    select.innerHTML = '<option value="">No inventory in stock — please restock first.</option>';
     onProductSelected(null);
     return;
   }
 
   if (filtered.length === 0) {
-    select.innerHTML = `<option value="">No match for "${escapeHtml(filterTerm)}" — try another term</option>`;
+    const deptName = currentPosDepartment === 'PRODUCTS' ? 'Shop Products' : currentPosDepartment === 'FASHION' ? 'Clothes & Fashion' : 'Stock';
+    select.innerHTML = `<option value="">No match in ${deptName} for "${escapeHtml(filterTerm)}"</option>`;
     onProductSelected(null);
     return;
   }
 
-  select.innerHTML =
-    `<option value="">-- Choose an item from stock (${filtered.length} available) --</option>` +
-    filtered.map(p => {
-      const isFashion = p.isFashion || p.isFashionProduct || p.size || p.color;
-      const tag = isFashion
-        ? ` [${[p.size && 'Size ' + p.size, p.color].filter(Boolean).join(' · ')}]`
-        : '';
-      const baseUnit = p.baseUnit || 'Piece';
-      return `<option value="${p.id}">${escapeHtml(p.name)}${tag} — ${p.remainingQuantity} ${baseUnit}s @ KSh ${Number(p.unitPrice).toFixed(2)}</option>`;
-    }).join('');
+  const renderOption = (p) => {
+    const isFashion = isProductFashion(p);
+    const tag = isFashion
+      ? ` [${[p.size && 'Size ' + p.size, p.color].filter(Boolean).join(' · ')}]`
+      : '';
+    const baseUnit = p.baseUnit || 'Piece';
+    return `<option value="${p.id}">${escapeHtml(p.name)}${tag} — ${p.remainingQuantity} ${baseUnit}s @ KSh ${Number(p.unitPrice).toFixed(2)}</option>`;
+  };
+
+  if (currentPosDepartment === 'ALL') {
+    const regularProds = filtered.filter(p => !isProductFashion(p));
+    const fashionProds = filtered.filter(p => isProductFashion(p));
+    let html = `<option value="">-- Choose an item (${filtered.length} available) --</option>`;
+    if (regularProds.length > 0) {
+      html += `<optgroup label="📦 Shop Products & Groceries (${regularProds.length})">` +
+        regularProds.map(renderOption).join('') + `</optgroup>`;
+    }
+    if (fashionProds.length > 0) {
+      html += `<optgroup label="👗 Clothes & Fashion Items (${fashionProds.length})">` +
+        fashionProds.map(renderOption).join('') + `</optgroup>`;
+    }
+    select.innerHTML = html;
+  } else if (currentPosDepartment === 'PRODUCTS') {
+    select.innerHTML = `<option value="">-- Choose a Shop Product (${filtered.length} available) --</option>` +
+      `<optgroup label="📦 Shop Products & Groceries">` +
+      filtered.map(renderOption).join('') + `</optgroup>`;
+  } else {
+    select.innerHTML = `<option value="">-- Choose Clothes or Fashion Item (${filtered.length} available) --</option>` +
+      `<optgroup label="👗 Clothes & Fashion Items">` +
+      filtered.map(renderOption).join('') + `</optgroup>`;
+  }
 
   // If search matches exactly one item, auto-select it
   if (filtered.length === 1 && term.length >= 2) {
@@ -183,10 +236,26 @@ function generateSellingOptions(product) {
   const basePrice = Number(product.unitPrice) || 0;
   const stock = Number(product.remainingQuantity) || 0;
   const nameDesc = `${product.name} ${product.description || ''}`.toLowerCase();
+  const isFashion = isProductFashion(product);
 
   const options = [];
 
-  // Option 1: Standard Base Unit
+  // If this is a Clothes & Fashion item:
+  // Clothes are distinct apparel items sold by piece/pair with their size and color
+  if (isFashion) {
+    const variantTag = [product.size && `Size: ${product.size}`, product.color && `Color: ${product.color}`].filter(Boolean).join(' · ');
+    options.push({
+      id: 'base_unit',
+      unitName: `1 ${baseUnit}${variantTag ? ` (${variantTag})` : ''}`,
+      conversionFactor: 1,
+      price: basePrice,
+      isCustom: false,
+      badge: 'Individual Piece'
+    });
+    return options; // Fashion items do not use grocery multi-pack pricing
+  }
+
+  // Option 1: Standard Base Unit for Shop Products
   options.push({
     id: 'base_unit',
     unitName: `1 ${baseUnit}`,
@@ -317,11 +386,49 @@ function onProductSelected(productId) {
   const stock = Number(selectedProduct.remainingQuantity) || 0;
   const basePrice = Number(selectedProduct.unitPrice) || 0;
 
-  // Show quick info box
+  // Show quick info box with clear product vs fashion differentiation
   if (infoBox) {
     infoBox.classList.remove('d-none');
+    const isFashion = isProductFashion(selectedProduct);
+    const typeBadge = document.getElementById('info-product-type-badge');
+    const catBadge = document.getElementById('info-product-category');
+    const detailEl = document.getElementById('info-fashion-details');
     const availEl = document.getElementById('info-avail-stock');
     const priceEl = document.getElementById('info-unit-price');
+
+    if (typeBadge) {
+      if (isFashion) {
+        typeBadge.className = 'badge bg-info-subtle text-info border border-info-subtle px-2 py-1';
+        typeBadge.innerHTML = '<i class="bi bi-tag-fill me-1"></i> Clothes &amp; Fashion';
+      } else {
+        typeBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-1';
+        typeBadge.innerHTML = '<i class="bi bi-box-seam me-1"></i> Shop Product';
+      }
+    }
+
+    if (catBadge) {
+      catBadge.textContent = selectedProduct.category || (isFashion ? 'Fashion' : 'Groceries');
+    }
+
+    if (detailEl) {
+      detailEl.classList.remove('d-none');
+      if (isFashion) {
+        detailEl.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-palette text-info me-1"></i>Color: <strong>${escapeHtml(selectedProduct.color || 'Standard')}</strong></span>
+            <span><i class="bi bi-rulers text-info me-1"></i>Size: <strong>${escapeHtml(selectedProduct.size || 'Standard')}</strong></span>
+            ${selectedProduct.brand ? `<span><i class="bi bi-bookmark text-info me-1"></i>Brand: <strong>${escapeHtml(selectedProduct.brand)}</strong></span>` : ''}
+          </div>`;
+      } else {
+        detailEl.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-box text-success me-1"></i>Packaging: <strong>${escapeHtml(selectedProduct.packagingType || 'Retail Unit')}</strong></span>
+            <span><i class="bi bi-layers text-success me-1"></i>Base Unit: <strong>${escapeHtml(baseUnit)}</strong></span>
+            ${selectedProduct.brand ? `<span>Brand: <strong>${escapeHtml(selectedProduct.brand)}</strong></span>` : ''}
+          </div>`;
+      }
+    }
+
     if (availEl) availEl.textContent = `${stock} ${baseUnit}${stock !== 1 ? 's' : ''}`;
     if (priceEl) priceEl.textContent = `KSh ${basePrice.toFixed(2)} per ${baseUnit}`;
   }
@@ -651,6 +758,7 @@ async function handleSaleSubmit(e) {
     didOpen: () => Swal.showLoading()
   });
 
+  const isFashion = isProductFashion(selectedProduct);
   const salePayload = {
     productId: selectedProduct.id,
     quantitySold: qtySold,
@@ -659,7 +767,11 @@ async function handleSaleSubmit(e) {
     conversionFactor: conversionFactor,
     baseUnitsDeducted: piecesToDeduct,
     paymentMethod: paymentMethod,
-    customerNote: customerNote
+    customerNote: customerNote,
+    isFashion: isFashion,
+    isFashionProduct: isFashion,
+    size: selectedProduct.size || '',
+    color: selectedProduct.color || ''
   };
 
   try {

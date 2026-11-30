@@ -259,7 +259,7 @@ public class StockController {
 
         Product p = m.getProduct();
         if (p != null) {
-            boolean isFash = Boolean.TRUE.equals(p.getIsFashion());
+            boolean isFash = Boolean.TRUE.equals(p.getIsFashion()) || Boolean.TRUE.equals(p.getIsFashionProduct());
             map.put("isFashion", isFash);
             map.put("isFashionProduct", isFash);
             map.put("size", p.getSize());

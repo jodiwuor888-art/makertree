@@ -855,8 +855,9 @@ function renderExpiryReport() {
 }
 
 function isFashionItem(p) {
+  if (!p) return false;
+  if (p.isFashion === false && p.isFashionProduct === false) return false;
   if (p.isFashion === true || p.isFashionProduct === true) return true;
-  if (p.size || p.color) return true;
   const cat = (p.category || '').toLowerCase();
   const keywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
   return keywords.some(k => cat.includes(k));

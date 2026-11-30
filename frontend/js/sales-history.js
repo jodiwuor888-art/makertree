@@ -18,8 +18,9 @@ function setSalesTypeFilter(type) {
 }
 
 function checkIsFashionSale(s) {
+  if (!s) return false;
+  if (s.isFashion === false && s.isFashionProduct === false) return false;
   if (s.isFashion === true || s.isFashionProduct === true) return true;
-  if (s.size || s.color) return true;
   const cat = (s.category || '').toLowerCase();
   const fashionKeywords = ['cloth','shoe','wear','jacket','sandal','fashion','trouser','shirt','dress','sneaker','handbag','backpack','belt','apparel','boot','heel','skirt','hoodie','coat'];
   return fashionKeywords.some(k => cat.includes(k));
