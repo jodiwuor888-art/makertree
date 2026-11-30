@@ -18,17 +18,20 @@ public class SaleController {
 
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
+    private final ProductUnitRepository productUnitRepository;
     private final StockMovementRepository movementRepository;
     private final UserRepository userRepository;
     private final ke.smartshop.service.TenantResolverService tenantResolver;
 
     public SaleController(SaleRepository saleRepository,
                           ProductRepository productRepository,
+                          ProductUnitRepository productUnitRepository,
                           StockMovementRepository movementRepository,
                           UserRepository userRepository,
                           ke.smartshop.service.TenantResolverService tenantResolver) {
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
+        this.productUnitRepository = productUnitRepository;
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
         this.tenantResolver = tenantResolver;
@@ -102,26 +105,10 @@ public class SaleController {
             return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
         }
 
-        double conversionFactor = 1.0;
-        if (body.get("conversionFactor") instanceof Number n) {
-            conversionFactor = n.doubleValue();
-        }
-        if (conversionFactor <= 0) conversionFactor = 1.0;
-
-        String unitName = (String) body.get("unitName");
-        if (unitName == null || unitName.isBlank()) {
-            unitName = product.getBaseUnit();
-        }
-
-        BigDecimal sellingPrice = null;
-        if (body.get("unitPrice") instanceof Number n) {
-            sellingPrice = BigDecimal.valueOf(n.doubleValue());
-        } else if (body.get("unitPrice") instanceof String s && !s.isBlank()) {
-            try { sellingPrice = new BigDecimal(s.trim()); } catch (Exception ignored) {}
-        }
-        if (sellingPrice == null || sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
-            sellingPrice = product.getUnitPrice();
-        }
+        SellingOptionInfo opt = resolveSellingOption(product, body.get("unitName"), body.get("conversionFactor"), body.get("unitPrice"));
+        double conversionFactor = opt.conversionFactor;
+        String unitName = opt.unitName;
+        BigDecimal sellingPrice = opt.unitPrice;
 
         int baseUnitsToDeduct = (int) Math.round(qty * conversionFactor);
         if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
@@ -228,13 +215,11 @@ public class SaleController {
                 return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
             }
 
-            double factor = getDoubleFromMap(item, "conversionFactor", 1.0);
-            if (factor <= 0) factor = 1.0;
+            SellingOptionInfo opt = resolveSellingOption(product, item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"));
+            double factor = opt.conversionFactor;
             int baseUnitsToDeduct = (int) Math.round(qty * factor);
             if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
-
-            String unitName = (String) item.get("unitName");
-            if (unitName == null || unitName.isBlank()) unitName = product.getBaseUnit();
+            String unitName = opt.unitName;
 
             if (product.getRemainingQuantity() < baseUnitsToDeduct) {
                 return ResponseEntity.badRequest().body(Map.of(
@@ -260,15 +245,12 @@ public class SaleController {
             int qty = getIntFromMap(item, "quantitySold");
             Product product = productRepository.findById(productId).get();
 
-            double factor = getDoubleFromMap(item, "conversionFactor", 1.0);
-            if (factor <= 0) factor = 1.0;
+            SellingOptionInfo opt = resolveSellingOption(product, item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"));
+            double factor = opt.conversionFactor;
             int baseUnitsToDeduct = (int) Math.round(qty * factor);
             if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
-
-            String unitName = (String) item.get("unitName");
-            if (unitName == null || unitName.isBlank()) unitName = product.getBaseUnit();
-
-            BigDecimal price = getBigDecimalFromMap(item, "unitPrice", product.getUnitPrice());
+            String unitName = opt.unitName;
+            BigDecimal price = opt.unitPrice;
             BigDecimal lineTotal = price.multiply(BigDecimal.valueOf(qty));
             cartTotal = cartTotal.add(lineTotal);
             totalBaseUnitsDeducted += baseUnitsToDeduct;
@@ -476,5 +458,56 @@ public class SaleController {
             try { return new BigDecimal(s.trim()); } catch (Exception ignored) {}
         }
         return def;
+    }
+
+    private SellingOptionInfo resolveSellingOption(Product product, Object unitNameObj, Object factorObj, Object priceObj) {
+        String baseUnit = product.getBaseUnit() != null ? product.getBaseUnit() : "Piece";
+        BigDecimal basePrice = product.getUnitPrice();
+        String reqUnitName = unitNameObj instanceof String s ? s.trim() : null;
+
+        // If product has configured selling units in DB, match against active units
+        List<ProductUnit> units = productUnitRepository.findByProductId(product.getId());
+        if (units != null && !units.isEmpty() && reqUnitName != null && !reqUnitName.isBlank()) {
+            for (ProductUnit u : units) {
+                if (Boolean.TRUE.equals(u.getIsActive()) && (u.getUnitName().equalsIgnoreCase(reqUnitName) || reqUnitName.toLowerCase().contains(u.getUnitName().toLowerCase()))) {
+                    return new SellingOptionInfo(u.getUnitName(), u.getConversionFactor(), u.getSellingPrice());
+                }
+            }
+        }
+
+        double conversionFactor = 1.0;
+        if (factorObj instanceof Number n) {
+            conversionFactor = n.doubleValue();
+        } else if (factorObj instanceof String s && !s.isBlank()) {
+            try { conversionFactor = Double.parseDouble(s.trim()); } catch (Exception ignored) {}
+        }
+        if (conversionFactor <= 0) conversionFactor = 1.0;
+
+        String unitName = (reqUnitName != null && !reqUnitName.isBlank()) ? reqUnitName : ("1 " + baseUnit);
+
+        BigDecimal sellingPrice = null;
+        if (priceObj instanceof Number n) {
+            sellingPrice = BigDecimal.valueOf(n.doubleValue());
+        } else if (priceObj instanceof String s && !s.isBlank()) {
+            try { sellingPrice = new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        }
+
+        if (sellingPrice == null || sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            sellingPrice = basePrice.multiply(BigDecimal.valueOf(conversionFactor));
+        }
+
+        return new SellingOptionInfo(unitName, conversionFactor, sellingPrice);
+    }
+
+    private static class SellingOptionInfo {
+        final String unitName;
+        final double conversionFactor;
+        final BigDecimal unitPrice;
+
+        SellingOptionInfo(String unitName, double conversionFactor, BigDecimal unitPrice) {
+            this.unitName = unitName;
+            this.conversionFactor = conversionFactor;
+            this.unitPrice = unitPrice;
+        }
     }
 }

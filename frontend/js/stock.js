@@ -583,6 +583,7 @@ async function handleEditProductSubmit(e) {
     submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving...';
 
     const sellingUnits = getEditSellingUnitsPayload(baseUnit, unitPrice);
+    const sellingMethod = (sellingUnits.length > 1) ? 'MULTIPLE_OPTIONS' : 'STANDARD';
 
     const updates = {
       name,
@@ -590,6 +591,7 @@ async function handleEditProductSubmit(e) {
       brand,
       unitPrice,
       baseUnit,
+      sellingMethod,
       sellingUnits,
       minStockThreshold: isNaN(minStockThreshold) ? 5 : minStockThreshold,
       description

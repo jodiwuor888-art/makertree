@@ -52,6 +52,9 @@ public class Product {
     @Column(name = "base_unit", length = 50)
     private String baseUnit = "Piece";
 
+    @Column(name = "selling_method", length = 30)
+    private String sellingMethod = "STANDARD"; // "STANDARD" (Method A) or "MULTIPLE_OPTIONS" (Method B)
+
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private java.util.List<ProductUnit> sellingUnits = new java.util.ArrayList<>();
 
@@ -217,6 +220,15 @@ public class Product {
 
     public String getBaseUnit() { return baseUnit != null && !baseUnit.isBlank() ? baseUnit : "Piece"; }
     public void setBaseUnit(String baseUnit) { this.baseUnit = baseUnit; }
+
+    public String getSellingMethod() {
+        if (sellingMethod != null && !sellingMethod.isBlank()) return sellingMethod;
+        if (sellingUnits != null && sellingUnits.size() > 1) return "MULTIPLE_OPTIONS";
+        return "STANDARD";
+    }
+    public void setSellingMethod(String sellingMethod) {
+        this.sellingMethod = (sellingMethod != null && !sellingMethod.isBlank()) ? sellingMethod.trim().toUpperCase() : "STANDARD";
+    }
 
     public java.util.List<ProductUnit> getSellingUnits() { return sellingUnits != null ? sellingUnits : new java.util.ArrayList<>(); }
     public void setSellingUnits(java.util.List<ProductUnit> sellingUnits) { this.sellingUnits = sellingUnits; }

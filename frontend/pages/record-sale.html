@@ -365,59 +365,91 @@
                   <input type="text" id="sale-note" class="form-control form-control-custom" placeholder="e.g. Regular customer, change given">
                 </div>
 
-                <!-- Submit Button -->
-                <div class="form-buttons-row">
-                  <a href="stock.html" class="btn-cancel-secondary">Cancel</a>
-                  <button type="submit" class="btn-submit-primary" id="btn-submit-sale" disabled>
-                    <i class="bi bi-cart-check-fill fs-5"></i>
-                    <span>Record Sale</span>
+                <!-- Submit Button Row: Add to Cart and Instant Sale -->
+                <div class="d-flex gap-2 mb-2">
+                  <button type="button" class="btn btn-outline-success fw-bold flex-grow-1 d-flex align-items-center justify-content-center gap-1.5 py-2.5 shadow-sm" id="btn-add-to-cart" disabled onclick="handleAddToCart()">
+                    <i class="bi bi-cart-plus-fill fs-5"></i>
+                    <span>Add to Sale Cart</span>
                   </button>
+                  <button type="submit" class="btn-submit-primary flex-grow-1 m-0" id="btn-submit-sale" disabled>
+                    <i class="bi bi-lightning-charge-fill fs-5"></i>
+                    <span>Instant Single Sale</span>
+                  </button>
+                </div>
+                <div class="text-center">
+                  <a href="stock.html" class="text-decoration-none text-muted small"><i class="bi bi-arrow-left me-1"></i> Back to Inventory</a>
                 </div>
               </form>
             </div>
           </div>
 
-          <!-- 8.2 LIVE SALE CALCULATION CARD (Resembling add-item.html live calculation) -->
+          <!-- 8.2 POS CHECKOUT CART & LIVE SALE CALCULATION -->
           <div>
             <div class="live-calc-card">
-              <div class="calc-header">
+              <div class="calc-header d-flex justify-content-between align-items-center">
                 <span class="calc-title">
-                  <i class="bi bi-receipt-cutoff"></i> Sale Calculation
+                  <i class="bi bi-cart3"></i> Sale Cart (<span id="cart-items-count">0 items</span>)
                 </span>
-                <span class="calc-formula-tag">Live Math</span>
+                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2 d-none" id="btn-clear-cart" style="font-size:0.75rem;" onclick="clearSaleCart()">
+                  <i class="bi bi-trash me-1"></i> Clear Cart
+                </button>
               </div>
 
-              <div class="small text-white-50 mb-3">
-                Formula: <code>Total = Option Price × Quantity Sold</code>
+              <!-- Cart Items Table (Visible when 1+ items added to cart) -->
+              <div id="cart-items-container" class="my-3 d-none">
+                <div class="table-responsive rounded-2 bg-dark-subtle border border-white-10 mb-2" style="max-height: 240px; overflow-y: auto;">
+                  <table class="table table-sm table-dark table-borderless align-middle mb-0" style="font-size: 0.8rem;">
+                    <thead class="border-bottom border-secondary text-white-50">
+                      <tr>
+                        <th>Item &amp; Option</th>
+                        <th class="text-center">Qty</th>
+                        <th class="text-end">Price</th>
+                        <th class="text-end">Total</th>
+                        <th style="width: 28px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="cart-table-tbody">
+                      <!-- Populated dynamically via JS -->
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div class="calc-preview-box">
-                <div class="calc-row">
-                  <span class="calc-label">Selected Item</span>
-                  <span class="calc-value" id="preview-sale-item">—</span>
+              <!-- Single Item Preview Box (Visible when inspecting / before adding to cart) -->
+              <div id="single-item-preview-box">
+                <div class="small text-white-50 mb-2 d-flex justify-content-between align-items-center">
+                  <span>Selling Method:</span>
+                  <strong id="preview-selling-method" class="text-emerald">Standard Unit Price</strong>
                 </div>
-                <div class="calc-row">
-                  <span class="calc-label">Selling Option</span>
-                  <span class="calc-value text-emerald fw-semibold" id="preview-sale-option">—</span>
-                </div>
-                <div class="calc-row">
-                  <span class="calc-label">Option Unit Price</span>
-                  <span class="calc-value text-emerald currency-ksh" id="preview-sale-price">KSh 0.00</span>
-                </div>
-                <div class="calc-row">
-                  <span class="calc-label">Quantity Sold</span>
-                  <span class="calc-value" id="preview-sale-qty">0</span>
-                </div>
-                <div class="calc-row">
-                  <span class="calc-label">Base Stock Deduction</span>
-                  <span class="calc-value text-warning fw-bold" id="preview-stock-deduct">0 units</span>
+
+                <div class="calc-preview-box">
+                  <div class="calc-row">
+                    <span class="calc-label">Selected Item</span>
+                    <span class="calc-value" id="preview-sale-item">—</span>
+                  </div>
+                  <div class="calc-row" id="preview-option-row">
+                    <span class="calc-label">Selling Option</span>
+                    <span class="calc-value text-emerald fw-semibold" id="preview-sale-option">—</span>
+                  </div>
+                  <div class="calc-row">
+                    <span class="calc-label">Option Unit Price</span>
+                    <span class="calc-value text-emerald currency-ksh" id="preview-sale-price">KSh 0.00</span>
+                  </div>
+                  <div class="calc-row">
+                    <span class="calc-label">Quantity Sold</span>
+                    <span class="calc-value" id="preview-sale-qty">0</span>
+                  </div>
+                  <div class="calc-row">
+                    <span class="calc-label">Stock Deduction</span>
+                    <span class="calc-value text-warning fw-bold" id="preview-stock-deduct">0 units</span>
+                  </div>
                 </div>
               </div>
 
               <!-- Real-time Sale Total -->
-              <div class="calc-total-highlight">
+              <div class="calc-total-highlight mt-3">
                 <div>
-                  <span class="calc-total-label">Total Amount Payable</span>
+                  <span class="calc-total-label" id="calc-total-title">Total Amount Payable</span>
                   <div class="calc-total-amount currency-ksh" id="preview-sale-amount">KSh 0.00</div>
                 </div>
                 <div class="fs-1 text-emerald">
@@ -425,8 +457,16 @@
                 </div>
               </div>
 
+              <!-- Cart Checkout Button (Visible when cart has items) -->
+              <div id="cart-checkout-actions" class="mt-3 d-none">
+                <button type="button" class="btn btn-success w-100 py-2.5 fw-bold fs-6 d-flex align-items-center justify-content-center gap-2 shadow" style="background:#10B981; border-color:#10B981;" onclick="handleCartCheckoutSubmit()">
+                  <i class="bi bi-check2-circle fs-5"></i>
+                  <span>Checkout All Items (<span id="cart-checkout-btn-total">KSh 0.00</span>)</span>
+                </button>
+              </div>
+
               <!-- Post-Sale Stock Forecast -->
-              <div class="mt-4 pt-3 border-top border-white-10">
+              <div class="mt-3 pt-3 border-top border-white-10" id="stock-impact-box">
                 <div class="small text-uppercase fw-bold text-white-50 mb-2">Projected Stock Impact:</div>
                 <div class="row g-2">
                   <div class="col-6">
@@ -437,8 +477,8 @@
                   </div>
                   <div class="col-6">
                     <div class="p-2 bg-white-10 rounded border border-white-10 text-center">
-                      <div class="small text-white-50">Remaining Value</div>
-                      <div class="fw-bold fs-6 text-white currency-ksh" id="preview-remaining-val">—</div>
+                      <div class="small text-white-50">Total Deducted</div>
+                      <div class="fw-bold fs-6 text-warning" id="preview-remaining-val">—</div>
                     </div>
                   </div>
                 </div>

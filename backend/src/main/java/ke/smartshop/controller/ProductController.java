@@ -195,6 +195,7 @@ public class ProductController {
         product.setMinStockThreshold(minStockThreshold);
         String baseUnit = getString(body, "baseUnit");
         product.setBaseUnit(baseUnit != null && !baseUnit.isBlank() ? baseUnit : "Piece");
+        product.setSellingMethod(getString(body, "sellingMethod"));
         product.setCreatedBy(creator);
         product.setTenant(tenantResolver.getCallerTenant(auth).orElse(null));
 
@@ -368,6 +369,7 @@ public class ProductController {
         if (body.containsKey("size")) p.setSize(getString(body, "size"));
         if (body.containsKey("color")) p.setColor(getString(body, "color"));
         if (body.containsKey("supplier")) p.setSupplier(getString(body, "supplier"));
+        if (body.containsKey("sellingMethod")) p.setSellingMethod(getString(body, "sellingMethod"));
         if (body.containsKey("isFashion")) {
             Boolean fashVal = body.get("isFashion") instanceof Boolean b ? b : Boolean.parseBoolean(String.valueOf(body.get("isFashion")));
             p.setIsFashion(fashVal);
@@ -497,9 +499,11 @@ public class ProductController {
             um.put("sellingPrice", u.getSellingPrice());
             um.put("barcode", u.getBarcode());
             um.put("isBaseUnit", u.getIsBaseUnit());
+            um.put("isActive", u.getIsActive());
             return um;
         }).collect(Collectors.toList());
         m.put("sellingUnits", unitsList);
+        m.put("sellingMethod", p.getSellingMethod());
 
         m.put("size", p.getSize());
         m.put("color", p.getColor());
@@ -594,6 +598,9 @@ public class ProductController {
                     if (isBase) hasBaseUnit = true;
 
                     ProductUnit unit = new ProductUnit(product, unitName.trim(), factor, price, isBase);
+                    if (map.containsKey("isActive")) {
+                        unit.setIsActive(!Boolean.FALSE.equals(map.get("isActive")));
+                    }
                     if (map.get("barcode") instanceof String bc && !bc.isBlank()) {
                         unit.setBarcode(bc.trim());
                     }

@@ -49,6 +49,8 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
             jdbcTemplate.execute("UPDATE products SET is_fashion = FALSE WHERE is_fashion IS NULL");
         } catch (Exception ignored) {}
         addColumnIfNotExists("products", "base_unit", "VARCHAR(50) DEFAULT 'Piece'");
+        addColumnIfNotExists("products", "selling_method", "VARCHAR(30) DEFAULT 'STANDARD'");
+        addColumnIfNotExists("product_units", "is_active", "BOOLEAN DEFAULT TRUE");
 
         // Ensure sales table has pack and selling unit fields
         addColumnIfNotExists("sales", "unit_name", "VARCHAR(50) NULL");
@@ -125,6 +127,8 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
 
         addColumnIfNotExists("products", "tenant_id", "BIGINT NULL");
         addColumnIfNotExists("products", "base_unit", "VARCHAR(50) DEFAULT 'Piece'");
+        addColumnIfNotExists("products", "selling_method", "VARCHAR(30) DEFAULT 'STANDARD'");
+        addColumnIfNotExists("product_units", "is_active", "BOOLEAN DEFAULT TRUE");
         addColumnIfNotExists("sales", "tenant_id", "BIGINT NULL");
         addColumnIfNotExists("sales", "unit_name", "VARCHAR(50) NULL");
         addColumnIfNotExists("sales", "conversion_factor", "NUMERIC(10, 4) DEFAULT 1.0");
