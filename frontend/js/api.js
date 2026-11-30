@@ -743,25 +743,22 @@ class ApiService {
     const newQuantity = previousQuantity + qty;
 
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/replenish`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify({
-            quantityAdded: qty,
-            notes: notes ? `${notes} (Supplier: ${supplier || 'N/A'}, Ref: ${invoiceRef || 'N/A'})` : `Replenished +${qty} units`
-          })
-        });
-        if (res.ok) {
-          await this.getProducts();
-        }
-      } catch (err) {
-        console.warn('API replenish error, using local fallback:', err);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/replenish`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({
+          quantityAdded: qty,
+          notes: notes ? `${notes} (Supplier: ${supplier || 'N/A'}, Ref: ${invoiceRef || 'N/A'})` : `Replenished +${qty} units`
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to replenish stock on server (${res.status}).`);
       }
+      await this.getProducts();
+    } else {
+      await this.updateProduct(product.id, { remainingQuantity: newQuantity });
     }
-
-    // Update product stock locally
-    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
 
     const now = new Date();
     const replenishmentRecord = {
@@ -833,7 +830,26 @@ class ApiService {
       throw new Error('The new quantity is identical to current stock. No adjustment needed.');
     }
 
-    await this.updateProduct(product.id, { remainingQuantity: newQty });
+    if (this.isBackendOnline) {
+      const adjustmentType = difference > 0 ? 'INCREASE' : 'DECREASE';
+      const qtyAdjusted = Math.abs(difference);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/adjust`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({
+          adjustmentType,
+          quantityAdjusted: qtyAdjusted,
+          reason: reason.trim()
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to adjust stock on server (${res.status}).`);
+      }
+      await this.getProducts();
+    } else {
+      await this.updateProduct(product.id, { remainingQuantity: newQty });
+    }
 
     const now = new Date();
     const adjustmentRecord = {
@@ -884,22 +900,23 @@ class ApiService {
     const product = await this.getProductById(productId);
     if (!product) throw new Error('Product not found.');
 
-    if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/customer-return`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify({ quantity: qty, reason: reason || notes })
-        });
-        if (res.ok) return await res.json();
-      } catch (err) {
-        console.warn('API customer return failed, using local fallback:', err);
-      }
-    }
-
     const previousQuantity = Number(product.remainingQuantity);
     const newQuantity = previousQuantity + qty;
-    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+
+    if (this.isBackendOnline) {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/stock/${productId}/customer-return`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({ quantity: qty, reason: reason || notes })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Customer return failed on server (${res.status}).`);
+      }
+      await this.getProducts();
+    } else {
+      await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+    }
 
     this._logStockMovement({
       productId: product.id,
@@ -937,6 +954,9 @@ class ApiService {
             color: s.color,
             category: s.category,
             quantitySold: s.quantitySold,
+            unitName: s.unitName || 'Piece',
+            conversionFactor: Number(s.conversionFactor) || 1.0,
+            baseUnitsDeducted: s.baseUnitsDeducted != null ? Number(s.baseUnitsDeducted) : Number(s.quantitySold),
             unitPrice: s.unitPrice,
             saleAmount: s.totalAmount,
             paymentMethod: s.paymentMethod,
@@ -950,6 +970,14 @@ class ApiService {
             timestamp: s.createdAt
           }));
           this._setLocal(API_CONFIG.STORAGE_KEYS.SALES, mapped);
+          let sales = mapped;
+          if (filter.paymentMethod && filter.paymentMethod !== 'ALL') {
+            sales = sales.filter((s) => s.paymentMethod === filter.paymentMethod);
+          }
+          if (filter.includeReversed === false) {
+            sales = sales.filter((s) => !s.reversed);
+          }
+          return sales;
         }
       } catch (e) {
         console.warn('API getSales error, using fallback:', e);
@@ -988,29 +1016,25 @@ class ApiService {
 
     let backendSale = null;
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/sales`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify({
-            productId: Number(product.id),
-            quantitySold: qtySold,
-            unitPrice: unitPrice,
-            unitName: unitName,
-            conversionFactor: conversionFactor,
-            baseUnitsDeducted: baseUnitsDeducted,
-            paymentMethod: saleData.paymentMethod || 'CASH',
-            notes: saleData.customerNote || ''
-          })
-        });
-        if (res.ok) {
-          backendSale = await res.json();
-        } else {
-          const err = await res.json().catch(() => ({}));
-          console.warn('Backend sale error:', err);
-        }
-      } catch (e) {
-        console.warn('Backend sale error, falling back:', e);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/sales`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({
+          productId: Number(product.id),
+          quantitySold: qtySold,
+          unitPrice: unitPrice,
+          unitName: unitName,
+          conversionFactor: conversionFactor,
+          baseUnitsDeducted: baseUnitsDeducted,
+          paymentMethod: saleData.paymentMethod || 'CASH',
+          notes: saleData.customerNote || ''
+        })
+      });
+      if (res.ok) {
+        backendSale = await res.json();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Sale failed on server (${res.status}).`);
       }
     }
 
@@ -1190,19 +1214,19 @@ class ApiService {
     const restoredQuantity = previousQuantity + unitsToRestore;
 
     if (this.isBackendOnline && Number.isInteger(Number(saleId))) {
-      try {
-        await fetch(`${API_CONFIG.BASE_URL}/sales/${saleId}/reverse`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify({ reason: reason.trim() })
-        });
-      } catch (e) {
-        console.warn('Backend reverseSale error:', e);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/sales/${saleId}/reverse`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({ reason: reason.trim() })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to reverse sale on server (${res.status}).`);
       }
+      await this.getProducts();
+    } else {
+      await this.updateProduct(product.id, { remainingQuantity: restoredQuantity });
     }
-
-    // Restore stock quantity
-    await this.updateProduct(product.id, { remainingQuantity: restoredQuantity });
 
     const now = new Date();
     // Update sale record as reversed (NEVER delete record to preserve financial audit trail)
@@ -1218,7 +1242,7 @@ class ApiService {
       productId: product.id,
       productName: product.name,
       movementType: 'SALE_REVERSAL',
-      quantityAffected: Number(sale.quantitySold),
+      quantityAffected: unitsToRestore,
       previousQuantity,
       newQuantity: restoredQuantity,
       reason: `Sale Reversal (${sale.receiptNo || sale.id}): ${reason.trim()}`
@@ -1286,7 +1310,25 @@ class ApiService {
     const previousQuantity = Number(product.remainingQuantity);
     const newQuantity = previousQuantity - qty;
 
-    await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+    if (this.isBackendOnline) {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/condition/write-off`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify({
+          productId: Number(productId),
+          conditionType: conditionType === 'EXPIRED' ? 'EXPIRED' : 'DAMAGED',
+          quantity: qty,
+          reason: reason.trim()
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Write-off failed on server (${res.status}).`);
+      }
+      await this.getProducts();
+    } else {
+      await this.updateProduct(product.id, { remainingQuantity: newQuantity });
+    }
 
     const isFashion = !!(product.isFashion || product.isFashionProduct || product.size || product.color);
     const now = new Date();
@@ -1332,6 +1374,20 @@ class ApiService {
   }
 
   async getConditionLogs() {
+    if (this.isBackendOnline) {
+      try {
+        const res = await fetch(`${API_CONFIG.BASE_URL}/condition`, {
+          headers: this._authHeaders()
+        });
+        if (res.ok) {
+          const logs = await res.json();
+          this._setLocal(API_CONFIG.STORAGE_KEYS.CONDITION_LOGS, logs);
+          return logs;
+        }
+      } catch (err) {
+        console.warn('API getConditionLogs error, using fallback:', err);
+      }
+    }
     return this._getLocal(API_CONFIG.STORAGE_KEYS.CONDITION_LOGS) || [];
   }
 
@@ -1638,18 +1694,23 @@ class ApiService {
 
   async updateDebtor(id, data) {
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
-          method: 'PUT',
-          headers: this._authHeaders(),
-          body: JSON.stringify(data)
-        });
-        if (res.ok) {
-          const updated = await res.json();
-          return updated;
+      const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${id}`, {
+        method: 'PUT',
+        headers: this._authHeaders(),
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        const debtors = this._getLocal('smart_duka_debtors_v2') || [];
+        const idx = debtors.findIndex(d => String(d.id) === String(id));
+        if (idx !== -1) {
+          debtors[idx] = updated;
+          this._setLocal('smart_duka_debtors_v2', debtors);
         }
-      } catch (err) {
-        console.warn('API updateDebtor error:', err);
+        return updated;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to update debtor (${res.status}).`);
       }
     }
     const debtors = this._getLocal('smart_duka_debtors_v2') || [];

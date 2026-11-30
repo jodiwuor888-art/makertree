@@ -41,7 +41,7 @@ public class SaleController {
 
         List<Sale> sales;
         if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
-            sales = saleRepository.findByTenantIdAndIsReversedFalseOrderByCreatedAtDesc(callerTenantId);
+            sales = saleRepository.findByTenantOrGlobalOrderByCreatedAtDesc(callerTenantId);
         } else {
             sales = saleRepository.findAll().stream()
                     .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())

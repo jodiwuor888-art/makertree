@@ -42,6 +42,9 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     List<Sale> findByTenantIdAndIsReversedFalseOrderByCreatedAtDesc(Long tenantId);
 
+    @Query("SELECT s FROM Sale s WHERE (:tenantId IS NULL OR s.tenant.id = :tenantId OR s.tenant IS NULL) ORDER BY s.createdAt DESC")
+    List<Sale> findByTenantOrGlobalOrderByCreatedAtDesc(@Param("tenantId") Long tenantId);
+
     @Query("SELECT s FROM Sale s WHERE (:tenantId IS NULL OR s.tenant.id = :tenantId) AND s.createdAt BETWEEN :start AND :end ORDER BY s.createdAt DESC")
     List<Sale> findByDateRangeAndTenant(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end, @Param("tenantId") Long tenantId);
 
