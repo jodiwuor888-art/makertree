@@ -263,33 +263,98 @@ class ApiService {
   // HEALTH & CONNECTIVITY
   // =========================================================================
 
-  async checkHealth() {
+  async checkHealth(isRetry = false) {
+    const isCloud = API_CONFIG.BASE_URL.includes('onrender.com') || API_CONFIG.BASE_URL.includes('railway.app');
+    const timeoutMs = isCloud ? 25000 : 8000;
+
+    this.backendState = this.isBackendOnline ? 'online' : (isRetry ? 'waking' : 'checking');
+    this.updateStatusBadge();
+
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
       const res = await fetch(`${API_CONFIG.BASE_URL}/setup/status`, {
         signal: controller.signal
       });
       clearTimeout(timeoutId);
-      this.isBackendOnline = res.ok;
+
+      if (res.ok) {
+        const wasOffline = !this.isBackendOnline;
+        this.isBackendOnline = true;
+        this.backendState = 'online';
+        this.updateStatusBadge();
+        if (wasOffline) {
+          window.dispatchEvent(new CustomEvent('shop:backend-online'));
+        }
+        return true;
+      } else {
+        this.isBackendOnline = false;
+        this.backendState = 'offline';
+      }
     } catch {
       this.isBackendOnline = false;
+      this.backendState = 'offline';
     }
+
     this.updateStatusBadge();
+
+    // Auto-retry checking health every 10 seconds if offline, to catch when cloud server wakes up
+    if (!this._healthPolling) {
+      this._healthPolling = setInterval(async () => {
+        if (!this.isBackendOnline) {
+          await this.checkHealth(true);
+        } else {
+          // If online, transition to a gentle 60s keepalive ping so Render does not sleep during active use
+          clearInterval(this._healthPolling);
+          this._healthPolling = setInterval(() => this._pingKeepalive(), 60000);
+        }
+      }, 10000);
+    }
+
     return this.isBackendOnline;
   }
 
-  updateStatusBadge() {
-    const badge = document.getElementById('backend-status-badge');
-    if (badge) {
+  async _pingKeepalive() {
+    try {
+      const res = await fetch(`${API_CONFIG.BASE_URL}/setup/status`);
+      if (res.ok && !this.isBackendOnline) {
+        this.isBackendOnline = true;
+        this.backendState = 'online';
+        this.updateStatusBadge();
+      } else if (!res.ok && this.isBackendOnline) {
+        this.isBackendOnline = false;
+        this.backendState = 'offline';
+        this.updateStatusBadge();
+      }
+    } catch {
       if (this.isBackendOnline) {
-        badge.className = 'badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1';
-        badge.innerHTML = '<span class="status-dot bg-success"></span> Spring Boot Online';
-      } else {
-        badge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1';
-        badge.innerHTML = '<span class="status-dot bg-danger"></span> Server Offline (Port 8080)';
+        this.isBackendOnline = false;
+        this.backendState = 'offline';
+        this.updateStatusBadge();
       }
     }
+  }
+
+  updateStatusBadge() {
+    const badges = document.querySelectorAll('#backend-status-badge, .backend-status-badge');
+    badges.forEach((badge) => {
+      const isCloud = API_CONFIG.BASE_URL.includes('onrender.com') || API_CONFIG.BASE_URL.includes('railway.app');
+      const serverLabel = isCloud ? 'Cloud Server' : 'Local Server';
+
+      if (this.isBackendOnline) {
+        badge.className = 'badge bg-success-subtle text-success border border-success-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = `<span class="status-dot bg-success"></span> ${serverLabel} Online`;
+        badge.title = `Connected to ${API_CONFIG.BASE_URL}`;
+      } else if (this.backendState === 'waking' || this.backendState === 'checking') {
+        badge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = `<span class="spinner-grow spinner-grow-sm" style="width: 0.5rem; height: 0.5rem;" role="status"></span> Waking ${serverLabel}...`;
+        badge.title = `Waking up ${API_CONFIG.BASE_URL} from sleep (usually takes 20-35s on cloud hosting)...`;
+      } else {
+        badge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle d-inline-flex align-items-center gap-1';
+        badge.innerHTML = `<span class="status-dot bg-secondary"></span> ${serverLabel} Offline (Local Mode)`;
+        badge.title = `Could not reach ${API_CONFIG.BASE_URL}. Running in offline local cache mode.`;
+      }
+    });
   }
 
   // =========================================================================
@@ -430,13 +495,17 @@ class ApiService {
   }
 
   async getProducts() {
-    if (this.isBackendOnline) {
+    if (this.isBackendOnline || API_CONFIG.BASE_URL) {
       try {
         const res = await fetch(`${API_CONFIG.BASE_URL}/products`, {
           headers: this._authHeaders()
         });
         if (res.ok) {
           const prods = await res.json();
+          this.isBackendOnline = true;
+          this.backendState = 'online';
+          this.updateStatusBadge();
+
           prods.forEach(p => {
             if (p.imageUrl && p.imageUrl.startsWith('/')) {
               p.imageUrl = this.formatImageUrl(p.imageUrl);
@@ -446,7 +515,7 @@ class ApiService {
           return prods;
         }
       } catch (err) {
-        console.warn('API error, falling back:', err);
+        console.warn('Backend fetch /products unavailable, using cached products:', err);
       }
     }
     const local = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
@@ -472,6 +541,7 @@ class ApiService {
       ? Number(productData.minStockThreshold) 
       : 5;
 
+    const baseUnit = productData.baseUnit || 'Piece';
     const newProduct = {
       id: 'prod_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       name: productData.name.trim(),
@@ -490,23 +560,29 @@ class ApiService {
       imageType: productData.imageType || null,
       imageSourceUrl: productData.imageSourceUrl || null,
       imageApproved: !!productData.imageApproved,
-      baseUnit: productData.baseUnit || 'Piece',
+      baseUnit: baseUnit,
       sellingUnits: productData.sellingUnits || [
-        { unitName: productData.baseUnit || 'Piece', conversionFactor: 1, sellingPrice: numPrice, isBaseUnit: true }
+        { unitName: `Single ${baseUnit}`, conversionFactor: 1, sellingPrice: numPrice, isBaseUnit: true }
       ],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
 
-    if (this.isBackendOnline) {
+    // If backend is online or URL is configured, save directly to cloud/local database
+    if (this.isBackendOnline || API_CONFIG.BASE_URL) {
       try {
         const res = await fetch(`${API_CONFIG.BASE_URL}/products`, {
           method: 'POST',
           headers: this._authHeaders(),
           body: JSON.stringify(productData)
         });
+
         if (res.ok) {
           const created = await res.json();
+          this.isBackendOnline = true;
+          this.backendState = 'online';
+          this.updateStatusBadge();
+
           const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
           const idx = localProds.findIndex(p => String(p.id) === String(created.id));
           if (idx !== -1) {
@@ -515,10 +591,32 @@ class ApiService {
             localProds.unshift(created);
           }
           this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, localProds);
+
+          // Record initial movement in local audit log
+          this._logStockMovement({
+            productId: created.id,
+            productName: created.name,
+            movementType: 'INITIAL_REGISTRATION',
+            quantityAffected: numQty,
+            previousQuantity: 0,
+            newQuantity: numQty,
+            reason: 'Initial Product Registration'
+          });
+
+          window.dispatchEvent(new CustomEvent('shop:stock-updated', { detail: { newProduct: created } }));
           return created;
+        } else if (res.status === 401 || res.status === 403) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || err.message || 'Authorization failed. Please log in as Administrator to save products to database.');
+        } else {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || err.message || `Server error (${res.status}): Failed to save product record to database.`);
         }
       } catch (err) {
-        console.warn('API create error, using fallback:', err);
+        if (err.message && (err.message.includes('Authorization') || err.message.includes('Server error') || !err.message.toLowerCase().includes('fetch'))) {
+          throw err;
+        }
+        console.warn('Backend unavailable, saving product to offline cache:', err);
       }
     }
 
@@ -534,14 +632,15 @@ class ApiService {
       quantityAffected: numQty,
       previousQuantity: 0,
       newQuantity: numQty,
-      reason: 'Initial Product Registration'
+      reason: 'Initial Product Registration (Offline Cache)'
     });
 
+    window.dispatchEvent(new CustomEvent('shop:stock-updated', { detail: { newProduct } }));
     return newProduct;
   }
 
   async updateProduct(id, updates) {
-    if (this.isBackendOnline) {
+    if (this.isBackendOnline || API_CONFIG.BASE_URL) {
       try {
         const res = await fetch(`${API_CONFIG.BASE_URL}/products/${id}`, {
           method: 'PUT',
@@ -550,12 +649,17 @@ class ApiService {
         });
         if (res.ok) {
           const updated = await res.json();
+          this.isBackendOnline = true;
+          this.backendState = 'online';
+          this.updateStatusBadge();
+
           const localProds = this._getLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS) || [];
           const idx = localProds.findIndex(p => String(p.id) === String(id));
           if (idx !== -1) {
             localProds[idx] = updated;
             this._setLocal(API_CONFIG.STORAGE_KEYS.PRODUCTS, localProds);
           }
+          window.dispatchEvent(new CustomEvent('shop:stock-updated', { detail: { updatedProduct: updated } }));
           return updated;
         }
       } catch (err) {

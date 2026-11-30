@@ -59,6 +59,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadSaleProducts();
   checkUrlParamsForProduct();
   setupEventListeners();
+  window.addEventListener('shop:stock-updated', async () => {
+    await loadSaleProducts();
+  });
+  window.addEventListener('shop:backend-online', async () => {
+    await loadSaleProducts();
+  });
 });
 
 /* ================================================================

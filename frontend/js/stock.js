@@ -16,6 +16,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener('shop:role-changed', () => {
     renderStockView();
   });
+  window.addEventListener('shop:stock-updated', async () => {
+    await loadStockData();
+  });
+  window.addEventListener('shop:backend-online', async () => {
+    await loadStockData();
+  });
 });
 
 async function loadStockData() {
