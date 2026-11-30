@@ -241,6 +241,31 @@ public class SuperAdminController {
         ));
     }
 
+    @DeleteMapping("/shops")
+    public ResponseEntity<?> deleteAllShops(Authentication auth) {
+        List<Tenant> tenants = tenantRepository.findAll();
+        long count = tenants.size();
+        for (Tenant tenant : tenants) {
+            try { subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete); } catch (Exception ignored) {}
+            try { userRepository.deleteAll(userRepository.findByTenant(tenant)); } catch (Exception ignored) {}
+            try { productRepository.deleteAll(productRepository.findByTenant(tenant)); } catch (Exception ignored) {}
+            tenantRepository.delete(tenant);
+        }
+
+        try {
+            AuditLog audit = new AuditLog();
+            audit.setAction("ALL_SHOPS_CLEARED");
+            audit.setPerformedByUsername(auth != null ? auth.getName() : "ADMIN");
+            audit.setDetails("Administrator cleared all available stores. Store creation is now restricted to administrators only.");
+            auditLogRepository.save(audit);
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok(Map.of(
+            "message", "All existing stores have been removed successfully. Only administrators can now add stores.",
+            "deletedCount", count
+        ));
+    }
+
     @PostMapping("/shops")
     public ResponseEntity<?> createShop(@RequestBody Map<String, Object> body, Authentication auth) {
         String name = (String) body.get("name");

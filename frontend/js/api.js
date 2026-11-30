@@ -2226,13 +2226,15 @@ class ApiService {
   // =========================================================================
 
   async registerShop(shopData) {
+    this.assertAdmin('register or add stores');
     const res = await this._fetch('/auth/register-shop', {
       method: 'POST',
+      headers: this._authHeaders(),
       body: JSON.stringify(shopData)
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to register shop.');
+      throw new Error(err.error || 'Failed to register shop. Only administrators can add stores.');
     }
     const data = await res.json();
     if (data.token) {
@@ -2316,6 +2318,19 @@ class ApiService {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to delete shop.');
+    }
+    return await res.json();
+  }
+
+  async clearAllShops() {
+    this.assertAdmin('delete all stores');
+    const res = await this._fetch('/super-admin/shops', {
+      method: 'DELETE'
+    });
+    this._setLocal('smart_duka_shops_v2', []);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to remove stores.');
     }
     return await res.json();
   }

@@ -65,6 +65,7 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/auth/register-shop").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/setup/**").permitAll()
                 .requestMatchers("/api/pinterest/status").permitAll()

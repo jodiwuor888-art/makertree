@@ -660,9 +660,14 @@ public class AuthController {
         return ResponseEntity.ok(buildUserResponse(user));
     }
 
-    /** POST /api/auth/register-shop — Public Shop Onboarding Workflow */
+    /** POST /api/auth/register-shop — Administrator Store Provisioning Workflow */
     @PostMapping("/register-shop")
-    public ResponseEntity<?> registerShop(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<?> registerShop(@RequestBody Map<String, Object> body, Authentication auth, HttpServletRequest request) {
+        if (auth == null || !auth.isAuthenticated()) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: Only administrators can register or add new stores."));
+        }
+
         String shopName = (String) body.get("shopName");
         String ownerName = (String) body.get("ownerName");
         String username = (String) body.get("username");

@@ -375,72 +375,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // =========================================================================
-  // 5. REGISTER NEW SHOP
-  // =========================================================================
-  const registerForm = document.getElementById('register-shop-form');
-  registerForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-
-    const name = document.getElementById('reg-shop-name')?.value.trim();
-    const ownerName = document.getElementById('reg-owner-name')?.value.trim();
-    const ownerEmail = document.getElementById('reg-owner-email')?.value.trim();
-    const ownerPhone = document.getElementById('reg-owner-phone')?.value.trim();
-    const username = document.getElementById('reg-username')?.value.trim();
-    const password = document.getElementById('reg-password')?.value;
-
-    const errorEl = document.getElementById('register-inline-error');
-    const errorText = document.getElementById('register-inline-error-text');
-    const submitBtn = document.getElementById('btn-register-submit');
-
-    if (errorEl) errorEl.style.display = 'none';
-
-    if (!name || !ownerName || !ownerEmail || !ownerPhone || !username || !password) {
-      if (errorEl && errorText) {
-        errorText.textContent = 'Please complete all required fields.';
-        errorEl.style.display = 'block';
-      }
-      return;
-    }
-
-    try {
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating Store...';
-
-      const res = await window.API.registerShop({
-        shopName: name,
-        ownerName: ownerName,
-        email: ownerEmail,
-        phoneNumber: ownerPhone,
-        username: username,
-        password: password,
-        businessType: 'Retail Store'
-      });
-
-      if (window.Swal) {
-        await Swal.fire({
-          title: 'Shop Registered Successfully!',
-          html: `Welcome <strong>${ownerName}</strong>! Your shop <em>${name}</em> is now ready.`,
-          icon: 'success',
-          confirmButtonColor: '#10B981',
-          confirmButtonText: 'Proceed to Dashboard'
-        });
-      }
-
-      handleRoleRedirect(res.user || { role: 'ADMIN' });
-
-    } catch (err) {
-      if (errorEl && errorText) {
-        errorText.textContent = err.message || 'Registration failed. Username or email may already be registered.';
-        errorEl.style.display = 'block';
-      }
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i class="bi bi-shop-window fs-5"></i><span>Create My Shop Account</span>';
-    }
-  });
-
-  // =========================================================================
-  // 6. PASSWORD RESET
+  // 5. PASSWORD RESET (store registration is restricted to admin console only)
   // =========================================================================
   const resetForm = document.getElementById('reset-password-form');
   resetForm?.addEventListener('submit', async (e) => {
