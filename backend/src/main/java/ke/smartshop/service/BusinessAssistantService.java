@@ -210,11 +210,62 @@ public class BusinessAssistantService {
 
         String finalAnswer = (aiAnswer != null && !aiAnswer.isBlank()) ? aiAnswer : fallbackAnswer;
 
+        // Build Responsive Actions based on query and shop status
+        List<Map<String, String>> actions = new ArrayList<>();
+        String qLower = question.toLowerCase();
+
+        if (qLower.contains("low") || qLower.contains("run out") || qLower.contains("stock") || qLower.contains("deplet") || qLower.contains("zimeisha") || qLower.contains("chache")) {
+            actions.add(Map.of("label", "Restock in General Stock", "url", "stock.html", "icon", "bi-box-seam", "variant", "primary"));
+            actions.add(Map.of("label", "Add New Product", "url", "add-item.html", "icon", "bi-plus-circle", "variant", "outline"));
+        }
+        if (qLower.contains("fashion") || qLower.contains("cloth") || qLower.contains("shoe") || qLower.contains("dress") || qLower.contains("shirt") || qLower.contains("apparel") || qLower.contains("nguo") || qLower.contains("viatu")) {
+            actions.add(Map.of("label", "Open Clothing & Fashion", "url", "fashion.html", "icon", "bi-tag-fill", "variant", "info"));
+            actions.add(Map.of("label", "Add Fashion Item", "url", "add-fashion.html", "icon", "bi-plus-circle-fill", "variant", "outline"));
+        }
+        if (qLower.contains("debt") || qLower.contains("owe") || qLower.contains("credit") || qLower.contains("madeni") || qLower.contains("deni")) {
+            actions.add(Map.of("label", "Manage Customer Debts", "url", "debts.html", "icon", "bi-wallet2", "variant", "danger"));
+        }
+        if (qLower.contains("sold") || qLower.contains("sale") || qLower.contains("best") || qLower.contains("popular") || qLower.contains("revenue") || qLower.contains("today") || qLower.contains("yesterday") || qLower.contains("mauzo")) {
+            actions.add(Map.of("label", "Record New Sale", "url", "record-sale.html", "icon", "bi-cart-check-fill", "variant", "success"));
+            actions.add(Map.of("label", "View Sales History", "url", "sales-history.html", "icon", "bi-receipt", "variant", "outline"));
+            actions.add(Map.of("label", "Generate Stock Report", "url", "reports.html", "icon", "bi-file-earmark-bar-graph", "variant", "outline"));
+        }
+        if (qLower.contains("expir") || qLower.contains("slow") || qLower.contains("idle") || qLower.contains("stagnant") || qLower.contains("worth") || qLower.contains("valuation")) {
+            actions.add(Map.of("label", "Stock Valuation & Reports", "url", "reports.html", "icon", "bi-graph-down", "variant", "warning"));
+        }
+        if (actions.isEmpty()) {
+            actions.add(Map.of("label", "Check General Stock", "url", "stock.html", "icon", "bi-box-seam", "variant", "primary"));
+            actions.add(Map.of("label", "Record Sale", "url", "record-sale.html", "icon", "bi-cart-check-fill", "variant", "success"));
+            actions.add(Map.of("label", "Financial Reports", "url", "reports.html", "icon", "bi-file-earmark-bar-graph", "variant", "outline"));
+        }
+
+        // Build Responsive Follow-up Prompts
+        List<String> followUps = new ArrayList<>();
+        if (qLower.contains("low") || qLower.contains("stock")) {
+            followUps.add("Which products sold most this week?");
+            followUps.add("What is my clothing & fashion stock status?");
+            followUps.add("How much debt is still outstanding?");
+        } else if (qLower.contains("debt") || qLower.contains("credit")) {
+            followUps.add("What were my total sales yesterday?");
+            followUps.add("Which items are running low?");
+            followUps.add("Which products have not sold recently?");
+        } else if (qLower.contains("fashion") || qLower.contains("cloth")) {
+            followUps.add("Which items are running low?");
+            followUps.add("What were my total sales yesterday?");
+            followUps.add("Which products sold most this week?");
+        } else {
+            followUps.add("Which items are running low?");
+            followUps.add("How much debt is still outstanding?");
+            followUps.add("What is my clothing & fashion stock status?");
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("question", question);
         result.put("answer", finalAnswer);
         result.put("generatedAt", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         result.put("dataGrounded", true);
+        result.put("actions", actions);
+        result.put("followUpPrompts", followUps);
         result.put("quickMetrics", Map.of(
                 "todaySalesKSh", todayTotal,
                 "yesterdaySalesKSh", yesterdayTotal,

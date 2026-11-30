@@ -119,7 +119,7 @@ const AIProduct = {
 
     } catch (err) {
       console.warn('Backend auto-detect failed, using advanced local engine:', err.message);
-      return this._localAutoDetect(trimmedName, duplicates);
+      return this._localAutoDetect(trimmedName, localDuplicates);
     } finally {
       this._isDetecting = false;
     }
@@ -650,7 +650,138 @@ const AIProduct = {
             <span class="text-muted fst-italic" style="font-size:0.68rem;"><i class="bi bi-shield-check text-emerald"></i> Ready for Kenyan POS and Receipts</span>
           </div>
         </div>` : ''}
+
+        <!-- Responsive AI Action Buttons -->
+        <div class="col-12 mt-2 pt-2 border-top">
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="small fw-bold text-dark d-flex align-items-center gap-1" style="font-size: 0.75rem;">
+              <i class="bi bi-magic text-emerald"></i> <span>Responsive AI Actions:</span>
+            </div>
+            <div class="d-flex flex-wrap gap-1">
+              <button type="button" class="btn btn-sm btn-outline-success py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.73rem;" onclick="AIProduct.applySuggestedPricing()">
+                <i class="bi bi-cash-stack"></i> Apply Pricing (KSh ${analysis.suggestedRetailPriceKSh || 0})
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.73rem;" onclick="AIProduct.searchPinterestImage(null, true)">
+                <i class="bi bi-pinterest"></i> Browse Packaging Photos
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.73rem;" onclick="AIProduct.applySuggestedBarcode()">
+                <i class="bi bi-upc-scan"></i> Fill Barcode
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-info py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size: 0.73rem;" onclick="AIProduct.setupMultiUnitPackDeal()">
+                <i class="bi bi-boxes"></i> Setup Multi-Pack Deal
+              </button>
+            </div>
+          </div>
+        </div>
       `;
+    }
+  },
+
+  // ============================================================
+  // 3.5 RESPONSIVE AI ACTION HANDLERS
+  // ============================================================
+
+  applySuggestedPricing() {
+    if (!this._lastAnalysis) return;
+    const retail = this._lastAnalysis.suggestedRetailPriceKSh;
+    const wholesale = this._lastAnalysis.estimatedWholesalePriceKSh;
+
+    const unitPriceEl = document.getElementById('unit-price') || document.getElementById('fashion-selling-price');
+    const buyingCostEl = document.getElementById('buying-cost') || document.getElementById('fashion-buying-price');
+
+    let updated = false;
+    if (unitPriceEl && retail) {
+      unitPriceEl.value = retail;
+      this._highlightField(unitPriceEl);
+      updated = true;
+    }
+    if (buyingCostEl && wholesale) {
+      buyingCostEl.value = wholesale;
+      this._highlightField(buyingCostEl);
+      updated = true;
+    }
+
+    if (updated) {
+      if (typeof window.updateLivePreview === 'function') window.updateLivePreview();
+      this._showToast(`Applied AI Pricing: Buy KSh ${wholesale || '—'} · Sell KSh ${retail || '—'} (${this._lastAnalysis.recommendedMarginPercent || 20}% Margin)`, 'success');
+    }
+  },
+
+  applySuggestedBarcode() {
+    if (!this._lastAnalysis || !this._lastAnalysis.suggestedBarcode) return;
+    const barcode = this._lastAnalysis.suggestedBarcode;
+    const barcodeEl = document.getElementById('item-sku') || document.getElementById('product-barcode') || document.getElementById('fashion-sku');
+
+    if (barcodeEl) {
+      barcodeEl.value = barcode;
+      this._highlightField(barcodeEl);
+      this._showToast(`Assigned AI EAN-13 Barcode: ${barcode}`, 'success');
+    }
+  },
+
+  setupMultiUnitPackDeal() {
+    if (!this._lastAnalysis) return;
+    const name = this._lastAnalysis.productName || '';
+    const basePrice = Number(this._lastAnalysis.suggestedRetailPriceKSh) || 10;
+
+    let packQty = 3;
+    let packPrice = Math.round(basePrice * 3 * 0.9); // 10% discount default
+
+    // Special recognition for user's Steel Wool example: 1 for 10, 3 for 20!
+    if (name.toLowerCase().includes('steelwool') || name.toLowerCase().includes('steel wool') || name.toLowerCase().includes('scrubber')) {
+      packQty = 3;
+      packPrice = 20;
+    }
+
+    // Check if multi-unit panel exists or inform user
+    const packInput = document.getElementById('item-packaging');
+    if (packInput) {
+      packInput.value = `3-Pack (3 Units @ KSh ${packPrice})`;
+      this._highlightField(packInput);
+    }
+
+    if (window.Swal) {
+      Swal.fire({
+        title: '<i class="bi bi-boxes text-emerald me-1"></i>Multi-Pack Deal Configured',
+        html: `
+          <div class="text-start p-2">
+            <p class="mb-2">Recommended POS Pack Pricing for <strong>${this.escapeHtml(name)}</strong>:</p>
+            <div class="p-2 bg-light rounded border mb-2">
+              <div class="d-flex justify-content-between mb-1">
+                <span>Single Unit:</span>
+                <strong>1 Piece @ KSh ${basePrice.toFixed(2)}</strong>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span>Pack Deal:</span>
+                <strong class="text-emerald">${packQty} Pieces @ KSh ${packPrice.toFixed(2)}</strong>
+              </div>
+            </div>
+            <p class="small text-muted mb-0"><i class="bi bi-check-circle text-emerald me-1"></i>The POS checkout will automatically offer cashiers both 1-unit and ${packQty}-unit options when selling!</p>
+          </div>
+        `,
+        icon: 'info',
+        confirmButtonColor: '#10B981',
+        confirmButtonText: 'Great, Understood'
+      });
+    }
+  },
+
+  _highlightField(el) {
+    if (!el) return;
+    el.classList.add('ai-field-highlight');
+    setTimeout(() => el.classList.remove('ai-field-highlight'), 2000);
+  },
+
+  _showToast(msg, type = 'success') {
+    if (window.Swal) {
+      const Toast = Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2500,
+        timerProgressBar: false
+      });
+      Toast.fire({ icon: type, title: msg });
     }
   },
 
@@ -1055,8 +1186,33 @@ const AIProduct = {
 
   getLastAnalysis() {
     return this._lastAnalysis;
+  },
+
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 };
+
+// Inject CSS for responsive AI field highlights
+if (!document.getElementById('ai-highlight-style')) {
+  const styleEl = document.createElement('style');
+  styleEl.id = 'ai-highlight-style';
+  styleEl.textContent = `
+    .ai-field-highlight {
+      border-color: #10B981 !important;
+      background-color: #ecfdf5 !important;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25) !important;
+      transition: all 0.4s ease-in-out;
+    }
+  `;
+  document.head.appendChild(styleEl);
+}
 
 // Expose globally
 window.AIProduct = AIProduct;

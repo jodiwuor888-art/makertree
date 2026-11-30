@@ -2072,10 +2072,53 @@ class ApiService {
       answer = top.length ? 'Top products sold:\n' + top.map((t, i) => `${i+1}. **${t[0]}**: ${t[1]} units`).join('\n') : 'No sales recorded yet.';
     }
 
+    const actions = [];
+    if (qLower.includes('low') || qLower.includes('run out') || qLower.includes('stock') || qLower.includes('deplet') || qLower.includes('zimeisha') || qLower.includes('chache')) {
+      actions.push({ label: 'Restock in General Stock', url: 'stock.html', icon: 'bi-box-seam', variant: 'primary' });
+      actions.push({ label: 'Add New Product', url: 'add-item.html', icon: 'bi-plus-circle', variant: 'outline' });
+    }
+    if (qLower.includes('fashion') || qLower.includes('cloth') || qLower.includes('shoe') || qLower.includes('dress') || qLower.includes('shirt') || qLower.includes('apparel') || qLower.includes('nguo') || qLower.includes('viatu')) {
+      actions.push({ label: 'Open Clothing & Fashion', url: 'fashion.html', icon: 'bi-tag-fill', variant: 'info' });
+      actions.push({ label: 'Add Fashion Item', url: 'add-fashion.html', icon: 'bi-plus-circle-fill', variant: 'outline' });
+    }
+    if (qLower.includes('debt') || qLower.includes('owe') || qLower.includes('credit') || qLower.includes('madeni') || qLower.includes('deni')) {
+      actions.push({ label: 'Manage Customer Debts', url: 'debts.html', icon: 'bi-wallet2', variant: 'danger' });
+    }
+    if (qLower.includes('sold') || qLower.includes('sale') || qLower.includes('best') || qLower.includes('popular') || qLower.includes('revenue') || qLower.includes('today') || qLower.includes('yesterday') || qLower.includes('mauzo')) {
+      actions.push({ label: 'Record New Sale', url: 'record-sale.html', icon: 'bi-cart-check-fill', variant: 'success' });
+      actions.push({ label: 'View Sales History', url: 'sales-history.html', icon: 'bi-receipt', variant: 'outline' });
+      actions.push({ label: 'Generate Stock Report', url: 'reports.html', icon: 'bi-file-earmark-bar-graph', variant: 'outline' });
+    }
+    if (actions.length === 0) {
+      actions.push({ label: 'Check General Stock', url: 'stock.html', icon: 'bi-box-seam', variant: 'primary' });
+      actions.push({ label: 'Record Sale', url: 'record-sale.html', icon: 'bi-cart-check-fill', variant: 'success' });
+      actions.push({ label: 'Financial Reports', url: 'reports.html', icon: 'bi-file-earmark-bar-graph', variant: 'outline' });
+    }
+
+    const followUpPrompts = [];
+    if (qLower.includes('low') || qLower.includes('stock')) {
+      followUpPrompts.push('Which products sold most this week?', 'What is my clothing & fashion stock status?', 'How much debt is still outstanding?');
+    } else if (qLower.includes('debt') || qLower.includes('credit')) {
+      followUpPrompts.push('What were my total sales yesterday?', 'Which items are running low?', 'Which products have not sold recently?');
+    } else if (qLower.includes('fashion') || qLower.includes('cloth')) {
+      followUpPrompts.push('Which items are running low?', 'What were my total sales yesterday?', 'Which products sold most this week?');
+    } else {
+      followUpPrompts.push('Which items are running low?', 'How much debt is still outstanding?', 'What is my clothing & fashion stock status?');
+    }
+
     return {
       question,
       answer,
       dataGrounded: true,
+      actions,
+      followUpPrompts,
+      quickMetrics: {
+        todaySalesKSh: todayTotal,
+        yesterdaySalesKSh: yesterdayTotal,
+        totalOutstandingDebtKSh: debts.reduce((acc, d) => acc + (Number(d.remainingBalance) || 0), 0),
+        lowStockCount: lowStock.length,
+        totalStockValueKSh: totalStockVal
+      },
       generatedAt: new Date().toLocaleTimeString()
     };
   }
