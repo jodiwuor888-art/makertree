@@ -2640,6 +2640,287 @@ class ApiService {
   }
 
   // =========================================================================
+  // CUSTOMER MONEY LEFT BEHIND & COLLECTION MANAGEMENT MODULE
+  // =========================================================================
+
+  async getCustomerMoneyDashboard() {
+    if (this.isBackendOnline) {
+      try {
+        const res = await this._fetch('/customer-money/dashboard');
+        if (res && res.ok) {
+          const data = await res.json();
+          this._setLocal('smart_duka_cm_dash_v1', data);
+          return data;
+        }
+      } catch (err) {
+        console.warn('API getCustomerMoneyDashboard error, using local fallback:', err);
+      }
+    }
+    const localRecords = this._getLocal('smart_duka_customer_money_v1') || [];
+    const heldRecords = localRecords.filter(r => r.status === 'UNCLAIMED' || r.status === 'PARTIALLY_COLLECTED');
+    const totalHeld = heldRecords.reduce((sum, r) => sum + (Number(r.remainingBalance) || 0), 0);
+    const unclaimedCount = localRecords.filter(r => r.status === 'UNCLAIMED').length;
+    const partiallyCollectedCount = localRecords.filter(r => r.status === 'PARTIALLY_COLLECTED').length;
+    const collectedCount = localRecords.filter(r => r.status === 'COLLECTED').length;
+
+    const collections = this._getLocal('smart_duka_cm_collections_v1') || [];
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayCollections = collections.filter(c => (c.collectionDate || '').startsWith(todayStr));
+    const todayCollected = todayCollections.reduce((sum, c) => sum + (Number(c.amountCollected) || 0), 0);
+
+    return {
+      totalMoneyHeld: totalHeld,
+      unclaimedCount,
+      partiallyCollectedCount,
+      collectedCount,
+      totalCollectedToday: todayCollected,
+      totalAwaitingCollection: totalHeld
+    };
+  }
+
+  async getCustomerMoneyRecords(search = '', status = '') {
+    if (this.isBackendOnline) {
+      try {
+        let url = '/customer-money';
+        const params = new URLSearchParams();
+        if (search) params.append('search', search);
+        if (status) params.append('status', status);
+        if (params.toString()) url += `?${params.toString()}`;
+
+        const res = await this._fetch(url);
+        if (res && res.ok) {
+          const list = await res.json();
+          this._setLocal('smart_duka_customer_money_v1', list);
+          return list;
+        }
+      } catch (err) {
+        console.warn('API getCustomerMoneyRecords error, using local fallback:', err);
+      }
+    }
+    let local = this._getLocal('smart_duka_customer_money_v1') || [];
+    if (search) {
+      const q = search.toLowerCase();
+      local = local.filter(r =>
+        (r.customerName || '').toLowerCase().includes(q) ||
+        (r.referenceNumber || '').toLowerCase().includes(q) ||
+        (r.customerPhone || '').includes(q)
+      );
+    }
+    if (status && status !== 'ALL') {
+      local = local.filter(r => r.status === status);
+    }
+    return local;
+  }
+
+  async getCustomerMoneyRecord(id) {
+    if (this.isBackendOnline) {
+      try {
+        const res = await this._fetch(`/customer-money/${id}`);
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('API getCustomerMoneyRecord error, using local fallback:', err);
+      }
+    }
+    const list = this._getLocal('smart_duka_customer_money_v1') || [];
+    return list.find(r => String(r.id) === String(id)) || null;
+  }
+
+  async recordCustomerMoney(data) {
+    if (this.isBackendOnline) {
+      const res = await this._fetch('/customer-money', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const record = await res.json();
+        const local = this._getLocal('smart_duka_customer_money_v1') || [];
+        local.unshift(record);
+        this._setLocal('smart_duka_customer_money_v1', local);
+        return record;
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to record customer money.');
+    }
+
+    // Local fallback
+    const local = this._getLocal('smart_duka_customer_money_v1') || [];
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randPart = Math.floor(1000 + Math.random() * 9000);
+    const amount = Number(data.amount) || 0;
+    const currentUser = this.getCurrentUser() || {};
+
+    const newRecord = {
+      id: Date.now(),
+      referenceNumber: `CML-${datePart}-${randPart}`,
+      customerName: data.customerName.trim(),
+      customerPhone: data.customerPhone ? data.customerPhone.trim() : null,
+      amount: amount,
+      amountCollected: 0,
+      remainingBalance: amount,
+      status: 'UNCLAIMED',
+      reason: data.reason.trim(),
+      saleReference: data.saleReference ? data.saleReference.trim() : null,
+      recordedAt: new Date().toISOString(),
+      staffName: currentUser.fullName || currentUser.name || 'Current User',
+      cancellationReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      updatedAt: new Date().toISOString()
+    };
+    local.unshift(newRecord);
+    this._setLocal('smart_duka_customer_money_v1', local);
+    return newRecord;
+  }
+
+  async collectCustomerMoney(id, data) {
+    if (this.isBackendOnline) {
+      const res = await this._fetch(`/customer-money/${id}/collect`, {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const collection = await res.json();
+        const local = this._getLocal('smart_duka_customer_money_v1') || [];
+        const idx = local.findIndex(r => String(r.id) === String(id));
+        if (idx !== -1) {
+          local[idx].remainingBalance = collection.remainingBalance;
+          local[idx].amountCollected = (Number(local[idx].amountCollected) || 0) + Number(collection.amountCollected);
+          local[idx].status = collection.remainingBalance <= 0 ? 'COLLECTED' : 'PARTIALLY_COLLECTED';
+          local[idx].updatedAt = new Date().toISOString();
+          this._setLocal('smart_duka_customer_money_v1', local);
+        }
+        const collections = this._getLocal('smart_duka_cm_collections_v1') || [];
+        collections.unshift(collection);
+        this._setLocal('smart_duka_cm_collections_v1', collections);
+        return collection;
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to process money collection.');
+    }
+
+    // Local fallback
+    const local = this._getLocal('smart_duka_customer_money_v1') || [];
+    const idx = local.findIndex(r => String(r.id) === String(id));
+    if (idx === -1) throw new Error('Customer money record not found.');
+
+    const record = local[idx];
+    const collectAmt = Number(data.amount) || 0;
+    if (collectAmt <= 0) throw new Error('Collection amount must be greater than zero.');
+    if (collectAmt > record.remainingBalance) throw new Error(`Collection amount exceeds remaining balance of KSh ${record.remainingBalance}.`);
+
+    const prevBal = record.remainingBalance;
+    const newRemaining = prevBal - collectAmt;
+    const newCollected = (Number(record.amountCollected) || 0) + collectAmt;
+
+    record.remainingBalance = newRemaining;
+    record.amountCollected = newCollected;
+    record.status = newRemaining <= 0 ? 'COLLECTED' : 'PARTIALLY_COLLECTED';
+    record.updatedAt = new Date().toISOString();
+    local[idx] = record;
+    this._setLocal('smart_duka_customer_money_v1', local);
+
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const randPart = Math.floor(1000 + Math.random() * 9000);
+    const currentUser = this.getCurrentUser() || {};
+
+    const collection = {
+      id: Date.now(),
+      receiptNumber: `CMC-${datePart}-${randPart}`,
+      moneyId: record.id,
+      moneyReference: record.referenceNumber,
+      customerName: record.customerName,
+      amountCollected: collectAmt,
+      previousBalance: prevBal,
+      remainingBalance: newRemaining,
+      collectionDate: new Date().toISOString(),
+      paymentMethod: data.paymentMethod || 'CASH',
+      recipientName: data.recipientName || record.customerName,
+      recipientPhone: data.recipientPhone || record.customerPhone,
+      releasedByName: currentUser.fullName || currentUser.name || 'Staff Member',
+      notes: data.notes || ''
+    };
+
+    const collections = this._getLocal('smart_duka_cm_collections_v1') || [];
+    collections.unshift(collection);
+    this._setLocal('smart_duka_cm_collections_v1', collections);
+    return collection;
+  }
+
+  async cancelCustomerMoney(id, reason) {
+    if (this.isBackendOnline) {
+      const res = await this._fetch(`/customer-money/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason })
+      });
+      if (res.ok) {
+        const cancelled = await res.json();
+        const local = this._getLocal('smart_duka_customer_money_v1') || [];
+        const idx = local.findIndex(r => String(r.id) === String(id));
+        if (idx !== -1) {
+          local[idx] = cancelled;
+          this._setLocal('smart_duka_customer_money_v1', local);
+        }
+        return cancelled;
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to cancel record.');
+    }
+
+    const local = this._getLocal('smart_duka_customer_money_v1') || [];
+    const idx = local.findIndex(r => String(r.id) === String(id));
+    if (idx === -1) throw new Error('Record not found.');
+    if (local[idx].amountCollected > 0) throw new Error('Cannot cancel record where money was already collected.');
+
+    const currentUser = this.getCurrentUser() || {};
+    local[idx].status = 'CANCELLED';
+    local[idx].cancellationReason = reason;
+    local[idx].cancelledBy = currentUser.fullName || currentUser.name || 'Admin';
+    local[idx].cancelledAt = new Date().toISOString();
+    local[idx].remainingBalance = 0;
+    local[idx].updatedAt = new Date().toISOString();
+    this._setLocal('smart_duka_customer_money_v1', local);
+    return local[idx];
+  }
+
+  async getCustomerMoneyCollections(id) {
+    if (this.isBackendOnline) {
+      try {
+        const res = await this._fetch(`/customer-money/${id}/collections`);
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('API getCustomerMoneyCollections error:', err);
+      }
+    }
+    const collections = this._getLocal('smart_duka_cm_collections_v1') || [];
+    return collections.filter(c => String(c.moneyId) === String(id));
+  }
+
+  async getCustomerMoneyAuditLogs(id) {
+    if (this.isBackendOnline) {
+      try {
+        const res = await this._fetch(`/customer-money/${id}/audit-logs`);
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('API getCustomerMoneyAuditLogs error:', err);
+      }
+    }
+    return [];
+  }
+
+  async getCustomerMoneyReports(params = {}) {
+    if (this.isBackendOnline) {
+      try {
+        const qs = new URLSearchParams(params).toString();
+        const res = await this._fetch(`/customer-money/reports${qs ? '?' + qs : ''}`);
+        if (res && res.ok) return await res.json();
+      } catch (err) {
+        console.warn('API getCustomerMoneyReports error:', err);
+      }
+    }
+    return this.getCustomerMoneyRecords('', params.status || '');
+  }
+
+  // =========================================================================
   // INTERNAL STORAGE HELPERS
   // =========================================================================
 

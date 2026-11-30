@@ -201,6 +201,61 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
                     ")");
         } catch (Exception ignored) {}
 
+        // Customer Money Left Behind & Collection tables
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS customer_money (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "reference_number VARCHAR(50) NOT NULL UNIQUE, " +
+                    "customer_name VARCHAR(255) NOT NULL, " +
+                    "customer_phone VARCHAR(50), " +
+                    "amount NUMERIC(15,2) NOT NULL, " +
+                    "amount_collected NUMERIC(15,2) NOT NULL DEFAULT 0.00, " +
+                    "remaining_balance NUMERIC(15,2) NOT NULL DEFAULT 0.00, " +
+                    "status VARCHAR(30) NOT NULL DEFAULT 'UNCLAIMED', " +
+                    "reason TEXT NOT NULL, " +
+                    "sale_reference VARCHAR(100), " +
+                    "recorded_at TIMESTAMP NOT NULL DEFAULT NOW(), " +
+                    "created_by BIGINT, " +
+                    "tenant_id BIGINT, " +
+                    "cancellation_reason TEXT, " +
+                    "cancelled_by BIGINT, " +
+                    "cancelled_at TIMESTAMP, " +
+                    "updated_at TIMESTAMP NOT NULL DEFAULT NOW()" +
+                    ")");
+        } catch (Exception ignored) {}
+
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS customer_money_collections (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "receipt_number VARCHAR(50) NOT NULL UNIQUE, " +
+                    "customer_money_id BIGINT NOT NULL, " +
+                    "amount_collected NUMERIC(15,2) NOT NULL, " +
+                    "previous_balance NUMERIC(15,2) NOT NULL, " +
+                    "remaining_balance NUMERIC(15,2) NOT NULL, " +
+                    "collection_date TIMESTAMP NOT NULL DEFAULT NOW(), " +
+                    "payment_method VARCHAR(50) NOT NULL DEFAULT 'CASH', " +
+                    "recipient_name VARCHAR(255) NOT NULL, " +
+                    "recipient_phone VARCHAR(50), " +
+                    "released_by BIGINT, " +
+                    "notes TEXT, " +
+                    "tenant_id BIGINT" +
+                    ")");
+        } catch (Exception ignored) {}
+
+        try {
+            jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS customer_money_audit_logs (" +
+                    "id BIGSERIAL PRIMARY KEY, " +
+                    "customer_money_id BIGINT NOT NULL, " +
+                    "action VARCHAR(50) NOT NULL, " +
+                    "description TEXT NOT NULL, " +
+                    "performed_by BIGINT, " +
+                    "performed_at TIMESTAMP NOT NULL DEFAULT NOW(), " +
+                    "previous_balance NUMERIC(15,2), " +
+                    "new_balance NUMERIC(15,2), " +
+                    "tenant_id BIGINT" +
+                    ")");
+        } catch (Exception ignored) {}
+
         // Ensure "Joash" or any accidentally suspended/inactive accounts are corrected
         try {
             jdbcTemplate.update("UPDATE users SET is_suspended = FALSE, is_active = TRUE, failed_login_attempts = 0, lockout_until = NULL WHERE LOWER(username) = 'joash' OR LOWER(email) LIKE '%joash%'");

@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/favicon.svg">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.svg">
+  <meta name="theme-color" content="#0A1628">
+  <link rel="manifest" href="../site.webmanifest">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Money Held & Collections | Smart Shop</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/stock.css">
+  <link rel="stylesheet" href="../css/forms.css">
+  <link rel="stylesheet" href="../css/responsive.css">
+
+  <style>
+    .money-banner-redesign {
+      background: linear-gradient(135deg, #14213D 0%, #1e293b 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 1.5rem 1.75rem;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      width: 100%;
+      box-sizing: border-box;
+      box-shadow: 0 4px 20px rgba(20, 33, 61, 0.2);
+    }
+    .money-banner-header-content {
+      display: flex;
+      align-items: center;
+      gap: 1.15rem;
+      flex: 1 1 340px;
+      min-width: 0;
+    }
+    .money-banner-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #F59E0B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      flex-shrink: 0;
+    }
+    .money-banner-text h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #FFFFFF;
+      margin: 0 0 0.25rem;
+    }
+    .money-banner-text p {
+      font-size: 0.82rem;
+      color: #CBD5E1;
+      margin: 0;
+      line-height: 1.4;
+    }
+    .nav-tabs-custom {
+      border-bottom: 2px solid #E2E8F0;
+      gap: 0.5rem;
+    }
+    .nav-tabs-custom .nav-link {
+      border: none;
+      color: #64748B;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: all 0.2s ease;
+      background: transparent;
+    }
+    .nav-tabs-custom .nav-link:hover {
+      color: #14213D;
+      background: rgba(20, 33, 61, 0.04);
+    }
+    .nav-tabs-custom .nav-link.active {
+      color: #F59E0B;
+      background: #FFFFFF;
+      border-bottom: 3px solid #F59E0B;
+    }
+    .badge-status-unclaimed {
+      background-color: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FCD34D;
+      font-weight: 700;
+    }
+    .badge-status-partially {
+      background-color: #DBEAFE;
+      color: #1E40AF;
+      border: 1px solid #93C5FD;
+      font-weight: 700;
+    }
+    .badge-status-collected {
+      background-color: #D1FAE5;
+      color: #065F46;
+      border: 1px solid #6EE7B7;
+      font-weight: 700;
+    }
+    .badge-status-cancelled {
+      background-color: #FEE2E2;
+      color: #991B1B;
+      border: 1px solid #FCA5A5;
+      font-weight: 700;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-receipt-card, #printable-receipt-card * {
+        visibility: visible;
+      }
+      #printable-receipt-card {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+<div id="app-wrapper">
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="app-sidebar" id="app-sidebar">
+    <div>
+      <div class="sidebar-header">
+        <a href="../index.html" class="brand-wrapper">
+          <div class="brand-icon"><i class="bi bi-shop"></i></div>
+          <div class="brand-text">
+            <span class="brand-name">MamaVelma</span>
+            <span class="brand-sub">Smart Shop</span>
+          </div>
+        </a>
+        <button class="sidebar-close-btn d-lg-none" id="sidebar-close-btn" aria-label="Close sidebar">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <div class="sidebar-menu-wrapper">
+        <div class="sidebar-menu-label">Main Menu</div>
+        <ul class="sidebar-nav">
+          <li>
+            <a href="../index.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="stock.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-box-seam-fill"></i><span>General Stock</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="fashion.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-tag-fill text-info"></i><span>Clothing & Fashion</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="debts.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-wallet2"></i><span>Debt Management</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="customer-money.html" class="sidebar-link active">
+              <span class="sidebar-link-content"><i class="bi bi-safe2-fill text-warning"></i><span>Customer Money</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="low-stock.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-exclamation-triangle"></i><span>Low-Stock Alerts</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="movements.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-arrow-left-right"></i><span>Stock Movements</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="add-item.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content"><i class="bi bi-plus-circle"></i><span>Add Item</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="record-sale.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-cart-check"></i><span>Record Sale</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="sales-history.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-receipt"></i><span>Sales History</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="expiry.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-calendar-x"></i><span>Expiry & Condition</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="reports.html" class="sidebar-link">
+              <span class="sidebar-link-content"><i class="bi bi-file-earmark-bar-graph"></i><span>Stock Reports</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="super-admin.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content"><i class="bi bi-shield-shaded text-info"></i><span>Super Admin Portal</span></span>
+            </a>
+          </li>
+          <li>
+            <a href="settings.html" class="sidebar-link" data-role-require="ADMIN">
+              <span class="sidebar-link-content"><i class="bi bi-gear"></i><span>Settings</span></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile-badge">
+        <div class="user-avatar" id="sidebar-user-avatar"><i class="bi bi-person"></i></div>
+        <div class="user-info">
+          <p class="user-name" id="sidebar-user-name-footer">Authorized Cashier</p>
+          <span class="user-role" id="sidebar-user-role">Shop Staff</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="app-main">
+    <div class="content-wrapper">
+      
+      <!-- Top Banner -->
+      <div class="money-banner-redesign mb-4">
+        <div class="money-banner-header-content">
+          <div class="money-banner-icon">
+            <i class="bi bi-cash-stack"></i>
+          </div>
+          <div class="money-banner-text">
+            <h2>Customer Money Left Behind & Collections</h2>
+            <p>Safely manage money customers have left at the shop to collect later (Customer Liability held in trust).</p>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-warning fw-bold text-dark d-flex align-items-center gap-2" onclick="openRecordMoneyModal()">
+            <i class="bi bi-plus-circle-fill"></i>
+            <span>Record Money Left Behind</span>
+          </button>
+          <button type="button" class="btn btn-outline-light d-flex align-items-center gap-2" onclick="exportCustomerMoneyCSV()">
+            <i class="bi bi-file-earmark-spreadsheet"></i>
+            <span>Export CSV</span>
+          </button>
+          <button type="button" class="btn btn-outline-light" onclick="loadAllCustomerMoneyData()" title="Refresh Data">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Analytics Cards -->
+      <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+          <div class="card card-custom border-0 shadow-sm p-3 border-start border-warning border-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small fw-bold text-uppercase">Total Money Currently Held</div>
+                <div class="fs-4 fw-bold text-warning" id="stat-total-held">KSh 0.00</div>
+                <div class="small text-muted">Awaiting Customer Collection</div>
+              </div>
+              <div class="fs-2 text-warning opacity-75"><i class="bi bi-safe2"></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+          <div class="card card-custom border-0 shadow-sm p-3 border-start border-primary border-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small fw-bold text-uppercase">Unclaimed Records</div>
+                <div class="fs-4 fw-bold text-primary" id="stat-unclaimed-count">0</div>
+                <div class="small text-muted">Untouched / 100% Pending</div>
+              </div>
+              <div class="fs-2 text-primary opacity-75"><i class="bi bi-clock-history"></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+          <div class="card card-custom border-0 shadow-sm p-3 border-start border-info border-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small fw-bold text-uppercase">Partially Collected</div>
+                <div class="fs-4 fw-bold text-info" id="stat-partial-count">0</div>
+                <div class="small text-muted">Partial Balance Remains</div>
+              </div>
+              <div class="fs-2 text-info opacity-75"><i class="bi bi-pie-chart-fill"></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+          <div class="card card-custom border-0 shadow-sm p-3 border-start border-success border-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <div class="text-muted small fw-bold text-uppercase">Collected Today</div>
+                <div class="fs-4 fw-bold text-success" id="stat-today-collected">KSh 0.00</div>
+                <div class="small text-muted">Released to customers today</div>
+              </div>
+              <div class="fs-2 text-success opacity-75"><i class="bi bi-check2-circle"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <ul class="nav nav-tabs-custom mb-3" id="customerMoneyTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-ledger-btn" data-bs-toggle="tab" data-bs-target="#tab-ledger" type="button" role="tab">
+            <i class="bi bi-journal-text"></i>
+            <span>Active Money Ledger</span>
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-payouts-btn" data-bs-toggle="tab" data-bs-target="#tab-payouts" type="button" role="tab">
+            <i class="bi bi-receipt-cutoff"></i>
+            <span>Collection Payouts & Receipts</span>
+          </button>
+        </li>
+      </ul>
+
+      <!-- Tab Content -->
+      <div class="tab-content" id="customerMoneyTabsContent">
+        
+        <!-- Tab 1: Ledger -->
+        <div class="tab-pane fade show active" id="tab-ledger" role="tabpanel">
+          <div class="card card-custom border-0 shadow-sm p-3 mb-4">
+            <div class="row g-2 align-items-center mb-3">
+              <div class="col-md-5">
+                <div class="input-group">
+                  <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                  <input type="text" id="money-search-input" class="form-control border-start-0" placeholder="Search by customer name, phone, or reference...">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="input-group">
+                  <span class="input-group-text bg-white">Status:</span>
+                  <select id="money-status-filter" class="form-select">
+                    <option value="ALL">All Statuses</option>
+                    <option value="UNCLAIMED">Unclaimed</option>
+                    <option value="PARTIALLY_COLLECTED">Partially Collected</option>
+                    <option value="COLLECTED">Fully Collected</option>
+                    <option value="CANCELLED">Cancelled</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-md-3 text-end">
+                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearFilters()">Clear Filters</button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" id="money-ledger-table">
+                <thead class="table-light">
+                  <tr>
+                    <th>Ref Number</th>
+                    <th>Customer Name</th>
+                    <th>Contact Phone</th>
+                    <th>Original Amount</th>
+                    <th>Collected</th>
+                    <th>Remaining Balance</th>
+                    <th>Status</th>
+                    <th>Recorded Date</th>
+                    <th>Staff</th>
+                    <th class="text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="money-ledger-tbody">
+                  <tr>
+                    <td colspan="10" class="text-center py-4 text-muted">
+                      <div class="spinner-border spinner-border-sm text-warning me-2"></div>
+                      Loading customer money records...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Collection Payouts -->
+        <div class="tab-pane fade" id="tab-payouts" role="tabpanel">
+          <div class="card card-custom border-0 shadow-sm p-3 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+              <div>
+                <h5 class="fw-bold text-navy mb-1">Collection Payouts & Release Receipts</h5>
+                <p class="text-muted small mb-0">Every transaction releasing customer funds is audited and permanently recorded.</p>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0" id="payouts-table">
+                <thead class="table-light">
+                  <tr>
+                    <th>Receipt No.</th>
+                    <th>Money Ref</th>
+                    <th>Customer Name</th>
+                    <th>Amount Released</th>
+                    <th>Remaining Bal</th>
+                    <th>Payment Method</th>
+                    <th>Recipient</th>
+                    <th>Released By</th>
+                    <th>Date & Time</th>
+                    <th class="text-end">Voucher / Receipt</th>
+                  </tr>
+                </thead>
+                <tbody id="payouts-tbody">
+                  <tr>
+                    <td colspan="10" class="text-center py-4 text-muted">Loading collection payouts...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 1: RECORD MONEY LEFT BEHIND -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalRecordMoney" tabindex="-1" aria-labelledby="modalRecordMoneyLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-navy text-white" style="background:#14213D;">
+        <h5 class="modal-title fw-bold" id="modalRecordMoneyLabel">
+          <i class="bi bi-cash-coin text-warning me-2"></i>Record Money Left Behind
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="record-money-form" onsubmit="handleRecordMoneySubmit(event)">
+        <div class="modal-body p-4">
+          <div class="alert alert-info py-2 small d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-info-circle-fill fs-5"></i>
+            <div>This records customer funds held in safekeeping. It does not alter POS stock or sales revenue.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Customer Full Name <span class="text-danger">*</span></label>
+            <input type="text" id="rm-customer-name" class="form-control" required placeholder="e.g. John Kamau or Mary Wanjiku">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Customer Phone Number <span class="text-muted small">(Optional)</span></label>
+            <input type="tel" id="rm-customer-phone" class="form-control" placeholder="e.g. 0712345678">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Amount Left Behind (KSh) <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">KSh</span>
+              <input type="number" id="rm-amount" class="form-control" step="0.50" min="1" required placeholder="e.g. 1000.00">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Reason / Description <span class="text-danger">*</span></label>
+            <textarea id="rm-reason" class="form-control" rows="2" required placeholder="e.g. Customer forgot balance change from KSh 1,000 cash; will collect in evening."></textarea>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Related Sale Reference <span class="text-muted small">(Optional)</span></label>
+            <input type="text" id="rm-sale-ref" class="form-control" placeholder="e.g. SALE-20261130-1234 (if linked to a sale)">
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning fw-bold text-dark px-4" id="btn-save-money">
+            <i class="bi bi-check-circle-fill me-1"></i>Save Record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 2: PROCESS MONEY COLLECTION (PAYOUT) -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalCollectMoney" tabindex="-1" aria-labelledby="modalCollectMoneyLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-navy text-white" style="background:#14213D;">
+        <h5 class="modal-title fw-bold" id="modalCollectMoneyLabel">
+          <i class="bi bi-cash-stack text-success me-2"></i>Release Money to Customer
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="collect-money-form" onsubmit="handleCollectMoneySubmit(event)">
+        <input type="hidden" id="col-money-id">
+        <div class="modal-body p-4">
+          <!-- Summary card -->
+          <div class="p-3 bg-light rounded border mb-3">
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted small">Customer Name:</span>
+              <strong id="col-summary-customer">—</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted small">Record Ref:</span>
+              <strong id="col-summary-ref" class="text-primary">—</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted small">Original Amount:</span>
+              <strong id="col-summary-original">KSh 0.00</strong>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted small">Already Collected:</span>
+              <strong id="col-summary-collected" class="text-muted">KSh 0.00</strong>
+            </div>
+            <div class="d-flex justify-content-between border-top pt-2 mt-2">
+              <span class="fw-bold">Remaining Balance Held:</span>
+              <strong id="col-summary-remaining" class="text-warning fs-5">KSh 0.00</strong>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label fw-bold mb-0">Amount Being Collected (KSh) <span class="text-danger">*</span></label>
+              <button type="button" class="btn btn-outline-warning btn-sm py-0" onclick="fillFullCollection()">Collect Full Balance</button>
+            </div>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">KSh</span>
+              <input type="number" id="col-amount" class="form-control form-control-lg fw-bold text-success" step="0.50" min="1" required>
+            </div>
+            <div class="form-text small">Partial collection is supported. Max: <span id="col-max-text">0.00</span></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Payment Method Used for Release</label>
+            <select id="col-payment-method" class="form-select">
+              <option value="CASH">Cash (Shop Till)</option>
+              <option value="MPESA">M-Pesa</option>
+              <option value="BANK_TRANSFER">Bank Transfer</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-7">
+              <label class="form-label fw-bold">Recipient Name <span class="text-danger">*</span></label>
+              <input type="text" id="col-recipient-name" class="form-control" required placeholder="Person picking up the funds">
+            </div>
+            <div class="col-5">
+              <label class="form-label fw-bold">Recipient Phone</label>
+              <input type="tel" id="col-recipient-phone" class="form-control" placeholder="Contact phone">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Notes / Verification Remarks <span class="text-muted small">(Optional)</span></label>
+            <input type="text" id="col-notes" class="form-control" placeholder="e.g. Verified by ID, customer confirmed receiving cash">
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success fw-bold px-4" id="btn-submit-collection">
+            <i class="bi bi-check2-circle me-1"></i>Confirm & Release Funds
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 3: COLLECTION RECEIPT / VOUCHER (PRINTABLE) -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalCustomerMoneyReceipt" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-navy text-white d-flex justify-content-between align-items-center" style="background:#14213D;">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-printer text-warning me-2"></i>Money Collection Receipt
+        </h5>
+        <div>
+          <button type="button" class="btn btn-sm btn-light me-2" onclick="printReceiptDirectly()">
+            <i class="bi bi-printer-fill me-1"></i>Print Receipt
+          </button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+      </div>
+      <div class="modal-body p-4 bg-light">
+        <div id="printable-receipt-card" class="bg-white p-4 rounded shadow-sm border font-monospace" style="font-size: 0.9rem;">
+          <!-- Content injected via JS -->
+        </div>
+      </div>
+      <div class="modal-footer bg-white border-0">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary" onclick="printReceiptDirectly()">
+          <i class="bi bi-printer-fill me-1"></i>Print Now
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 4: CANCEL RECORD -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalCancelMoney" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-x-octagon-fill me-2"></i>Cancel Customer Money Record
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="cancel-money-form" onsubmit="handleCancelMoneySubmit(event)">
+        <input type="hidden" id="cancel-money-id">
+        <div class="modal-body p-4">
+          <div class="alert alert-danger py-2 small mb-3">
+            <strong>Warning:</strong> Cancellation permanently cancels this record. This action cannot be undone and will be logged in the audit trail.
+          </div>
+          <p class="mb-3">Are you sure you want to cancel customer money record for <strong id="cancel-customer-name">—</strong>?</p>
+          <div class="mb-3">
+            <label class="form-label fw-bold">Reason for Cancellation <span class="text-danger">*</span></label>
+            <textarea id="cancel-reason" class="form-control" rows="3" required placeholder="State why this record is being cancelled..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Never Mind</button>
+          <button type="submit" class="btn btn-danger fw-bold px-4">Confirm Cancellation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 5: AUDIT LOGS & HISTORY -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalAuditLogs" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-navy text-white" style="background:#14213D;">
+        <h5 class="modal-title fw-bold">
+          <i class="bi bi-shield-check text-info me-2"></i>Audit Trail & Event History
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped">
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Action</th>
+                <th>Staff Member</th>
+                <th>Description</th>
+                <th>Balance After</th>
+              </tr>
+            </thead>
+            <tbody id="audit-logs-tbody">
+              <tr><td colspan="5" class="text-center text-muted">Loading logs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<footer class="app-footer text-center py-3 border-top mt-5">
+  <div class="container-fluid">
+    <p class="mb-0">copyright2026  mamavelma smart shop at all rights resevered and designed by Joash Odiwuor</p>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/customer-money.js"></script>
+</body>
+</html>
