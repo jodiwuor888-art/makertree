@@ -38,6 +38,9 @@ public class SuperAdminController {
     private final ke.smartshop.service.SecurityAlertService securityAlertService;
     private final ke.smartshop.service.TokenBlacklistService tokenBlacklistService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     public SuperAdminController(UserRepository userRepository,
                                 AdminSubscriptionRepository subscriptionRepository,
                                 SubscriptionPaymentRepository paymentRepository,
@@ -198,6 +201,7 @@ public class SuperAdminController {
     }
 
     @DeleteMapping("/shops/{id}")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> deleteShop(@PathVariable Long id, Authentication auth) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Shop not found with ID: " + id));
@@ -210,22 +214,38 @@ public class SuperAdminController {
             subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete);
         } catch (Exception ignored) {}
 
-        // 2. Delete or detach users belonging to this tenant
+        // 2. Clear all foreign key references to this tenant before deleting the tenant row
         try {
-            List<User> users = userRepository.findByTenant(tenant);
-            for (User u : users) {
-                userRepository.delete(u);
+            if (entityManager != null) {
+                entityManager.createNativeQuery("UPDATE users SET tenant_id = NULL WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery("UPDATE debtors SET tenant_id = NULL WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery("UPDATE products SET tenant_id = NULL WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery("UPDATE sales SET tenant_id = NULL WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery("UPDATE stock_movements SET tenant_id = NULL WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
+                entityManager.createNativeQuery("DELETE FROM admin_subscriptions WHERE tenant_id = :id").setParameter("id", id).executeUpdate();
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            // Fallback: detach via JPA repositories
+            try {
+                List<User> users = userRepository.findByTenant(tenant);
+                for (User u : users) { u.setTenant(null); userRepository.save(u); }
+            } catch (Exception ignored) {}
+            try {
+                List<Product> products = productRepository.findByTenant(tenant);
+                for (Product p : products) { p.setTenant(null); productRepository.save(p); }
+            } catch (Exception ignored) {}
+        }
 
-        // 3. Delete products belonging to this tenant
+        // 3. Delete the tenant record cleanly
         try {
-            List<Product> products = productRepository.findByTenant(tenant);
-            productRepository.deleteAll(products);
-        } catch (Exception ignored) {}
-
-        // 4. Delete the tenant record
-        tenantRepository.delete(tenant);
+            if (entityManager != null) {
+                entityManager.createNativeQuery("DELETE FROM tenants WHERE id = :id").setParameter("id", id).executeUpdate();
+            } else {
+                tenantRepository.delete(tenant);
+            }
+        } catch (Exception e) {
+            tenantRepository.delete(tenant);
+        }
 
         // Audit log
         try {
@@ -242,14 +262,48 @@ public class SuperAdminController {
     }
 
     @DeleteMapping("/shops")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> deleteAllShops(Authentication auth) {
-        List<Tenant> tenants = tenantRepository.findAll();
-        long count = tenants.size();
-        for (Tenant tenant : tenants) {
-            try { subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete); } catch (Exception ignored) {}
-            try { userRepository.deleteAll(userRepository.findByTenant(tenant)); } catch (Exception ignored) {}
-            try { productRepository.deleteAll(productRepository.findByTenant(tenant)); } catch (Exception ignored) {}
-            tenantRepository.delete(tenant);
+        long count = tenantRepository.count();
+
+        try {
+            if (entityManager != null) {
+                entityManager.createNativeQuery("UPDATE users SET tenant_id = NULL").executeUpdate();
+                entityManager.createNativeQuery("UPDATE debtors SET tenant_id = NULL").executeUpdate();
+                entityManager.createNativeQuery("UPDATE products SET tenant_id = NULL").executeUpdate();
+                entityManager.createNativeQuery("UPDATE sales SET tenant_id = NULL").executeUpdate();
+                entityManager.createNativeQuery("UPDATE stock_movements SET tenant_id = NULL").executeUpdate();
+                entityManager.createNativeQuery("DELETE FROM admin_subscriptions").executeUpdate();
+                entityManager.createNativeQuery("DELETE FROM tenants").executeUpdate();
+            } else {
+                List<Tenant> tenants = tenantRepository.findAll();
+                for (Tenant tenant : tenants) {
+                    try { subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete); } catch (Exception ignored) {}
+                    try {
+                        List<User> users = userRepository.findByTenant(tenant);
+                        for (User u : users) { u.setTenant(null); userRepository.save(u); }
+                    } catch (Exception ignored) {}
+                    try {
+                        List<Product> products = productRepository.findByTenant(tenant);
+                        for (Product p : products) { p.setTenant(null); productRepository.save(p); }
+                    } catch (Exception ignored) {}
+                    tenantRepository.delete(tenant);
+                }
+            }
+        } catch (Exception e) {
+            List<Tenant> tenants = tenantRepository.findAll();
+            for (Tenant tenant : tenants) {
+                try { subscriptionRepository.findByTenant(tenant).ifPresent(subscriptionRepository::delete); } catch (Exception ignored) {}
+                try {
+                    List<User> users = userRepository.findByTenant(tenant);
+                    for (User u : users) { u.setTenant(null); userRepository.save(u); }
+                } catch (Exception ignored) {}
+                try {
+                    List<Product> products = productRepository.findByTenant(tenant);
+                    for (Product p : products) { p.setTenant(null); productRepository.save(p); }
+                } catch (Exception ignored) {}
+                try { tenantRepository.delete(tenant); } catch (Exception ignored) {}
+            }
         }
 
         try {

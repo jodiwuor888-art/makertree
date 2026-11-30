@@ -1600,38 +1600,35 @@ class ApiService {
   }
 
   async createDebtor(data) {
-    let createdDebtor = null;
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify(data)
-        });
-        if (res.ok) {
-          createdDebtor = await res.json();
-        } else {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || 'Failed to register debtor.');
-        }
-      } catch (err) {
-        if (!createdDebtor) console.warn('API createDebtor network warning:', err);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const createdDebtor = await res.json();
+        const debtors = this._getLocal('smart_duka_debtors_v2') || [];
+        debtors.unshift(createdDebtor);
+        this._setLocal('smart_duka_debtors_v2', debtors);
+        return createdDebtor;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to register debtor (${res.status}).`);
       }
     }
 
-    if (!createdDebtor) {
-      createdDebtor = {
-        id: Date.now(),
-        fullName: data.fullName,
-        phone: data.phone,
-        email: data.email || '',
-        idNumber: data.idNumber || '',
-        address: data.address || '',
-        notes: data.notes || '',
-        isActive: true,
-        createdAt: new Date().toISOString()
-      };
-    }
+    const createdDebtor = {
+      id: Date.now(),
+      fullName: data.fullName,
+      phone: data.phone,
+      email: data.email || '',
+      idNumber: data.idNumber || '',
+      address: data.address || '',
+      notes: data.notes || '',
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
 
     const debtors = this._getLocal('smart_duka_debtors_v2') || [];
     debtors.unshift(createdDebtor);
@@ -1751,21 +1748,20 @@ class ApiService {
 
   async recordDebt(data) {
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/debts`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify(data)
-        });
-        if (res.ok) {
-          const saved = await res.json();
-          const local = this._getLocal('smart_duka_debts_v2') || [];
-          local.unshift(saved);
-          this._setLocal('smart_duka_debts_v2', local);
-          return saved;
-        }
-      } catch (err) {
-        console.warn('API recordDebt backend error, using local save:', err);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/debts`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        const local = this._getLocal('smart_duka_debts_v2') || [];
+        local.unshift(saved);
+        this._setLocal('smart_duka_debts_v2', local);
+        return saved;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to record debt (${res.status}).`);
       }
     }
     const local = this._getLocal('smart_duka_debts_v2') || [];
@@ -1793,21 +1789,20 @@ class ApiService {
 
   async recordDebtPayment(data) {
     if (this.isBackendOnline) {
-      try {
-        const res = await fetch(`${API_CONFIG.BASE_URL}/debts/payments`, {
-          method: 'POST',
-          headers: this._authHeaders(),
-          body: JSON.stringify(data)
-        });
-        if (res.ok) {
-          const saved = await res.json();
-          const payments = this._getLocal('smart_duka_debt_payments_v2') || [];
-          payments.unshift(saved);
-          this._setLocal('smart_duka_debt_payments_v2', payments);
-          return saved;
-        }
-      } catch (err) {
-        console.warn('API recordDebtPayment backend error, using local save:', err);
+      const res = await fetch(`${API_CONFIG.BASE_URL}/debts/payments`, {
+        method: 'POST',
+        headers: this._authHeaders(),
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const saved = await res.json();
+        const payments = this._getLocal('smart_duka_debt_payments_v2') || [];
+        payments.unshift(saved);
+        this._setLocal('smart_duka_debt_payments_v2', payments);
+        return saved;
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || err.message || `Failed to record payment (${res.status}).`);
       }
     }
     const payments = this._getLocal('smart_duka_debt_payments_v2') || [];

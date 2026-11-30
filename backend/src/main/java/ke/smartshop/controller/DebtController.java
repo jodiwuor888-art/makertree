@@ -15,7 +15,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/debts")
-@org.springframework.transaction.annotation.Transactional(readOnly = true)
 public class DebtController {
 
     private final DebtService debtService;
@@ -59,11 +58,11 @@ public class DebtController {
 
         Long tenantId = tenantResolver.resolveTenantId(auth);
         List<Debtor> debtors;
-        if (tenantId != null) {
+        if (tenantId != null && !tenantResolver.isSuperAdmin(auth)) {
             if (search != null && !search.isBlank()) {
                 debtors = debtorRepository.searchDebtorsByTenant(search.trim(), tenantId);
             } else {
-                debtors = debtorRepository.findByTenantIdAndIsActiveTrueOrderByFullNameAsc(tenantId);
+                debtors = debtorRepository.findByTenantOrGlobal(tenantId);
             }
         } else {
             if (search != null && !search.isBlank()) {
@@ -95,40 +94,46 @@ public class DebtController {
     }
 
     @PostMapping("/debtors")
-    public ResponseEntity<?> createDebtor(@RequestBody Map<String, String> body, Authentication auth) {
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> createDebtor(@RequestBody Map<String, Object> body, Authentication auth) {
         User creator = resolveUser(auth);
-        String fullName = body.get("fullName");
-        String phone = body.get("phone");
-        String email = body.get("email");
-        String idNumber = body.get("idNumber");
-        String address = body.get("address");
-        String notes = body.get("notes");
+        String fullName = getString(body, "fullName");
+        String phone = getString(body, "phone");
+        String email = getString(body, "email");
+        String idNumber = getString(body, "idNumber");
+        String address = getString(body, "address");
+        String notes = getString(body, "notes");
 
         try {
             Debtor debtor = debtService.registerDebtor(fullName, phone, email, idNumber, address, notes, creator);
             return ResponseEntity.ok(debtService.mapDebtor(debtor));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to register debtor: " + e.getMessage()));
         }
     }
 
     @PutMapping("/debtors/{id}")
-    public ResponseEntity<?> updateDebtor(@PathVariable Long id, @RequestBody Map<String, String> body, Authentication auth) {
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> updateDebtor(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
         User modifier = resolveUser(auth);
         try {
             Debtor debtor = debtService.updateDebtor(
                     id,
-                    body.get("fullName"),
-                    body.get("phone"),
-                    body.get("email"),
-                    body.get("idNumber"),
-                    body.get("address"),
-                    body.get("notes"),
+                    getString(body, "fullName"),
+                    getString(body, "phone"),
+                    getString(body, "email"),
+                    getString(body, "idNumber"),
+                    getString(body, "address"),
+                    getString(body, "notes"),
                     modifier
             );
             return ResponseEntity.ok(debtService.mapDebtor(debtor));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to update debtor: " + e.getMessage()));
         }
     }
 
@@ -204,6 +209,7 @@ public class DebtController {
     }
 
     @PostMapping
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> recordDebt(@RequestBody Map<String, Object> body, Authentication auth) {
         User creator = resolveUser(auth);
 
@@ -244,6 +250,8 @@ public class DebtController {
             return ResponseEntity.ok(debtService.mapDebt(debt));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to record debt: " + e.getMessage()));
         }
     }
 
@@ -252,6 +260,7 @@ public class DebtController {
     // =========================================================================
 
     @PostMapping("/payments")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> recordPayment(@RequestBody Map<String, Object> body, Authentication auth) {
         User receiver = resolveUser(auth);
 
@@ -280,6 +289,8 @@ public class DebtController {
             return ResponseEntity.ok(debtService.mapPayment(payment));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to record payment: " + e.getMessage()));
         }
     }
 
@@ -337,7 +348,9 @@ public class DebtController {
 
     private User resolveUser(Authentication auth) {
         if (auth != null && auth.getName() != null) {
-            return userRepository.findByUsername(auth.getName()).orElse(null);
+            return userRepository.findByUsernameIgnoreCase(auth.getName()).orElseGet(() ->
+                userRepository.findByUsername(auth.getName()).orElse(null)
+            );
         }
         return null;
     }

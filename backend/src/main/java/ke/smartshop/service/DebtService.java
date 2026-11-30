@@ -63,13 +63,15 @@ public class DebtService {
 
         Debtor saved = debtorRepository.save(debtor);
 
-        auditLogRepository.save(new DebtAuditLog(
-                null,
-                saved,
-                "DEBTOR_REGISTERED",
-                "Registered new debtor: " + saved.getFullName() + " (" + saved.getPhone() + ")",
-                creator
-        ));
+        try {
+            auditLogRepository.save(new DebtAuditLog(
+                    null,
+                    saved,
+                    "DEBTOR_REGISTERED",
+                    "Registered new debtor: " + saved.getFullName() + " (" + saved.getPhone() + ")",
+                    creator
+            ));
+        } catch (Exception ignored) {}
 
         return saved;
     }
@@ -87,13 +89,15 @@ public class DebtService {
 
         Debtor updated = debtorRepository.save(debtor);
 
-        auditLogRepository.save(new DebtAuditLog(
-                null,
-                updated,
-                "DEBTOR_UPDATED",
-                "Updated details for debtor: " + updated.getFullName(),
-                modifier
-        ));
+        try {
+            auditLogRepository.save(new DebtAuditLog(
+                    null,
+                    updated,
+                    "DEBTOR_UPDATED",
+                    "Updated details for debtor: " + updated.getFullName(),
+                    modifier
+            ));
+        } catch (Exception ignored) {}
 
         return updated;
     }

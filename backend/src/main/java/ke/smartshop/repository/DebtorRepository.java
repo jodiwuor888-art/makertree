@@ -26,6 +26,9 @@ public interface DebtorRepository extends JpaRepository<Debtor, Long> {
 
     List<Debtor> findByTenantIdAndIsActiveTrueOrderByFullNameAsc(Long tenantId);
 
-    @Query("SELECT d FROM Debtor d WHERE (:tenantId IS NULL OR d.tenant.id = :tenantId) AND (LOWER(d.fullName) LIKE LOWER(CONCAT('%', :query, '%')) OR d.phone LIKE CONCAT('%', :query, '%'))")
+    @Query("SELECT d FROM Debtor d WHERE (:tenantId IS NULL OR d.tenant.id = :tenantId OR d.tenant IS NULL) AND d.isActive = true ORDER BY d.fullName ASC")
+    List<Debtor> findByTenantOrGlobal(@Param("tenantId") Long tenantId);
+
+    @Query("SELECT d FROM Debtor d WHERE (:tenantId IS NULL OR d.tenant.id = :tenantId OR d.tenant IS NULL) AND d.isActive = true AND (LOWER(d.fullName) LIKE LOWER(CONCAT('%', :query, '%')) OR d.phone LIKE CONCAT('%', :query, '%')) ORDER BY d.fullName ASC")
     List<Debtor> searchDebtorsByTenant(@Param("query") String query, @Param("tenantId") Long tenantId);
 }
