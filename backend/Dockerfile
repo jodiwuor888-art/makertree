@@ -21,6 +21,7 @@ RUN mkdir -p /app/uploaded-images
 COPY --from=build /app/target/*.jar app.jar
 
 ENV PORT=8080
+ENV TZ=Africa/Nairobi
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=Africa/Nairobi", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

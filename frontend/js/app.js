@@ -43,10 +43,19 @@ function formatNumber(num) {
   return Number(num).toLocaleString('en-KE');
 }
 
+window.KENYA_TIMEZONE = 'Africa/Nairobi';
+
+function getKenyaDateISO(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  return d.toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+}
+window.getKenyaDateISO = getKenyaDateISO;
+
 function formatDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr);
-  return d.toLocaleDateString('en-GB', {
+  return d.toLocaleDateString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: 'numeric',
     month: 'short',
     year: 'numeric'
@@ -167,11 +176,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, { passive: true });
   }
 
-  // 2. Set Current Date in Topbar
+  // 2. Set Current Date in Topbar (Kenyan Time EAT)
   const dateEl = document.getElementById('topbar-current-date');
   if (dateEl) {
     const now = new Date();
     dateEl.innerHTML = `<i class="bi bi-calendar3 text-emerald"></i> ${now.toLocaleDateString('en-KE', {
+      timeZone: 'Africa/Nairobi',
       weekday: 'short',
       day: 'numeric',
       month: 'short',

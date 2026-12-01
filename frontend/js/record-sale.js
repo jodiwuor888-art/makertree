@@ -78,6 +78,7 @@ function initDateDisplay() {
   if (dateEl) {
     const now = new Date();
     dateEl.innerHTML = `<i class="bi bi-calendar3"></i> ${now.toLocaleDateString('en-KE', {
+      timeZone: 'Africa/Nairobi',
       weekday: 'short',
       year: 'numeric',
       month: 'short',
@@ -1362,8 +1363,8 @@ function resetSaleForm() {
 function printThermalReceipt(items, paymentMethod = 'Cash', customerNote = '', totalAmount = 0, customReceiptNo = null) {
   const receiptNo = String(customReceiptNo || 'REC-' + Date.now().toString().slice(-6)).toUpperCase();
   const now = new Date();
-  const dateStr = now.toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' });
-  const timeStr = now.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
+  const dateStr = now.toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: '2-digit', month: 'short', year: 'numeric' });
+  const timeStr = now.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
   const cashier = (window.API && window.API.getCurrentUser && window.API.getCurrentUser()?.name) || 'Attendant';
   const itemList = Array.isArray(items) ? items : [items];
 

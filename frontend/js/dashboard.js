@@ -104,10 +104,10 @@ function renderSalesOverviewChart(sales, rangeDays = 7) {
   for (let i = rangeDays - 1; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = typeof window.getKenyaDateISO === 'function' ? window.getKenyaDateISO(d) : d.toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
     const label = rangeDays === 7 
-      ? d.toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric' })
-      : d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
+      ? d.toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric' })
+      : d.toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' });
     days.push({ dateStr, label });
     salesMap[dateStr] = 0;
   }

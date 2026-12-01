@@ -416,6 +416,7 @@ async function openRecordMoneyModal() {
   const currentUser = window.API ? window.API.getCurrentUser() : null;
   safeSet('rm-staff-display', escHtml(currentUser ? (currentUser.fullName || currentUser.name || currentUser.username) : 'Authorized Staff'));
   safeSet('rm-datetime-display', new Date().toLocaleString('en-KE', {
+    timeZone: 'Africa/Nairobi',
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
   }));
 
@@ -995,7 +996,7 @@ function exportCsvRows(records, filePrefix) {
     csvEsc(r.status),
     csvEsc(r.reason),
     csvEsc(r.saleReference),
-    csvEsc(r.recordedAt ? new Date(r.recordedAt).toLocaleString('en-KE') : ''),
+    csvEsc(r.recordedAt ? new Date(r.recordedAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }) : ''),
     csvEsc(r.staffName || 'Staff')
   ]);
 
@@ -1046,6 +1047,7 @@ function formatDateTime(isoStr) {
   if (!isoStr) return '—';
   try {
     return new Date(isoStr).toLocaleString('en-KE', {
+      timeZone: 'Africa/Nairobi',
       day: '2-digit', month: 'short', year: 'numeric',
       hour: '2-digit', minute: '2-digit', hour12: true
     });

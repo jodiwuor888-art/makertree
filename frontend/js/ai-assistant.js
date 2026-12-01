@@ -696,7 +696,7 @@
     function appendUserMessage(text) {
       const msgDiv = document.createElement('div');
       msgDiv.className = 'ai-msg ai-msg-user';
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const now = new Date().toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
 
       msgDiv.innerHTML = `
         <div class="ai-msg-bubble">${escapeHtml(text)}</div>
@@ -709,7 +709,7 @@
     function appendBotResponse(res, originalQuery) {
       const msgDiv = document.createElement('div');
       msgDiv.className = 'ai-msg ai-msg-bot';
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const now = new Date().toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
 
       const text = res.answer || 'No analysis available.';
       const formatted = escapeAndFormat(text);
@@ -815,7 +815,7 @@
     function appendErrorMessage(errorMsg) {
       const msgDiv = document.createElement('div');
       msgDiv.className = 'ai-msg ai-msg-bot';
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const now = new Date().toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
 
       msgDiv.innerHTML = `
         <div class="ai-msg-bubble border-danger text-danger-emphasis" style="background:#1f1315;">

@@ -834,7 +834,7 @@ async function viewDebtorStatement(debtorId) {
             <span class="badge bg-navy text-white px-3 py-1 fs-6 font-monospace" style="background: var(--primary-navy);">
               ACCOUNT STATEMENT
             </span>
-            <div class="text-muted small mt-1">Generated: ${new Date().toLocaleString('en-KE')}</div>
+            <div class="text-muted small mt-1">Generated: ${new Date().toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</div>
           </div>
         </div>
       </div>

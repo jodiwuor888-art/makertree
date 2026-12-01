@@ -76,10 +76,11 @@ function getFilteredSales() {
   const paymentFilter = document.getElementById('sales-payment-filter')?.value || 'ALL';
   const statusFilter = document.getElementById('sales-status-filter')?.value || 'ALL';
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const toKeIso = (d) => (typeof window.getKenyaDateISO === 'function' ? window.getKenyaDateISO(d) : d.toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }));
+  const todayStr = toKeIso(new Date());
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayStr = yesterday.toISOString().split('T')[0];
+  const yesterdayStr = toKeIso(yesterday);
 
   return allSales.filter((s) => {
     const isFashion = checkIsFashionSale(s);

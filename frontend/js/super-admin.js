@@ -891,6 +891,7 @@ function formatDateSafely(dateStr) {
   try {
     const d = new Date(dateStr);
     return d.toLocaleString('en-KE', {
+      timeZone: 'Africa/Nairobi',
       day: 'numeric',
       month: 'short',
       year: 'numeric',
