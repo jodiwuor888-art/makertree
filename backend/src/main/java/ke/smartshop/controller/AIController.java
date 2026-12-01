@@ -1,12 +1,12 @@
 package ke.smartshop.controller;
 
-import ke.smartshop.entity.Product;
 import ke.smartshop.repository.ProductRepository;
 import ke.smartshop.service.BusinessAssistantService;
 import ke.smartshop.service.ExternalProductImageService;
 import ke.smartshop.service.GeminiAIService;
 import ke.smartshop.service.ProductLanguageNormalizerService;
 import ke.smartshop.service.ProductSimilarityService;
+import ke.smartshop.service.TenantResolverService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -24,19 +24,22 @@ public class AIController {
     private final ProductSimilarityService similarityService;
     private final BusinessAssistantService businessAssistantService;
     private final ProductLanguageNormalizerService languageNormalizer;
+    private final TenantResolverService tenantResolver;
 
     public AIController(GeminiAIService geminiService,
                         ExternalProductImageService externalImageService,
                         ProductRepository productRepository,
                         ProductSimilarityService similarityService,
                         BusinessAssistantService businessAssistantService,
-                        ProductLanguageNormalizerService languageNormalizer) {
+                        ProductLanguageNormalizerService languageNormalizer,
+                        TenantResolverService tenantResolver) {
         this.geminiService = geminiService;
         this.externalImageService = externalImageService;
         this.productRepository = productRepository;
         this.similarityService = similarityService;
         this.businessAssistantService = businessAssistantService;
         this.languageNormalizer = languageNormalizer;
+        this.tenantResolver = tenantResolver;
     }
 
     // =========================================================================
@@ -53,16 +56,18 @@ public class AIController {
         }
 
         String adminUser = (auth != null && auth.getName() != null) ? auth.getName() : "ADMIN";
-        Map<String, Object> response = businessAssistantService.askAssistant(question.trim(), adminUser);
+        Long tenantId = tenantResolver.resolveTenantId(auth);
+        boolean isSuper = tenantResolver.isSuperAdmin(auth);
+        Map<String, Object> response = businessAssistantService.askAssistant(question.trim(), adminUser, tenantId, isSuper);
         return ResponseEntity.ok(response);
     }
 
     // =========================================================================
-    // POST /api/ai/check-similarity (Comprehensive Product Duplicate & Similarity Detection)
+    // POST /api/ai/check-similarity (Tenant-Scoped Product Duplicate Detection)
     // =========================================================================
     @PostMapping("/check-similarity")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> checkSimilarity(@RequestBody Map<String, String> body) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_REGISTER_PRODUCTS')")
+    public ResponseEntity<Map<String, Object>> checkSimilarity(@RequestBody Map<String, String> body, Authentication auth) {
         String name = body.get("name");
         String brand = body.get("brand");
         String category = body.get("category");
@@ -74,8 +79,9 @@ public class AIController {
             return ResponseEntity.badRequest().body(Map.of("error", "Product name is required for similarity detection"));
         }
 
+        Long tenantId = tenantResolver.isSuperAdmin(auth) ? null : tenantResolver.resolveTenantId(auth);
         List<ProductSimilarityService.SimilarityMatch> matches = similarityService.checkDuplicates(
-                name, brand, category, subcategory, packagingType, description
+                name, brand, category, subcategory, packagingType, description, tenantId
         );
 
         boolean isDuplicate = matches.stream().anyMatch(m -> m.getSimilarityScore() >= 80.0);
@@ -96,8 +102,8 @@ public class AIController {
     // POST /api/ai/detect-product (Comprehensive Auto-Detection Pipeline)
     // =========================================================================
     @PostMapping("/detect-product")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> detectProduct(@RequestBody Map<String, String> body) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_REGISTER_PRODUCTS')")
+    public ResponseEntity<Map<String, Object>> detectProduct(@RequestBody Map<String, String> body, Authentication auth) {
         String productName = body.get("productName");
 
         if (productName == null || productName.isBlank()) {
@@ -105,20 +111,24 @@ public class AIController {
         }
 
         String rawName = productName.trim();
+        Long tenantId = tenantResolver.isSuperAdmin(auth) ? null : tenantResolver.resolveTenantId(auth);
 
         // 1. Language Normalization & Swahili/English/Sheng Recognition
         ProductLanguageNormalizerService.NormalizationResult norm = languageNormalizer.normalize(rawName);
 
-        // 2. Check for duplicates in DB with similarity scoring (checking both original & normalized)
+        // 2. Check for duplicates in tenant's DB with similarity scoring (checking both original & normalized)
         List<ProductSimilarityService.SimilarityMatch> simMatches = similarityService.checkDuplicates(
-                rawName, null, null, null, null, null
+                rawName, null, null, null, null, null, tenantId
         );
         // If Swahili, also check if English equivalent already exists in DB
         if (!norm.normalizedName.equalsIgnoreCase(rawName)) {
             List<ProductSimilarityService.SimilarityMatch> normMatches = similarityService.checkDuplicates(
-                    norm.normalizedName, null, null, null, null, null
+                    norm.normalizedName, null, null, null, null, null, tenantId
             );
-            Set<Long> existingIds = simMatches.stream().map(ProductSimilarityService.SimilarityMatch::getId).collect(Collectors.toSet());
+            Set<Long> existingIds = new HashSet<>();
+            for (ProductSimilarityService.SimilarityMatch match : simMatches) {
+                existingIds.add(match.getId());
+            }
             for (ProductSimilarityService.SimilarityMatch nm : normMatches) {
                 if (!existingIds.contains(nm.getId())) {
                     simMatches.add(nm);

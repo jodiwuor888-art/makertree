@@ -54,6 +54,15 @@
 
       <!-- Quick Question Prompt Pills -->
       <div class="ai-prompt-pills-bar" id="ai-top-prompt-pills">
+        <button class="ai-prompt-pill" data-q="What should I reorder today?">
+          <i class="bi bi-box-seam-fill text-warning me-1"></i> Reorder Forecast
+        </button>
+        <button class="ai-prompt-pill" data-q="How much customer money is held in trust?">
+          <i class="bi bi-safe2-fill text-warning me-1"></i> Customer Money
+        </button>
+        <button class="ai-prompt-pill" data-q="What is my profit margin & payment breakdown?">
+          <i class="bi bi-cash-coin text-emerald me-1"></i> Profit &amp; M-Pesa
+        </button>
         <button class="ai-prompt-pill" data-q="What is my clothing & fashion stock status?">
           <i class="bi bi-tag-fill text-info me-1"></i> Fashion &amp; Apparel
         </button>

@@ -192,8 +192,13 @@ public class SaleController {
         } else if (body.get("discount") instanceof String s && !s.isBlank()) {
             try { discount = new BigDecimal(s.trim()); } catch (Exception ignored) {}
         }
+        if (discount.compareTo(BigDecimal.ZERO) < 0) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Discount cannot be negative"));
+        }
 
-        // Phase 1: Pre-validation of all items in cart before modifying any records
+        // Phase 1: Pre-validation & aggregate total base-unit demand per productId before modifying any records
+        Map<Long, Integer> totalBaseUnitsByProduct = new HashMap<>();
+        Map<Long, Product> productCache = new HashMap<>();
         for (Object itemObj : rawItems) {
             if (!(itemObj instanceof Map<?, ?> item)) continue;
             Long productId = getLongFromMap(item, "productId");
@@ -206,7 +211,7 @@ public class SaleController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Quantity sold must be greater than zero"));
             }
 
-            Product product = productRepository.findById(productId).orElse(null);
+            Product product = productCache.computeIfAbsent(productId, id -> productRepository.findById(id).orElse(null));
             if (product == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Product ID " + productId + " not found"));
             }
@@ -221,13 +226,15 @@ public class SaleController {
             if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
             String unitName = opt.unitName;
 
-            if (product.getRemainingQuantity() < baseUnitsToDeduct) {
+            int cumulativeNeeded = totalBaseUnitsByProduct.getOrDefault(productId, 0) + baseUnitsToDeduct;
+            if (product.getRemainingQuantity() < cumulativeNeeded) {
                 return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Insufficient stock for " + product.getName() + ": selling " + qty + " " + unitName +
-                             " requires " + baseUnitsToDeduct + " " + product.getBaseUnit() + "(s), but only " +
+                    "error", "Insufficient stock for " + product.getName() + ": cart requires " + cumulativeNeeded +
+                             " " + product.getBaseUnit() + "(s) across items (" + qty + " " + unitName + "), but only " +
                              product.getRemainingQuantity() + " available in stock."
                 ));
             }
+            totalBaseUnitsByProduct.put(productId, cumulativeNeeded);
         }
 
         // Phase 2: Atomically deduct inventory, record sales, and log audit movements
@@ -465,11 +472,18 @@ public class SaleController {
         BigDecimal basePrice = product.getUnitPrice();
         String reqUnitName = unitNameObj instanceof String s ? s.trim() : null;
 
-        // If product has configured selling units in DB, match against active units
+        // If product is explicitly configured for Standard Unit Price, enforce authoritative base pricing & 1:1 deduction
+        if ("STANDARD".equalsIgnoreCase(product.getSellingMethod())) {
+            return new SellingOptionInfo("1 " + baseUnit, 1.0, basePrice);
+        }
+
+        // For Multiple Selling Options products, match against active DB-configured selling units first
         List<ProductUnit> units = productUnitRepository.findByProductId(product.getId());
         if (units != null && !units.isEmpty() && reqUnitName != null && !reqUnitName.isBlank()) {
             for (ProductUnit u : units) {
-                if (Boolean.TRUE.equals(u.getIsActive()) && (u.getUnitName().equalsIgnoreCase(reqUnitName) || reqUnitName.toLowerCase().contains(u.getUnitName().toLowerCase()))) {
+                if (!Boolean.FALSE.equals(u.getIsActive())
+                        && (u.getUnitName().equalsIgnoreCase(reqUnitName)
+                        || reqUnitName.toLowerCase().contains(u.getUnitName().toLowerCase()))) {
                     return new SellingOptionInfo(u.getUnitName(), u.getConversionFactor(), u.getSellingPrice());
                 }
             }

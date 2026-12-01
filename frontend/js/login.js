@@ -67,6 +67,12 @@ function handleLockout(retryAfterSeconds, message) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // Auto-update copyright year on login footer
+  const currentYear = String(new Date().getFullYear());
+  document.querySelectorAll('.footer-year, #footer-year').forEach((el) => {
+    el.textContent = currentYear;
+  });
+
   // Password Visibility Toggle
   const togglePwdBtn = document.getElementById('btn-toggle-password');
   const pwdInput = document.getElementById('login-password');

@@ -41,7 +41,7 @@ Shop management/
 │   └── js/                       # Modular ES6 controllers (api, ai-product, app, stock, etc.)
 │
 ├── backend/                      # Production-ready Java Spring Boot 3 Backend
-│   ├── pom.xml                   # Maven project config (Spring Boot 3.3.4, Java 17, JPA, MySQL/Pg)
+│   ├── pom.xml                   # Maven project config (Spring Boot 4.2.0, Java 25, JPA, MySQL/Pg)
 │   ├── .env.template             # Secure environment variables template
 │   └── src/main/
 │       ├── java/ke/smartshop/
@@ -127,7 +127,7 @@ The system features an automated, intelligent product registration workflow:
 ### Prerequisites
 - **Web Browser**: Any modern browser (Chrome, Edge, Firefox, Safari).
 - **Local Database (XAMPP)**: XAMPP with Apache and MySQL started (default: port 3306, user `root`, no password).
-- **Backend (Optional for full-stack mode)**: Java 17+ and Maven.
+- **Backend (Optional for full-stack mode)**: Java 25+ and Maven 3.9+.
 - **Online Production (When hosting online)**: Any cloud MySQL (PlanetScale, AWS RDS, Cleardb) or PostgreSQL (Supabase, Railway, Neon, Render).
 
 ---

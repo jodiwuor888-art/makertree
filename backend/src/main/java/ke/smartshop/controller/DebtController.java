@@ -87,10 +87,14 @@ public class DebtController {
     }
 
     @GetMapping("/debtors/{id}")
-    public ResponseEntity<?> getDebtor(@PathVariable Long id) {
-        return debtorRepository.findById(id)
-                .map(d -> ResponseEntity.ok(debtService.mapDebtor(d)))
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<?> getDebtor(@PathVariable Long id, Authentication auth) {
+        Optional<Debtor> opt = debtorRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Debtor d = opt.get();
+        if (d.getTenant() != null && !tenantResolver.canAccessTenant(auth, d.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: debtor belongs to another store"));
+        }
+        return ResponseEntity.ok(debtService.mapDebtor(d));
     }
 
     @PostMapping("/debtors")
@@ -117,6 +121,12 @@ public class DebtController {
     @PutMapping("/debtors/{id}")
     @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> updateDebtor(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
+        Optional<Debtor> existingOpt = debtorRepository.findById(id);
+        if (existingOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Debtor existing = existingOpt.get();
+        if (existing.getTenant() != null && !tenantResolver.canAccessTenant(auth, existing.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: debtor belongs to another store"));
+        }
         User modifier = resolveUser(auth);
         try {
             Debtor debtor = debtService.updateDebtor(
@@ -138,7 +148,12 @@ public class DebtController {
     }
 
     @GetMapping("/debtors/{id}/statement")
-    public ResponseEntity<?> getDebtorStatement(@PathVariable Long id) {
+    public ResponseEntity<?> getDebtorStatement(@PathVariable Long id, Authentication auth) {
+        Optional<Debtor> opt = debtorRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (opt.get().getTenant() != null && !tenantResolver.canAccessTenant(auth, opt.get().getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: debtor belongs to another store"));
+        }
         try {
             return ResponseEntity.ok(debtService.getDebtorStatement(id));
         } catch (IllegalArgumentException e) {
@@ -198,14 +213,19 @@ public class DebtController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getDebt(@PathVariable Long id) {
-        return debtRepository.findById(id).map(d -> {
-            d.recalculateStatus();
-            Map<String, Object> map = debtService.mapDebt(d);
-            List<DebtPayment> payments = paymentRepository.findByDebtIdOrderByPaymentDateDescCreatedAtDesc(d.getId());
-            map.put("payments", payments.stream().map(debtService::mapPayment).collect(Collectors.toList()));
-            return ResponseEntity.ok(map);
-        }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<?> getDebt(@PathVariable Long id, Authentication auth) {
+        Optional<Debt> opt = debtRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Debt d = opt.get();
+        if (d.getDebtor() != null && d.getDebtor().getTenant() != null
+                && !tenantResolver.canAccessTenant(auth, d.getDebtor().getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: debt belongs to another store"));
+        }
+        d.recalculateStatus();
+        Map<String, Object> map = debtService.mapDebt(d);
+        List<DebtPayment> payments = paymentRepository.findByDebtIdOrderByPaymentDateDescCreatedAtDesc(d.getId());
+        map.put("payments", payments.stream().map(debtService::mapPayment).collect(Collectors.toList()));
+        return ResponseEntity.ok(map);
     }
 
     @PostMapping
@@ -297,7 +317,8 @@ public class DebtController {
     @GetMapping("/payments")
     public ResponseEntity<List<Map<String, Object>>> getPayments(
             @RequestParam(required = false) Long debtId,
-            @RequestParam(required = false) Long debtorId) {
+            @RequestParam(required = false) Long debtorId,
+            Authentication auth) {
 
         List<DebtPayment> list;
         if (debtId != null) {
@@ -308,14 +329,26 @@ public class DebtController {
             list = paymentRepository.findAllOrderByCreatedAtDesc();
         }
 
+        Long tenantId = tenantResolver.resolveTenantId(auth);
+        if (tenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            list = list.stream()
+                    .filter(p -> p.getDebtor() != null && (p.getDebtor().getTenant() == null || p.getDebtor().getTenant().getId().equals(tenantId)))
+                    .collect(Collectors.toList());
+        }
+
         return ResponseEntity.ok(list.stream().map(debtService::mapPayment).collect(Collectors.toList()));
     }
 
     @GetMapping("/payments/{id}")
-    public ResponseEntity<?> getPaymentReceipt(@PathVariable Long id) {
-        return paymentRepository.findById(id)
-                .map(p -> ResponseEntity.ok(debtService.mapPayment(p)))
-                .orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<?> getPaymentReceipt(@PathVariable Long id, Authentication auth) {
+        Optional<DebtPayment> opt = paymentRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        DebtPayment p = opt.get();
+        if (p.getDebtor() != null && p.getDebtor().getTenant() != null
+                && !tenantResolver.canAccessTenant(auth, p.getDebtor().getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: payment belongs to another store"));
+        }
+        return ResponseEntity.ok(debtService.mapPayment(p));
     }
 
     // =========================================================================
@@ -323,12 +356,22 @@ public class DebtController {
     // =========================================================================
 
     @GetMapping("/reminders")
-    public ResponseEntity<Map<String, Object>> getReminders() {
+    public ResponseEntity<Map<String, Object>> getReminders(Authentication auth) {
         LocalDate today = LocalDate.now();
         LocalDate nextWeek = today.plusDays(7);
 
         List<Debt> overdue = debtRepository.findOverdueDebts(today);
         List<Debt> upcoming = debtRepository.findUpcomingDebts(today, nextWeek);
+
+        Long tenantId = tenantResolver.resolveTenantId(auth);
+        if (tenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            overdue = overdue.stream()
+                    .filter(d -> d.getDebtor() != null && (d.getDebtor().getTenant() == null || d.getDebtor().getTenant().getId().equals(tenantId)))
+                    .collect(Collectors.toList());
+            upcoming = upcoming.stream()
+                    .filter(d -> d.getDebtor() != null && (d.getDebtor().getTenant() == null || d.getDebtor().getTenant().getId().equals(tenantId)))
+                    .collect(Collectors.toList());
+        }
 
         overdue.forEach(Debt::recalculateStatus);
         upcoming.forEach(Debt::recalculateStatus);

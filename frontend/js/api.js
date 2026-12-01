@@ -2058,7 +2058,36 @@ class ApiService {
 
     let answer = `Here is your shop data overview:\n- Today Sales: KSh ${todayTotal.toLocaleString()}\n- Yesterday Sales: KSh ${yesterdayTotal.toLocaleString()}\n- General Stock Value: KSh ${totalStockVal.toLocaleString()}\n- Fashion Stock Value: KSh ${fashionValuation.toLocaleString()} (${fashionUnits} garments/pairs)`;
 
-    if (qLower.includes('fashion') || qLower.includes('cloth') || qLower.includes('shoe') || qLower.includes('dress') || qLower.includes('shirt') || qLower.includes('trouser') || qLower.includes('wear') || qLower.includes('apparel') || qLower.includes('nguo') || qLower.includes('viatu')) {
+    if (qLower.includes('customer money') || qLower.includes('left behind') || qLower.includes('unclaimed') || qLower.includes('held') || qLower.includes('collection') || qLower.includes('chenji')) {
+      const cmDash = await this.getCustomerMoneyDashboard();
+      answer = `### 💰 Customer Money Held in Trust:\n\n` +
+        `- **Total Money Currently Held**: **KSh ${(Number(cmDash.totalMoneyHeld) || 0).toLocaleString()}**\n` +
+        `- **Unclaimed Records**: ${cmDash.unclaimedCount || 0}\n` +
+        `- **Partially Collected Records**: ${cmDash.partiallyCollectedCount || 0}\n` +
+        `- **Released to Customers Today**: **KSh ${(Number(cmDash.totalCollectedToday) || 0).toLocaleString()}**\n\n` +
+        `Note: Customer money held is recorded strictly as a liability and does not alter stock or POS sales revenue.`;
+    } else if (qLower.includes('reorder') || qLower.includes('restock')) {
+      const critical = [...soldOut, ...lowStock].slice(0, 6);
+      answer = critical.length === 0
+        ? '✅ All inventory items are healthy above thresholds. No immediate restocking needed.'
+        : '### 📦 Smart Restock Recommendations:\n\n' + critical.map(p => {
+            const min = p.minStockThreshold || 5;
+            const cur = p.remainingQuantity || 0;
+            const rec = Math.max(min, min * 2 - cur);
+            return `- **${p.name}**: Current **${cur}** ${p.baseUnit || 'pcs'} → Suggest ordering **+${rec} ${p.baseUnit || 'pcs'}**`;
+          }).join('\n');
+    } else if (qLower.includes('profit') || qLower.includes('margin') || qLower.includes('mpesa') || qLower.includes('payment')) {
+      const costVal = products.reduce((acc, p) => acc + ((Number(p.buyingPrice) || 0) * (Number(p.remainingQuantity) || 0)), 0);
+      const estMargin = Math.max(0, totalStockVal - costVal);
+      const pmMap = {};
+      sales.forEach(s => {
+        const m = s.paymentMethod || 'Cash';
+        pmMap[m] = (pmMap[m] || 0) + (Number(s.saleAmount || s.totalAmount) || 0);
+      });
+      answer = `### 📊 Inventory Margin & Payment Breakdown:\n\n` +
+        `- **Retail Stock Value**: KSh ${totalStockVal.toLocaleString()} (Cost: KSh ${costVal.toLocaleString()} | Est. Margin: **KSh ${estMargin.toLocaleString()}**)\n` +
+        Object.entries(pmMap).map(([m, amt]) => `- **${m}**: KSh ${amt.toLocaleString()}`).join('\n');
+    } else if (qLower.includes('fashion') || qLower.includes('cloth') || qLower.includes('shoe') || qLower.includes('dress') || qLower.includes('shirt') || qLower.includes('trouser') || qLower.includes('wear') || qLower.includes('apparel') || qLower.includes('nguo') || qLower.includes('viatu')) {
       if (fashionProducts.length === 0) {
         answer = 'No clothing or fashion items are currently registered in your catalogue. Add them under **Clothing & Fashion**.';
       } else {
@@ -2094,7 +2123,10 @@ class ApiService {
     }
 
     const actions = [];
-    if (qLower.includes('low') || qLower.includes('run out') || qLower.includes('stock') || qLower.includes('deplet') || qLower.includes('zimeisha') || qLower.includes('chache')) {
+    if (qLower.includes('customer money') || qLower.includes('left behind') || qLower.includes('unclaimed') || qLower.includes('held') || qLower.includes('collection')) {
+      actions.push({ label: 'Open Customer Money Ledger', url: 'customer-money.html', icon: 'bi-safe2-fill', variant: 'warning' });
+    }
+    if (qLower.includes('low') || qLower.includes('run out') || qLower.includes('stock') || qLower.includes('reorder') || qLower.includes('restock') || qLower.includes('deplet') || qLower.includes('zimeisha') || qLower.includes('chache')) {
       actions.push({ label: 'Restock in General Stock', url: 'stock.html', icon: 'bi-box-seam', variant: 'primary' });
       actions.push({ label: 'Add New Product', url: 'add-item.html', icon: 'bi-plus-circle', variant: 'outline' });
     }

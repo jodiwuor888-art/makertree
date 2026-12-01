@@ -33,8 +33,14 @@ echo.
 echo [INFO] Checking Java version...
 java -version
 if errorlevel 1 (
-    echo [ERROR] Java 17+ is required to run the Spring Boot backend.
-    echo Please install Java 17+ from https://adoptium.net/
+    echo [ERROR] Java 25+ is required to run the Spring Boot backend.
+    echo Please install Java 25+ from https://adoptium.net/
+    pause
+    exit /b 1
+)
+powershell -NoProfile -Command "$v = (java -version 2>&1 | Select-Object -First 1); $m = [regex]::Match($v, '(\d+)'); if ($m.Success -and [int]$m.Groups[1].Value -ge 25) { exit 0 } else { exit 1 }"
+if errorlevel 1 (
+    echo [ERROR] Java 25 or newer is required to run this backend.
     pause
     exit /b 1
 )

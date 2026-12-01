@@ -69,10 +69,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/setup/**").permitAll()
                 .requestMatchers("/api/pinterest/status").permitAll()
-                .requestMatchers("/api/pinterest/discover").permitAll()
                 .requestMatchers("/api/pinterest/oauth/callback").permitAll()
-                .requestMatchers("/api/pinterest/connect-store").permitAll()
-                .requestMatchers("/api/pinterest/disconnect").permitAll()
                 .requestMatchers("/images/**").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()
@@ -135,8 +132,7 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder());
         return provider;
     }

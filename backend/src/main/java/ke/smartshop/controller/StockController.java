@@ -34,6 +34,7 @@ public class StockController {
     // ---- POST replenish stock (Admin or Junior Admin with permission) ----
     @PostMapping("/{productId}/replenish")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_ADD_STOCK')")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> replenish(
             @PathVariable Long productId,
             @RequestBody Map<String, Object> body,
@@ -41,6 +42,10 @@ public class StockController {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         int qtyAdded = getInt(body, "quantityAdded");
         if (qtyAdded <= 0) {
@@ -90,7 +95,8 @@ public class StockController {
 
     // ---- POST adjust stock (Admin only) ----
     @PostMapping("/{productId}/adjust")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN') or hasAuthority('PERM_ADJUST_STOCK')")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> adjust(
             @PathVariable Long productId,
             @RequestBody Map<String, Object> body,
@@ -98,6 +104,10 @@ public class StockController {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         String adjustmentType = (String) body.get("adjustmentType");  // 'INCREASE' | 'DECREASE'
         int qtyAdjusted = getInt(body, "quantityAdjusted");
@@ -155,6 +165,8 @@ public class StockController {
 
     // ---- POST customer return (+Stock) ----
     @PostMapping("/{productId}/customer-return")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'CASHIER') or hasAuthority('PERM_PROCESS_RETURNS')")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> customerReturn(
             @PathVariable Long productId,
             @RequestBody Map<String, Object> body,
@@ -162,6 +174,10 @@ public class StockController {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         int qtyReturned = getInt(body, "quantity");
         String reason = (String) body.get("reason");

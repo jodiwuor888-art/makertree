@@ -89,6 +89,7 @@ public class PinterestController {
      * POST /api/pinterest/connect-store — connects Pinterest account via store handle or verified email
      */
     @PostMapping("/connect-store")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> connectStore(@RequestBody Map<String, String> body, Authentication auth) {
         String handle = body.get("storeHandle");
         if (handle == null || handle.isBlank()) {
@@ -118,6 +119,7 @@ public class PinterestController {
      * POST /api/pinterest/disconnect — disconnect Pinterest account
      */
     @PostMapping("/disconnect")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> disconnect(Authentication auth) {
         User adminUser = null;
         if (auth != null && auth.getName() != null) {

@@ -283,6 +283,7 @@ function generateSellingOptions(product) {
   // Pre-configured selling units from product object if defined
   if (Array.isArray(product.sellingUnits) && product.sellingUnits.length > 0) {
     product.sellingUnits.forEach((su, idx) => {
+      if (su.isActive === false) return;
       const factor = Number(su.conversionFactor) || 1;
       const price = Number(su.sellingPrice || su.unitPrice || (basePrice * factor));
       if (factor > 1 && !options.some(o => o.conversionFactor === factor)) {
@@ -344,6 +345,7 @@ function generateSellingOptions(product) {
    ========================================================================= */
 function onProductSelected(productId) {
   const infoBox = document.getElementById('product-info-box');
+  const methodCard = document.getElementById('pos-selling-method-card');
   const optionGroup = document.getElementById('sale-option-group');
   const qtyInput = document.getElementById('sale-qty-input');
   const submitBtn = document.getElementById('btn-submit-sale');
@@ -355,6 +357,7 @@ function onProductSelected(productId) {
     currentSellingOptions = [];
 
     if (infoBox) infoBox.classList.add('d-none');
+    if (methodCard) methodCard.classList.add('d-none');
     if (optionGroup) optionGroup.classList.add('d-none');
     if (qtyInput) {
       qtyInput.disabled = true;
@@ -382,11 +385,21 @@ function onProductSelected(productId) {
   const basePrice = Number(selectedProduct.unitPrice) || 0;
   const sellingMethod = getProductSellingMethod(selectedProduct);
   const isMultiple = (sellingMethod === 'MULTIPLE_OPTIONS');
+  const isFashion = isProductFashion(selectedProduct);
 
-  // Show quick info box with clear product vs fashion and selling method differentiation
+  // Show quick info box with thumbnail & details
   if (infoBox) {
     infoBox.classList.remove('d-none');
-    const isFashion = isProductFashion(selectedProduct);
+    const thumbEl = document.getElementById('info-product-thumb');
+    if (thumbEl) {
+      if (selectedProduct.imageUrl) {
+        thumbEl.src = selectedProduct.imageUrl;
+        thumbEl.classList.remove('d-none');
+      } else {
+        thumbEl.classList.add('d-none');
+        thumbEl.src = '';
+      }
+    }
     const typeBadge = document.getElementById('info-product-type-badge');
     const catBadge = document.getElementById('info-product-category');
     const detailEl = document.getElementById('info-fashion-details');
@@ -438,6 +451,27 @@ function onProductSelected(productId) {
     if (priceEl) priceEl.textContent = `KSh ${basePrice.toFixed(2)} per ${baseUnit}`;
   }
 
+  // Populate & show POS Product Selling Method Card
+  if (methodCard) {
+    methodCard.classList.remove('d-none');
+    const stdRadio = document.getElementById('pos-method-standard');
+    const multRadio = document.getElementById('pos-method-multiple');
+    if (stdRadio) stdRadio.checked = !isMultiple;
+    if (multRadio) multRadio.checked = isMultiple;
+
+    const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
+    if (stdRadio) stdRadio.disabled = !isAdmin;
+    if (multRadio) multRadio.disabled = !isAdmin;
+
+    const cfgPanel = document.getElementById('pos-method-config-panel');
+    if (cfgPanel) {
+      cfgPanel.classList.toggle('d-none', !isAdmin || !isMultiple);
+      if (isAdmin && isMultiple) {
+        renderPosMethodConfigRows();
+      }
+    }
+  }
+
   // Generate options
   currentSellingOptions = generateSellingOptions(selectedProduct);
   selectedOption = currentSellingOptions[0]; // Default to base unit
@@ -464,6 +498,209 @@ function onProductSelected(productId) {
 
   updateCalculation();
 }
+
+/* =========================================================================
+   POS PRODUCT SELLING METHOD CONFIGURATOR (Method A vs Method B on Checkout)
+   ========================================================================= */
+window.onPosSellingMethodSwitch = function(method) {
+  if (!selectedProduct) return;
+  if (window.API && typeof window.API.isAdmin === 'function' && !window.API.isAdmin()) {
+    showToast('Only an Administrator can change a product selling method.', 'warning');
+    return;
+  }
+
+  selectedProduct.sellingMethod = method;
+  const isMultiple = (method === 'MULTIPLE_OPTIONS');
+
+  const cfgPanel = document.getElementById('pos-method-config-panel');
+  if (cfgPanel) {
+    cfgPanel.classList.toggle('d-none', !isMultiple);
+    if (isMultiple) renderPosMethodConfigRows();
+  }
+
+  currentSellingOptions = generateSellingOptions(selectedProduct);
+  selectedOption = currentSellingOptions[0];
+
+  const optionGroup = document.getElementById('sale-option-group');
+  if (optionGroup) {
+    if (isMultiple) {
+      optionGroup.classList.remove('d-none');
+      renderSellingOptionsContainer();
+    } else {
+      optionGroup.classList.add('d-none');
+    }
+  }
+  updateCalculation();
+};
+
+function renderPosMethodConfigRows() {
+  const container = document.getElementById('pos-config-rows');
+  if (!container || !selectedProduct) return;
+
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  const basePrice = Number(selectedProduct.unitPrice) || 0;
+  let extraTiers = Array.isArray(selectedProduct.sellingUnits)
+    ? selectedProduct.sellingUnits.filter(u => Number(u.conversionFactor) > 1 && u.isActive !== false)
+    : [];
+
+  if (extraTiers.length === 0) {
+    const nameDesc = `${selectedProduct.name} ${selectedProduct.description || ''}`.toLowerCase();
+    if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool')) {
+      extraTiers = [{ unitName: 'Pack of 3 Pieces', conversionFactor: 3, sellingPrice: basePrice === 10 ? 20 : Math.round(basePrice * 3 * 0.9) }];
+    }
+  }
+
+  selectedProduct._draftSellingUnits = extraTiers.map(u => ({
+    unitName: u.unitName || 'Pack',
+    conversionFactor: Number(u.conversionFactor) || 3,
+    sellingPrice: Number(u.sellingPrice) || basePrice * 3
+  }));
+
+  redrawPosDraftRows(baseUnit, basePrice);
+}
+
+function redrawPosDraftRows(baseUnit, basePrice) {
+  const container = document.getElementById('pos-config-rows');
+  if (!container || !selectedProduct) return;
+  const rows = selectedProduct._draftSellingUnits || [];
+
+  const baseRowHtml = `
+    <div class="row g-1 align-items-center bg-white p-1.5 rounded border small">
+      <div class="col-5 fw-bold text-success">1 ${escapeHtml(baseUnit)} (Base)</div>
+      <div class="col-3 text-center text-muted">1 pc</div>
+      <div class="col-4 text-end fw-bold">KSh ${Number(basePrice).toFixed(2)}</div>
+    </div>`;
+
+  const extraHtml = rows.map((u, i) => `
+    <div class="row g-1 align-items-center bg-white p-1.5 rounded border">
+      <div class="col-5">
+        <input type="text" class="form-control form-control-sm" value="${escapeHtml(u.unitName)}" placeholder="e.g. Pack of 3"
+          onchange="posUpdateDraftRow(${i}, 'unitName', this.value)">
+      </div>
+      <div class="col-3">
+        <input type="number" class="form-control form-control-sm" min="2" step="1" value="${u.conversionFactor}" title="Pieces deducted"
+          onchange="posUpdateDraftRow(${i}, 'conversionFactor', this.value)">
+      </div>
+      <div class="col-3">
+        <input type="number" class="form-control form-control-sm" min="0.01" step="any" value="${u.sellingPrice}" title="Option price (KSh)"
+          onchange="posUpdateDraftRow(${i}, 'sellingPrice', this.value)">
+      </div>
+      <div class="col-1 text-center">
+        <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="posRemoveDraftRow(${i})" title="Remove">
+          <i class="bi bi-trash"></i>
+        </button>
+      </div>
+    </div>`).join('');
+
+  container.innerHTML = baseRowHtml + extraHtml;
+}
+
+window.posUpdateDraftRow = function(idx, field, val) {
+  if (!selectedProduct || !selectedProduct._draftSellingUnits || !selectedProduct._draftSellingUnits[idx]) return;
+  if (field === 'unitName') {
+    selectedProduct._draftSellingUnits[idx].unitName = val.trim() || 'Pack';
+  } else if (field === 'conversionFactor') {
+    selectedProduct._draftSellingUnits[idx].conversionFactor = Math.max(2, parseInt(val, 10) || 2);
+  } else if (field === 'sellingPrice') {
+    selectedProduct._draftSellingUnits[idx].sellingPrice = Math.max(0.01, parseFloat(val) || 1);
+  }
+  syncDraftUnitsToPosOptions();
+};
+
+window.posRemoveDraftRow = function(idx) {
+  if (!selectedProduct || !selectedProduct._draftSellingUnits) return;
+  selectedProduct._draftSellingUnits.splice(idx, 1);
+  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', Number(selectedProduct.unitPrice) || 0);
+  syncDraftUnitsToPosOptions();
+};
+
+window.posAddSellingUnitRow = function() {
+  if (!selectedProduct) return;
+  if (!selectedProduct._draftSellingUnits) selectedProduct._draftSellingUnits = [];
+  const basePrice = Number(selectedProduct.unitPrice) || 10;
+  selectedProduct._draftSellingUnits.push({
+    unitName: 'Pack of 5',
+    conversionFactor: 5,
+    sellingPrice: Math.round(basePrice * 5 * 0.9)
+  });
+  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', basePrice);
+  syncDraftUnitsToPosOptions();
+};
+
+window.posAddQuick3PackOption = function() {
+  if (!selectedProduct) return;
+  if (!selectedProduct._draftSellingUnits) selectedProduct._draftSellingUnits = [];
+  const basePrice = Number(selectedProduct.unitPrice) || 10;
+  selectedProduct._draftSellingUnits.push({
+    unitName: 'Pack of 3 Pieces',
+    conversionFactor: 3,
+    sellingPrice: basePrice === 10 ? 20 : Math.round(basePrice * 3 * 0.9)
+  });
+  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', basePrice);
+  syncDraftUnitsToPosOptions();
+};
+
+function syncDraftUnitsToPosOptions() {
+  if (!selectedProduct) return;
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  const basePrice = Number(selectedProduct.unitPrice) || 0;
+  const unitsPayload = [
+    { unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true },
+    ...(selectedProduct._draftSellingUnits || []).map(u => ({
+      unitName: u.unitName,
+      conversionFactor: u.conversionFactor,
+      sellingPrice: u.sellingPrice,
+      isBaseUnit: false,
+      isActive: true
+    }))
+  ];
+  selectedProduct.sellingUnits = unitsPayload;
+  currentSellingOptions = generateSellingOptions(selectedProduct);
+  selectedOption = currentSellingOptions[0];
+  renderSellingOptionsContainer();
+  updateCalculation();
+}
+
+window.savePosSellingMethodToProduct = async function() {
+  if (!selectedProduct || !window.API) return;
+  const btn = document.getElementById('btn-save-pos-method');
+  const method = getProductSellingMethod(selectedProduct);
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  const basePrice = Number(selectedProduct.unitPrice) || 0;
+
+  const sellingUnits = method === 'MULTIPLE_OPTIONS'
+    ? [
+        { unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true },
+        ...(selectedProduct._draftSellingUnits || []).map(u => ({
+          unitName: u.unitName,
+          conversionFactor: u.conversionFactor,
+          sellingPrice: u.sellingPrice,
+          isBaseUnit: false,
+          isActive: true
+        }))
+      ]
+    : [{ unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true }];
+
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving...';
+    }
+    const updated = await window.API.updateProduct(selectedProduct.id, {
+      sellingMethod: method,
+      sellingUnits: sellingUnits
+    });
+    Object.assign(selectedProduct, updated);
+    showToast(`Saved ${method === 'MULTIPLE_OPTIONS' ? 'Method B: Multiple Selling Options' : 'Method A: Standard Unit Price'} for ${selectedProduct.name}`, 'success');
+  } catch (err) {
+    Swal.fire('Save Failed', err.message || 'Could not update product selling method.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-cloud-check me-1"></i>Save Setting to Product';
+    }
+  }
+};
 
 /* =========================================================================
    RENDER SELLING OPTION CARDS
@@ -1233,41 +1470,6 @@ function printThermalReceipt(items, paymentMethod = 'Cash', customerNote = '', t
         </div>
       `,
       confirmButtonText: '<i class="bi bi-printer me-1"></i> Print Receipt',
-      confirmButtonColor: '#10B981'
-    }).then(() => {
-      window.print();
-    });
-  }
-}
-    printWindow.document.write(receiptHtml);
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-    }, 250);
-  } else {
-    // If popups are blocked in the browser, fallback to modal preview
-    Swal.fire({
-      title: `Receipt #${receiptNo}`,
-      html: `
-        <div class="text-start font-monospace p-3 bg-light rounded border" style="font-size: 12px;">
-          <div class="text-center fw-bold">MAMAVELMA SMART SHOP</div>
-          <div class="text-center small text-muted">${dateStr} ${timeStr} · ${escapeHtml(paymentMethod)}</div>
-          <hr class="my-2">
-          <div class="fw-bold">${escapeHtml(product.name)}</div>
-          <div class="small text-muted">${escapeHtml(saleData.unitName)} (${saleData.baseUnitsDeducted} ${escapeHtml(baseUnit)}s deducted)</div>
-          <div class="d-flex justify-content-between mt-1">
-            <span>${saleData.quantitySold} × KSh ${Number(saleData.unitPrice).toFixed(2)}</span>
-            <span class="fw-bold">KSh ${totalAmount}</span>
-          </div>
-          <hr class="my-2">
-          <div class="d-flex justify-content-between fw-bold fs-6">
-            <span>TOTAL PAID:</span>
-            <span>KSh ${totalAmount}</span>
-          </div>
-        </div>
-      `,
-      confirmButtonText: '<i class="bi bi-printer me-1"></i> Print Page',
       confirmButtonColor: '#10B981'
     }).then(() => {
       window.print();

@@ -101,6 +101,21 @@ document.addEventListener('DOMContentLoaded', () => {
         previewImageStatus.className = 'calc-value text-info small';
       }
     }
+
+    // Update Boutique Fashion Lookbook Overlay on Preview Card
+    const overlayName = document.getElementById('overlay-fashion-name');
+    const overlayBadges = document.getElementById('overlay-fashion-badges');
+    const overlayPrice = document.getElementById('overlay-fashion-price');
+    if (overlayName) overlayName.textContent = name !== '—' ? name : 'New Apparel Item';
+    if (overlayPrice) overlayPrice.textContent = sellPrice > 0 ? formatCurrency(sellPrice, true) : 'KSh 0.00';
+    if (overlayBadges) {
+      const chips = [
+        `<span class="badge bg-info bg-opacity-25 text-info border border-info-subtle" style="font-size:0.68rem;">${escapeHtml(cat)}</span>`,
+        size ? `<span class="badge bg-primary bg-opacity-25 text-light border border-primary-subtle" style="font-size:0.68rem;">Size: ${escapeHtml(size)}</span>` : '',
+        color ? `<span class="badge bg-secondary bg-opacity-50 text-light" style="font-size:0.68rem;">${escapeHtml(color)}</span>` : ''
+      ].filter(Boolean);
+      overlayBadges.innerHTML = chips.join('');
+    }
   }
 
   window.updateLivePreview = updateLivePreview;
@@ -148,7 +163,23 @@ document.addEventListener('DOMContentLoaded', () => {
   sellInput?.addEventListener('input', updateLivePreview);
   qtyInput?.addEventListener('input', updateLivePreview);
   thresholdInput?.addEventListener('input', updateLivePreview);
-  imageInput?.addEventListener('input', updateLivePreview);
+  imageInput?.addEventListener('input', () => {
+    const url = imageInput.value.trim();
+    if (url && /^https?:\/\/.+/i.test(url) && window.AIProduct) {
+      window.AIProduct._imageData = {
+        url,
+        base64: null,
+        source: 'MANUAL_URL',
+        sourceType: 'RETRIEVED',
+        sourceName: 'Direct Image URL',
+        sourceUrl: url
+      };
+      window.AIProduct._displayProductImage(url, 'RETRIEVED', 'Direct Image URL');
+    }
+    updateLivePreview();
+  });
+
+  window.addEventListener('ai:image-updated', updateLivePreview);
 
   updateLivePreview();
 
@@ -336,6 +367,38 @@ async function manualGenerateFashionAiIllustration() {
   }
 }
 
+function openFashionLightboxPreview() {
+  const img = document.getElementById('product-image-preview');
+  const src = img?.getAttribute('src');
+  if (!src) return;
+  const name = document.getElementById('fashion-name')?.value.trim() || 'Fashion Item';
+  const size = document.getElementById('fashion-size')?.value.trim();
+  const color = document.getElementById('fashion-color')?.value.trim();
+  const sell = parseFloat(document.getElementById('fashion-sell-price')?.value) || 0;
+
+  if (window.Swal) {
+    Swal.fire({
+      title: escapeHtml(name),
+      background: '#0F172A',
+      color: '#F8FAFC',
+      width: 600,
+      html: `
+        <div class="text-center">
+          <img src="${src}" alt="${escapeHtml(name)}" style="max-width:100%; max-height:420px; border-radius:14px; object-fit:contain; background:#090d16; border:1px solid #334155;">
+          <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+            ${size ? `<span class="badge bg-primary">Size: ${escapeHtml(size)}</span>` : ''}
+            ${color ? `<span class="badge bg-info text-dark">Colour: ${escapeHtml(color)}</span>` : ''}
+            ${sell > 0 ? `<span class="badge bg-success fs-6">KSh ${sell.toLocaleString('en-KE', { minimumFractionDigits: 2 })}</span>` : ''}
+          </div>
+        </div>
+      `,
+      showConfirmButton: true,
+      confirmButtonText: 'Close Preview',
+      confirmButtonColor: '#2563EB'
+    });
+  }
+}
+
 function handleFashionPhotoUpload(input) {
   if (!input.files || !input.files[0]) return;
   const file = input.files[0];
@@ -354,7 +417,7 @@ function handleFashionPhotoUpload(input) {
   reader.onload = (e) => {
     const base64 = e.target.result;
     if (window.AIProduct) {
-      window.AIProduct.setManualUploadedImage(base64, file.name);
+      window.AIProduct.setUploadedImage(base64, file.name);
       if (typeof window.updateLivePreview === 'function') window.updateLivePreview();
     }
   };

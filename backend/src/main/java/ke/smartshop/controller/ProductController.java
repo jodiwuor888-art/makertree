@@ -130,16 +130,24 @@ public class ProductController {
 
     // ---- GET low-stock products ----
     @GetMapping("/low-stock")
-    public ResponseEntity<List<Map<String, Object>>> getLowStock() {
-        return ResponseEntity.ok(productRepository.findLowStockProducts().stream()
+    public ResponseEntity<List<Map<String, Object>>> getLowStock(Authentication auth) {
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        List<Product> list = (callerTenantId != null && !tenantResolver.isSuperAdmin(auth))
+                ? productRepository.findLowStockProductsByTenant(callerTenantId)
+                : productRepository.findLowStockProducts();
+        return ResponseEntity.ok(list.stream()
                 .map(this::toResponseMap)
                 .collect(Collectors.toList()));
     }
 
     // ---- GET sold-out products ----
     @GetMapping("/sold-out")
-    public ResponseEntity<List<Map<String, Object>>> getSoldOut() {
-        return ResponseEntity.ok(productRepository.findByRemainingQuantity(0).stream()
+    public ResponseEntity<List<Map<String, Object>>> getSoldOut(Authentication auth) {
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        List<Product> list = (callerTenantId != null && !tenantResolver.isSuperAdmin(auth))
+                ? productRepository.findByTenantIdAndRemainingQuantity(callerTenantId, 0)
+                : productRepository.findByRemainingQuantity(0);
+        return ResponseEntity.ok(list.stream()
                 .map(this::toResponseMap)
                 .collect(Collectors.toList()));
     }
@@ -308,6 +316,10 @@ public class ProductController {
             Authentication auth) {
         Product p = productRepository.findById(id).orElse(null);
         if (p == null) return ResponseEntity.notFound().build();
+
+        if (p.getTenant() != null && !tenantResolver.canAccessTenant(auth, p.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         User admin = userRepository.findByUsername(auth.getName()).orElse(null);
         boolean approved = Boolean.TRUE.equals(body.get("approved"));

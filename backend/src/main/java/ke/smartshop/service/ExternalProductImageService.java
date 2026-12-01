@@ -1,7 +1,7 @@
 package ke.smartshop.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import okhttp3.OkHttpClient;
@@ -334,7 +334,7 @@ public class ExternalProductImageService {
                 JsonNode pages = root.path("query").path("pages");
 
                 if (pages.isObject()) {
-                    Iterator<JsonNode> elements = pages.elements();
+                    Iterator<JsonNode> elements = pages.values().iterator();
                     while (elements.hasNext()) {
                         JsonNode page = elements.next();
                         JsonNode imageInfo = page.path("imageinfo");

@@ -32,13 +32,12 @@ public class DatabaseConnectionPoolConfig implements BeanPostProcessor {
             if (isPostgreSql) {
                 log.info("PostgreSQL detected on Hikari pool '{}'. Applying anti-plan-caching configuration...", beanName);
                 try {
-                    // Always set these properties to disable server-side prepared statement cache
-                    hikari.addDataSourceProperty("prepareThreshold", "0");
-                    hikari.addDataSourceProperty("preparedStatementCacheQueries", "0");
-                    hikari.addDataSourceProperty("preparedStatementCacheSizeMiB", "0");
-                    hikari.addDataSourceProperty("autosave", "CONSERVATIVE");
-
-                    if (!hikari.isRunning()) {
+                    if (hikari.getHikariPoolMXBean() == null) {
+                        // Configure before the pool starts; Hikari configuration cannot be changed afterward.
+                        hikari.addDataSourceProperty("prepareThreshold", "0");
+                        hikari.addDataSourceProperty("preparedStatementCacheQueries", "0");
+                        hikari.addDataSourceProperty("preparedStatementCacheSizeMiB", "0");
+                        hikari.addDataSourceProperty("autosave", "CONSERVATIVE");
                         hikari.setConnectionInitSql("DEALLOCATE ALL");
                         log.info("Configured connection-init-sql='DEALLOCATE ALL' on HikariDataSource");
                     } else {

@@ -287,16 +287,70 @@
                     </span>
                     <span class="badge bg-white text-secondary border small" id="info-product-category">General</span>
                   </div>
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="text-muted small fw-bold text-uppercase">Available Stock:</span>
-                    <span class="fw-bold fs-6 text-navy" id="info-avail-stock">0 units</span>
-                  </div>
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="text-muted small fw-bold text-uppercase">Selling Price:</span>
-                    <span class="fw-bold text-success fs-6" id="info-unit-price">KSh 0.00</span>
+                  <div class="d-flex gap-3 align-items-center mb-2">
+                    <img id="info-product-thumb" src="" alt="Item photo" class="rounded-3 border bg-white d-none" style="width:56px; height:56px; object-fit:cover; flex-shrink:0;">
+                    <div class="flex-grow-1">
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-muted small fw-bold text-uppercase">Available Stock:</span>
+                        <span class="fw-bold fs-6 text-navy" id="info-avail-stock">0 units</span>
+                      </div>
+                      <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small fw-bold text-uppercase">Selling Price:</span>
+                        <span class="fw-bold text-success fs-6" id="info-unit-price">KSh 0.00</span>
+                      </div>
+                    </div>
                   </div>
                   <div id="info-fashion-details" class="small text-muted border-top pt-1 mt-1 d-none">
-                    <!-- Populated for clothes & fashion: Size, Color, etc. -->
+                    <!-- Populated for clothes & fashion or selling method -->
+                  </div>
+                </div>
+
+                <!-- Product Selling Method Configuration Card (Point of Sale Setting) -->
+                <div class="card border border-light-subtle shadow-sm p-3 mb-3 bg-light rounded-3 d-none" id="pos-selling-method-card">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="form-label-custom mb-0 fw-bold">
+                      <i class="bi bi-gear-wide-connected text-emerald me-1"></i> Product Selling Method
+                    </span>
+                    <span class="badge bg-secondary-subtle text-secondary" style="font-size:0.68rem;">Point of Sale Setting</span>
+                  </div>
+
+                  <div class="d-flex flex-column gap-2" id="pos-method-radios">
+                    <div class="form-check p-2 bg-white rounded-2 border">
+                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-standard" value="STANDARD" onchange="onPosSellingMethodSwitch('STANDARD')">
+                      <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-standard">
+                        Method A: Standard Unit Price <span class="badge bg-success-subtle text-success ms-1">Default</span>
+                      </label>
+                      <div class="small text-muted ps-4">Product is sold at one normal unit price (Quantity × Unit Price). Standard deduction.</div>
+                    </div>
+
+                    <div class="form-check p-2 bg-white rounded-2 border">
+                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-multiple" value="MULTIPLE_OPTIONS" onchange="onPosSellingMethodSwitch('MULTIPLE_OPTIONS')">
+                      <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-multiple">
+                        Method B: Multiple Selling Options <span class="badge bg-primary-subtle text-primary ms-1">Multi-Pack / Deals</span>
+                      </label>
+                      <div class="small text-muted ps-4">Product offers multiple pack/quantity options (e.g. Steel Wool: 1 for 10sh, 3 for 20sh).</div>
+                    </div>
+                  </div>
+
+                  <!-- Admin inline pack options manager -->
+                  <div id="pos-method-config-panel" class="mt-2 pt-2 border-top d-none" data-role-require="ADMIN">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
+                      <span class="small fw-bold text-navy">Configure Product Pack Tiers:</span>
+                      <div class="d-flex gap-1 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.74rem;" onclick="posAddQuick3PackOption()">
+                          + Quick 3-Pack (3 for 20)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size:0.74rem;" onclick="posAddSellingUnitRow()">
+                          + Add Option
+                        </button>
+                      </div>
+                    </div>
+                    <div id="pos-config-rows" class="d-flex flex-column gap-1 mb-2"></div>
+                    <div class="d-flex justify-content-end">
+                      <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="btn-save-pos-method" onclick="savePosSellingMethodToProduct()">
+                        <i class="bi bi-cloud-check me-1"></i>Save Setting to Product
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -502,8 +556,12 @@
       </div>
     </main>
 
-    <footer class="app-footer">
-      <p class="mb-0">copyright2026 mamavelma smart shop at all rights resevered and designed by Joash Odiwuor</p>
+        <footer class="app-footer">
+      <div class="footer-content">
+        <span class="footer-brand-pill"><i class="bi bi-shop"></i> MamaVelma Smart Shop</span>
+        <span class="footer-copyright">Copyright &copy; <span class="footer-year">2026</span> MamaVelma Smart Shop &bull; All Rights Reserved</span>
+        <span class="footer-designer">Designed by <strong>Joash Odiwuor</strong></span>
+      </div>
     </footer>
   </div>
 </div>

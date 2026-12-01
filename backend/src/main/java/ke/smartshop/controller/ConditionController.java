@@ -8,9 +8,11 @@ import ke.smartshop.repository.ConditionLogRepository;
 import ke.smartshop.repository.ProductRepository;
 import ke.smartshop.repository.StockMovementRepository;
 import ke.smartshop.repository.UserRepository;
+import ke.smartshop.service.TenantResolverService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -23,32 +25,53 @@ public class ConditionController {
     private final ConditionLogRepository conditionLogRepository;
     private final StockMovementRepository movementRepository;
     private final UserRepository userRepository;
+    private final TenantResolverService tenantResolver;
 
     public ConditionController(ProductRepository productRepository,
                                ConditionLogRepository conditionLogRepository,
                                StockMovementRepository movementRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               TenantResolverService tenantResolver) {
         this.productRepository = productRepository;
         this.conditionLogRepository = conditionLogRepository;
         this.movementRepository = movementRepository;
         this.userRepository = userRepository;
+        this.tenantResolver = tenantResolver;
     }
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getLogs(@RequestParam(required = false) Long productId) {
+    public ResponseEntity<List<Map<String, Object>>> getLogs(
+            @RequestParam(required = false) Long productId,
+            Authentication auth) {
         List<ConditionLog> logs = (productId != null)
                 ? conditionLogRepository.findByProductIdOrderByCreatedAtDesc(productId)
                 : conditionLogRepository.findAll();
+
+        Long callerTenantId = tenantResolver.resolveTenantId(auth);
+        if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
+            logs = logs.stream()
+                    .filter(l -> l.getTenant() != null
+                            ? l.getTenant().getId().equals(callerTenantId)
+                            : (l.getProduct() != null && (l.getProduct().getTenant() == null || l.getProduct().getTenant().getId().equals(callerTenantId))))
+                    .collect(Collectors.toList());
+        }
 
         return ResponseEntity.ok(logs.stream().map(this::toMap).collect(Collectors.toList()));
     }
 
     @PostMapping("/write-off")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public ResponseEntity<?> recordWriteOff(@RequestBody Map<String, Object> body, Authentication auth) {
-        Long productId = ((Number) body.get("productId")).longValue();
+        Object pidObj = body.get("productId");
+        Object qtyObj = body.get("quantity");
+        if (!(pidObj instanceof Number) || !(qtyObj instanceof Number)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Valid productId and quantity are required"));
+        }
+
+        Long productId = ((Number) pidObj).longValue();
         String conditionType = (String) body.get("conditionType"); // 'DAMAGED' or 'EXPIRED'
-        int qty = ((Number) body.get("quantity")).intValue();
+        int qty = ((Number) qtyObj).intValue();
         String reason = (String) body.get("reason");
 
         if (qty <= 0) {
@@ -57,6 +80,10 @@ public class ConditionController {
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        if (product.getTenant() != null && !tenantResolver.canAccessTenant(auth, product.getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
+        }
 
         if (product.getRemainingQuantity() < qty) {
             return ResponseEntity.badRequest().body(Map.of("error", "Write-off quantity exceeds remaining stock"));
@@ -81,13 +108,14 @@ public class ConditionController {
                 .reason(reason)
                 .performedBy(user)
                 .build();
+        log.setTenant(product.getTenant());
         conditionLogRepository.save(log);
 
         StockMovement.MovementType movType = type == ConditionLog.ConditionType.EXPIRED
                 ? StockMovement.MovementType.EXPIRED
                 : StockMovement.MovementType.DAMAGED;
 
-        movementRepository.save(StockMovement.builder()
+        StockMovement mov = StockMovement.builder()
                 .product(product)
                 .movementType(movType)
                 .quantityChange(-qty)
@@ -96,7 +124,9 @@ public class ConditionController {
                 .referenceId(log.getId())
                 .reason("Condition write-off (" + type + "): " + (reason != null ? reason : ""))
                 .performedBy(user)
-                .build());
+                .build();
+        mov.setTenant(product.getTenant());
+        movementRepository.save(mov);
 
         return ResponseEntity.ok(toMap(log));
     }

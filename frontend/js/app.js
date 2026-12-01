@@ -204,7 +204,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 6. Initialize resizable sidebar (desktop only)
   initSidebarResizer();
+
+  // 7. Auto-update copyright year & synchronize professional footer
+  initDynamicFooter();
 });
+
+function initDynamicFooter() {
+  const syncYear = () => {
+    const currentYear = String(new Date().getFullYear());
+    document.querySelectorAll('.footer-year, #footer-year').forEach((el) => {
+      if (el.textContent !== currentYear) el.textContent = currentYear;
+    });
+  };
+  syncYear();
+  // Check periodically in case tab stays open across New Year's midnight
+  setInterval(syncYear, 3600000);
+}
 
 function renderUserProfile() {
   if (!window.API) return;

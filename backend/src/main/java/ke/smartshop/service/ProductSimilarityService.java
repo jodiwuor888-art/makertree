@@ -95,7 +95,7 @@ public class ProductSimilarityService {
     }
 
     /**
-     * Compute similarity between input fields and all catalog products.
+     * Compute similarity between input fields and catalog products (optionally scoped by tenantId).
      */
     public List<SimilarityMatch> checkDuplicates(
             String name,
@@ -104,6 +104,17 @@ public class ProductSimilarityService {
             String subcategory,
             String packagingType,
             String description) {
+        return checkDuplicates(name, brand, category, subcategory, packagingType, description, null);
+    }
+
+    public List<SimilarityMatch> checkDuplicates(
+            String name,
+            String brand,
+            String category,
+            String subcategory,
+            String packagingType,
+            String description,
+            Long tenantId) {
 
         if (name == null || name.trim().isBlank()) {
             return Collections.emptyList();
@@ -116,7 +127,9 @@ public class ProductSimilarityService {
         String targetPackaging = normalize(packagingType);
         String targetDesc = normalize(description);
 
-        List<Product> allProducts = productRepository.findAll();
+        List<Product> allProducts = (tenantId != null)
+                ? productRepository.findByTenantId(tenantId)
+                : productRepository.findAll();
         List<SimilarityMatch> matches = new ArrayList<>();
 
         for (Product existing : allProducts) {

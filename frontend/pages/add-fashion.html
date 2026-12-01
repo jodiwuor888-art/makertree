@@ -37,6 +37,174 @@
       color: #C084FC;
       border: 1px solid rgba(168, 85, 247, 0.3);
     }
+
+    /* Live AI Status Pill */
+    .ai-live-status-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.7rem 1rem;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    .status-pill-idle { background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
+    .status-pill-loading { background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #0284c7; }
+    .status-pill-success { background: rgba(16, 185, 129, 0.12); border: 1px solid #10B981; color: #059669; }
+    .status-pill-warning { background: rgba(245, 158, 11, 0.12); border: 1px solid #F59E0B; color: #b45309; }
+
+    /* Boutique Fashion Photo Preview Studio */
+    .fashion-studio-frame {
+      border-radius: 16px;
+      padding: 0.85rem;
+      background: linear-gradient(145deg, #0b1120 0%, #14213d 60%, #1e293b 100%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+      margin-bottom: 1rem;
+    }
+    .image-preview-box {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px dashed rgba(148, 163, 184, 0.35);
+      background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+      text-align: center;
+      min-height: 290px;
+      max-height: 380px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s ease;
+    }
+    .image-preview-box.has-image {
+      border-style: solid;
+      border-color: #38BDF8;
+      box-shadow: inset 0 0 30px rgba(56, 189, 248, 0.12);
+    }
+    .image-preview-box img {
+      width: 100%;
+      height: 320px;
+      object-fit: contain;
+      display: block;
+      transition: transform 0.35s ease;
+      cursor: zoom-in;
+    }
+    .image-preview-box.has-image:hover img {
+      transform: scale(1.03);
+    }
+    .image-placeholder-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1.25rem;
+      color: #94a3b8;
+      gap: 0.65rem;
+    }
+    .placeholder-fashion-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #38BDF8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.9rem;
+    }
+    .image-source-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      z-index: 3;
+    }
+    .fashion-zoom-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.75);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      z-index: 3;
+      transition: all 0.2s;
+    }
+    .fashion-zoom-btn:hover { background: #2563EB; border-color: #60A5FA; }
+    .image-preview-box.has-image .fashion-zoom-btn { display: inline-flex; }
+
+    .fashion-lookbook-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 1.75rem 1rem 0.75rem;
+      background: linear-gradient(to top, rgba(9, 13, 22, 0.94) 0%, rgba(9, 13, 22, 0.6) 60%, transparent 100%);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.5rem;
+      text-align: left;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .fashion-lookbook-price {
+      background: linear-gradient(135deg, #10B981, #059669);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 0.3rem 0.7rem;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(16, 185, 129, 0.35);
+    }
+
+    .badge-ai-generated { background: rgba(129,140,248,0.85); color: #fff; border: 1px solid #a5b4fc; }
+    .badge-uploaded { background: rgba(16,185,129,0.85); color: #fff; border: 1px solid #6ee7b7; }
+    .badge-retrieved { background: rgba(245,158,11,0.88); color: #fff; border: 1px solid #fcd34d; }
+    .badge-pinterest { background: rgba(230, 0, 35, 0.88) !important; color: #fff !important; border: 1px solid #fda4af !important; }
+
+    .image-actions-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 0.55rem;
+      margin-top: 0.75rem;
+    }
+    .btn-action-tool {
+      border-radius: 10px;
+      padding: 0.55rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all 0.2s ease;
+    }
+    .btn-pinterest { background: rgba(230, 0, 35, 0.1); border: 1px solid rgba(230, 0, 35, 0.45); color: #dc2626; }
+    .btn-pinterest:hover { background: rgba(230, 0, 35, 0.2); }
+    .btn-search-ext { background: rgba(245, 158, 11, 0.12); border: 1px solid #f59e0b; color: #b45309; }
+    .btn-search-ext:hover { background: rgba(245, 158, 11, 0.22); }
+    .btn-generate-ai { background: rgba(99, 102, 241, 0.12); border: 1px solid #6366f1; color: #4f46e5; }
+    .btn-generate-ai:hover { background: rgba(99, 102, 241, 0.22); }
+    .btn-upload-local { background: rgba(37, 99, 235, 0.1); border: 1px solid #3b82f6; color: #1d4ed8; }
+    .btn-upload-local:hover { background: rgba(37, 99, 235, 0.2); }
+    .btn-remove-curr { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.45); color: #dc2626; }
+    .btn-remove-curr:hover { background: rgba(239, 68, 68, 0.22); }
   </style>
 </head>
 <body>
@@ -454,13 +622,32 @@
               </div>
 
               <div class="app-card-body">
-                <div class="image-preview-box" id="image-preview-box">
-                  <div class="image-placeholder-state" id="img-placeholder">
-                    <i class="bi bi-image"></i>
-                    <span>Type an apparel or shoe name above to automatically retrieve genuine photo</span>
+                <div class="fashion-studio-frame">
+                  <div class="image-preview-box" id="image-preview-box">
+                    <div class="image-placeholder-state" id="img-placeholder">
+                      <div class="placeholder-fashion-icon">
+                        <i class="bi bi-stars"></i>
+                      </div>
+                      <strong class="text-white" style="font-size:0.95rem;">Boutique Fashion Lookbook Preview</strong>
+                      <span class="small" style="max-width:290px;">Type an apparel or shoe name above to retrieve a photo, paste a URL, or upload from your camera</span>
+                    </div>
+                    <img id="product-image-preview" src="" alt="Fashion item preview" style="display:none;" onclick="openFashionLightboxPreview()">
+                    <span class="image-source-badge" id="image-source-badge" style="display:none;"></span>
+                    <button type="button" class="fashion-zoom-btn" onclick="openFashionLightboxPreview()" title="View Fullscreen Photo">
+                      <i class="bi bi-arrows-fullscreen"></i>
+                    </button>
+
+                    <!-- Live Lookbook Overlay -->
+                    <div class="fashion-lookbook-overlay">
+                      <div>
+                        <div class="fw-bold text-white" id="overlay-fashion-name" style="font-size:0.92rem;">New Apparel Item</div>
+                        <div class="d-flex gap-1 mt-1 flex-wrap" id="overlay-fashion-badges">
+                          <span class="badge bg-light bg-opacity-25 text-white" style="font-size:0.68rem;">Ready to preview</span>
+                        </div>
+                      </div>
+                      <div class="fashion-lookbook-price" id="overlay-fashion-price">KSh 0.00</div>
+                    </div>
                   </div>
-                  <img id="product-image-preview" src="" alt="Fashion item preview" style="display:none;">
-                  <span class="image-source-badge" id="image-source-badge" style="display:none;"></span>
                 </div>
 
                 <!-- Action Controls -->
@@ -618,8 +805,12 @@
       </div>
     </main>
 
-    <footer class="app-footer">
-      <p class="mb-0">copyright2026 mamavelma smart shop at all rights resevered and designed by Joash Odiwuor</p>
+        <footer class="app-footer">
+      <div class="footer-content">
+        <span class="footer-brand-pill"><i class="bi bi-shop"></i> MamaVelma Smart Shop</span>
+        <span class="footer-copyright">Copyright &copy; <span class="footer-year">2026</span> MamaVelma Smart Shop &bull; All Rights Reserved</span>
+        <span class="footer-designer">Designed by <strong>Joash Odiwuor</strong></span>
+      </div>
     </footer>
   </div>
 </div>

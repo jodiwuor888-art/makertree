@@ -390,7 +390,74 @@ const AIProduct = {
   _applyToForm(analysis) {
     if (!analysis) return;
 
-    // 1. Category (Smart Multi-Tier Match)
+    // Detect if we are on the Fashion & Clothing registration page
+    const isFashionForm = !!document.getElementById('add-fashion-form');
+    if (isFashionForm) {
+      const fName = document.getElementById('fashion-name')?.value.trim() || analysis.productName || '';
+      const fCat = document.getElementById('fashion-category');
+      const fSize = document.getElementById('fashion-size');
+      const fColor = document.getElementById('fashion-color');
+      const fDesc = document.getElementById('fashion-description');
+      const fBuy = document.getElementById('fashion-buy-price');
+      const fSell = document.getElementById('fashion-sell-price');
+      const fThresh = document.getElementById('fashion-threshold');
+
+      // Infer smart fashion category strictly within apparel/footwear taxonomy
+      if (fCat && fName) {
+        const ln = fName.toLowerCase();
+        let targetCat = '';
+        if (/school\s*shoe/.test(ln)) targetCat = 'School Shoes';
+        else if (/sandal|slipper|croc|flip/.test(ln)) targetCat = 'Sandals & Slippers';
+        else if (/shoe|sneaker|boot|trainer|air max|heel|loafer/.test(ln)) targetCat = 'Shoes & Sneakers';
+        else if (/jacket|coat|hoodie|blazer|sweater/.test(ln)) targetCat = 'Jackets & Coats';
+        else if (/handbag|backpack|bag|purse|tote/.test(ln)) targetCat = 'Handbags & Backpacks';
+        else if (/belt|watch|cap|hat|scarf|tie|accessory/.test(ln)) targetCat = 'Belts & Accessories';
+        else if (/jersey|tracksuit|sport|gym|short/.test(ln)) targetCat = 'Sportswear';
+        else if (/dress|skirt|blouse|ladies|women|gown/.test(ln)) targetCat = "Women's Clothing";
+        else if (/kid|child|baby|boy|girl|uniform/.test(ln)) targetCat = "Children's Clothing";
+        else if (/men|shirt|trouser|jean|suit|polo/.test(ln)) targetCat = "Men's Clothing";
+        if (targetCat) {
+          const match = Array.from(fCat.options).find(o => o.value === targetCat);
+          if (match) fCat.value = match.value;
+        }
+      }
+
+      // Extract size & colour automatically from fashion item name if empty
+      if (fSize && !fSize.value && fName) {
+        const sizeMatch = fName.match(/\b(XXX?L|XXL|XL|XS|S|M|L|\d{2}W?)\b/i);
+        if (sizeMatch) fSize.value = sizeMatch[1].toUpperCase();
+      }
+      if (fColor && !fColor.value && fName) {
+        const colors = ['Black', 'White', 'Navy Blue', 'Blue', 'Red', 'Green', 'Grey', 'Gray', 'Brown', 'Beige', 'Khaki', 'Pink', 'Purple', 'Maroon', 'Yellow', 'Gold', 'Silver'];
+        const foundColor = colors.find(c => new RegExp('\\b' + c + '\\b', 'i').test(fName));
+        if (foundColor) fColor.value = foundColor;
+      }
+
+      if (fDesc && !fDesc.value) {
+        fDesc.value = analysis.description || `${fName} — quality apparel & fashion item for retail.`;
+      }
+      if (fBuy && (!fBuy.value || Number(fBuy.value) <= 0) && analysis.estimatedWholesalePriceKSh) {
+        fBuy.value = analysis.estimatedWholesalePriceKSh;
+      }
+      if (fSell && (!fSell.value || Number(fSell.value) <= 0) && analysis.suggestedRetailPriceKSh) {
+        fSell.value = analysis.suggestedRetailPriceKSh;
+      }
+      if (fThresh && analysis.recommendedMinStock) {
+        fThresh.value = Math.min(5, analysis.recommendedMinStock);
+      }
+
+      if (this._imageData) {
+        this._displayProductImage(
+          this._imageData.base64 || this._imageData.url,
+          this._imageData.sourceType || 'PINTEREST',
+          this._imageData.sourceName
+        );
+      }
+      if (typeof window.updateLivePreview === 'function') window.updateLivePreview();
+      return;
+    }
+
+    // 1. Category (Smart Multi-Tier Match for General Stock Products)
     const catSelect = document.getElementById('item-category');
     if (catSelect && analysis.suggestedCategory) {
       const target = analysis.suggestedCategory.toLowerCase();
@@ -465,9 +532,24 @@ const AIProduct = {
     }
 
     // 6. Pricing Autofill & Margin Intelligence
+    const buyPriceInput = document.getElementById('buying-price');
+    if (buyPriceInput && (!buyPriceInput.value || Number(buyPriceInput.value) <= 0) && analysis.estimatedWholesalePriceKSh) {
+      buyPriceInput.value = analysis.estimatedWholesalePriceKSh;
+    }
+
     const priceInput = document.getElementById('unit-price');
     if (priceInput && (!priceInput.value || Number(priceInput.value) <= 0) && analysis.suggestedRetailPriceKSh) {
       priceInput.value = analysis.suggestedRetailPriceKSh;
+    }
+
+    // Auto-suggest Method B (Multiple Selling Options) on add-item when product fits multi-pack items
+    const multiRadio = document.getElementById('selling-method-multiple');
+    const pNameLower = (analysis.productName || '').toLowerCase();
+    if (multiRadio && /steelwool|steel wool|scrubber|egg|mayai|pen|pencil|sweet|match|biscuit|candle|sachet/.test(pNameLower)) {
+      if (!multiRadio.checked && typeof window.toggleAddSellingMethod === 'function') {
+        multiRadio.checked = true;
+        window.toggleAddSellingMethod('MULTIPLE_OPTIONS');
+      }
     }
 
     const minStockInput = document.getElementById('min-stock-threshold');
@@ -788,6 +870,44 @@ const AIProduct = {
   // ============================================================
   // 4. PINTEREST IMAGE SEARCH & PIN URL RESOLUTION
   // ============================================================
+
+  async searchExternalImage(customQuery = null) {
+    const nameInput = document.getElementById('item-name') || document.getElementById('fashion-name');
+    const query = customQuery || nameInput?.value.trim();
+    if (!query) {
+      if (window.Swal) Swal.fire('Item Name Required', 'Please enter an item name to search catalogs.', 'warning');
+      return false;
+    }
+    this.updateStatus(`Searching product & apparel catalogs for "${query}"...`, 'loading');
+    try {
+      const res = await fetch(`${this._apiBase()}/pinterest/discover`, {
+        method: 'POST',
+        headers: (window.API && typeof window.API._authHeaders === 'function')
+          ? window.API._authHeaders()
+          : { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productName: query, query }),
+        signal: AbortSignal.timeout(12000)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const url = data.imageUrl || (Array.isArray(data.images) && data.images[0]?.url);
+        if (url) {
+          this._imageData = {
+            url,
+            base64: null,
+            source: data.source || 'EXTERNAL_CATALOG',
+            sourceType: 'RETRIEVED',
+            sourceName: data.sourceName || 'Open Retail Catalog',
+            sourceUrl: data.sourceUrl || url
+          };
+          this._displayProductImage(url, 'RETRIEVED', this._imageData.sourceName);
+          this.updateStatus('Catalog photo retrieved successfully!', 'success');
+          return true;
+        }
+      }
+    } catch (_) {}
+    return await this.searchPinterestImage(query, true);
+  },
 
   async searchPinterestImage(customQuery = null, notifyUser = true) {
     const nameInput = document.getElementById('item-name') || document.getElementById('fashion-name');
@@ -1132,6 +1252,8 @@ const AIProduct = {
     // Update review card
     const reviewImgStatus = document.getElementById('preview-image-status');
     if (reviewImgStatus) reviewImgStatus.textContent = `Image: ${cfg.label}`;
+
+    window.dispatchEvent(new CustomEvent('ai:image-updated', { detail: this._imageData || { url: src, sourceType } }));
   },
 
   clearImage() {
@@ -1166,6 +1288,12 @@ const AIProduct = {
 
     const reviewImgStatus = document.getElementById('preview-image-status');
     if (reviewImgStatus) reviewImgStatus.textContent = 'Image: None';
+
+    window.dispatchEvent(new CustomEvent('ai:image-updated', { detail: null }));
+  },
+
+  setManualUploadedImage(base64Data, fileName) {
+    return this.setUploadedImage(base64Data, fileName);
   },
 
   setUploadedImage(base64Data, fileName) {
