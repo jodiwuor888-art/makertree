@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * PasskeyService — WebAuthn/FIDO2 Server-side registration and authentication.
@@ -28,21 +27,6 @@ public class PasskeyService {
     private final UserRepository userRepository;
     private final AuditLogRepository auditLogRepository;
     private final SecureRandom secureRandom = new SecureRandom();
-
-    // In-memory challenge store (ttl ~ 5 minutes)
-    private final Map<String, ChallengeEntry> challengeStore = new ConcurrentHashMap<>();
-
-    private static class ChallengeEntry {
-        final String challenge;
-        final String username;
-        final long createdAt;
-
-        ChallengeEntry(String challenge, String username) {
-            this.challenge = challenge;
-            this.username = username;
-            this.createdAt = System.currentTimeMillis();
-        }
-    }
 
     public PasskeyService(PasskeyCredentialRepository credentialRepository,
                           UserRepository userRepository,
@@ -59,8 +43,6 @@ public class PasskeyService {
         byte[] challengeBytes = new byte[32];
         secureRandom.nextBytes(challengeBytes);
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(challengeBytes);
-
-        challengeStore.put(challenge, new ChallengeEntry(challenge, username));
 
         return Map.of(
             "challenge", challenge,
@@ -122,8 +104,6 @@ public class PasskeyService {
         byte[] challengeBytes = new byte[32];
         secureRandom.nextBytes(challengeBytes);
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(challengeBytes);
-
-        challengeStore.put(challenge, new ChallengeEntry(challenge, username));
 
         List<String> allowedCredIds = new ArrayList<>();
         if (username != null && !username.isBlank()) {

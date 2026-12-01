@@ -1,6 +1,5 @@
 package ke.smartshop.controller;
 
-import ke.smartshop.repository.ProductRepository;
 import ke.smartshop.service.BusinessAssistantService;
 import ke.smartshop.service.ExternalProductImageService;
 import ke.smartshop.service.GeminiAIService;
@@ -20,7 +19,6 @@ public class AIController {
 
     private final GeminiAIService geminiService;
     private final ExternalProductImageService externalImageService;
-    private final ProductRepository productRepository;
     private final ProductSimilarityService similarityService;
     private final BusinessAssistantService businessAssistantService;
     private final ProductLanguageNormalizerService languageNormalizer;
@@ -28,14 +26,12 @@ public class AIController {
 
     public AIController(GeminiAIService geminiService,
                         ExternalProductImageService externalImageService,
-                        ProductRepository productRepository,
                         ProductSimilarityService similarityService,
                         BusinessAssistantService businessAssistantService,
                         ProductLanguageNormalizerService languageNormalizer,
                         TenantResolverService tenantResolver) {
         this.geminiService = geminiService;
         this.externalImageService = externalImageService;
-        this.productRepository = productRepository;
         this.similarityService = similarityService;
         this.businessAssistantService = businessAssistantService;
         this.languageNormalizer = languageNormalizer;
@@ -93,7 +89,7 @@ public class AIController {
         response.put("hasSimilarityWarning", hasWarning);
         response.put("totalMatches", matches.size());
         response.put("highestScore", matches.isEmpty() ? 0.0 : matches.get(0).getSimilarityScore());
-        response.put("matches", matches.stream().map(ProductSimilarityService.SimilarityMatch::toMap).collect(Collectors.toList()));
+        response.put("matches", matches.stream().map(match -> match.toMap()).collect(Collectors.toList()));
 
         return ResponseEntity.ok(response);
     }
@@ -139,7 +135,7 @@ public class AIController {
         List<Map<String, Object>> duplicateList = simMatches.stream()
                 .sorted((a, b) -> Double.compare(b.getSimilarityScore(), a.getSimilarityScore()))
                 .limit(5)
-                .map(ProductSimilarityService.SimilarityMatch::toMap)
+                .map(match -> match.toMap())
                 .collect(Collectors.toList());
 
         // 3. AI Product Analysis (category, subcategory, brand, packagingType, bilingual descriptions)
@@ -278,8 +274,8 @@ public class AIController {
     // =========================================================================
     @PostMapping("/analyze-product")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> analyzeProduct(@RequestBody Map<String, String> body) {
-        return detectProduct(body);
+    public ResponseEntity<Map<String, Object>> analyzeProduct(@RequestBody Map<String, String> body, Authentication auth) {
+        return detectProduct(body, auth);
     }
 
     // =========================================================================

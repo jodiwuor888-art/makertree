@@ -42,8 +42,8 @@ public class DashboardController {
                 .sum();
 
         BigDecimal totalStockValue = products.stream()
-                .map(Product::getTotalRemainingValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(product -> product.getTotalRemainingValue())
+                .reduce(BigDecimal.ZERO, (total, value) -> total.add(value));
 
         List<Product> lowStockList = tenantId != null ?
                 productRepository.findLowStockProductsByTenant(tenantId) :

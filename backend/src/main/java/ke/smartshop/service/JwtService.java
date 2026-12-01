@@ -4,7 +4,6 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +21,7 @@ public class JwtService {
     private long expirationMs;
 
     public String extractUsername(String token) {
-        return extractClaim(token, Claims::getSubject);
+        return extractClaim(token, claims -> claims.getSubject());
     }
 
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
@@ -31,7 +30,7 @@ public class JwtService {
     }
 
     public String extractJti(String token) {
-        return extractClaim(token, Claims::getId);
+        return extractClaim(token, claims -> claims.getId());
     }
 
     public String extractRole(String token) {
@@ -51,7 +50,7 @@ public class JwtService {
         Map<String, Object> claims = new HashMap<>();
         if (userDetails != null && userDetails.getAuthorities() != null) {
             List<String> auths = userDetails.getAuthorities().stream()
-                    .map(GrantedAuthority::getAuthority)
+                    .map(authority -> authority.getAuthority())
                     .toList();
             claims.put("authorities", auths);
         }
@@ -110,7 +109,7 @@ public class JwtService {
     }
 
     private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
+        return extractClaim(token, claims -> claims.getExpiration());
     }
 
     private Claims extractAllClaims(String token) {

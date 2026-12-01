@@ -9,7 +9,6 @@ import ke.smartshop.repository.MfaSecretRepository;
 import ke.smartshop.repository.UserRepository;
 import ke.smartshop.service.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,7 +22,6 @@ import java.util.*;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final AuthenticationManager authenticationManager;
     private final UserDetailsServiceImpl userDetailsService;
     private final JwtService jwtService;
     private final UserRepository userRepository;
@@ -40,8 +38,7 @@ public class AuthController {
     private final LoginActivityRepository loginActivityRepository;
     private final TokenBlacklistService tokenBlacklistService;
 
-    public AuthController(AuthenticationManager authenticationManager,
-                          UserDetailsServiceImpl userDetailsService,
+    public AuthController(UserDetailsServiceImpl userDetailsService,
                           JwtService jwtService,
                           UserRepository userRepository,
                           PasswordEncoder passwordEncoder,
@@ -56,7 +53,6 @@ public class AuthController {
                           MfaSecretRepository mfaSecretRepository,
                           LoginActivityRepository loginActivityRepository,
                           TokenBlacklistService tokenBlacklistService) {
-        this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtService = jwtService;
         this.userRepository = userRepository;
@@ -721,7 +717,7 @@ public class AuthController {
             plan = planRepository.findById(planIdNum.longValue()).orElse(null);
         }
         if (plan == null) {
-            plan = planRepository.findAll().stream().filter(SubscriptionPlan::getIsActive).findFirst().orElse(null);
+            plan = planRepository.findAll().stream().filter(planOption -> planOption.getIsActive()).findFirst().orElse(null);
         }
 
         BigDecimal fee = plan != null ? plan.getMonthlyFee() : BigDecimal.valueOf(1000.00);

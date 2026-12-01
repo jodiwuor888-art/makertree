@@ -1,7 +1,7 @@
 package ke.smartshop.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.transaction.Transactional;
 import ke.smartshop.entity.CustomerMoney;
 import ke.smartshop.entity.Debt;
@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -111,7 +110,7 @@ public class BusinessAssistantService {
 
         List<Product> expiringProducts = allProducts.stream()
                 .filter(p -> p.getExpiryDate() != null)
-                .sorted(Comparator.comparing(Product::getExpiryDate))
+                .sorted(Comparator.comparing((Product product) -> product.getExpiryDate()))
                 .collect(Collectors.toList());
 
         // Sales data (tenant-scoped)
@@ -129,7 +128,7 @@ public class BusinessAssistantService {
 
         BigDecimal yesterdayTotal = yesterdaySales.stream()
                 .map(s -> s.getTotalAmount() != null ? s.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         List<Sale> todaySales = allSales.stream()
                 .filter(s -> s.getCreatedAt() != null && s.getCreatedAt().toLocalDate().isEqual(today))
@@ -137,11 +136,11 @@ public class BusinessAssistantService {
 
         BigDecimal todayTotal = todaySales.stream()
                 .map(s -> s.getTotalAmount() != null ? s.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         BigDecimal weekTotal = thisWeekSales.stream()
                 .map(s -> s.getTotalAmount() != null ? s.getTotalAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         // Payment mix this week & today
         Map<String, BigDecimal> paymentMixWeek = new LinkedHashMap<>();
@@ -240,7 +239,7 @@ public class BusinessAssistantService {
         }
         BigDecimal totalOutstandingDebt = allDebts.stream()
                 .map(d -> d.getRemainingBalance() != null ? d.getRemainingBalance() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
         long activeDebtorsCount = allDebts.stream()
                 .filter(d -> d.getRemainingBalance() != null && d.getRemainingBalance().compareTo(BigDecimal.ZERO) > 0 && d.getDebtor() != null)
                 .map(d -> d.getDebtor().getId())
@@ -272,8 +271,8 @@ public class BusinessAssistantService {
 
         // Total inventory retail & cost valuation
         BigDecimal totalStockValue = allProducts.stream()
-                .map(Product::getTotalRemainingValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(product -> product.getTotalRemainingValue())
+                .reduce(BigDecimal.ZERO, (total, value) -> total.add(value));
 
         BigDecimal totalCostValue = allProducts.stream()
                 .map(p -> {
@@ -281,7 +280,7 @@ public class BusinessAssistantService {
                     int rem = p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0;
                     return buy.multiply(BigDecimal.valueOf(rem));
                 })
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .reduce(BigDecimal.ZERO, (total, value) -> total.add(value));
 
         int totalUnitsInStock = allProducts.stream()
                 .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
@@ -301,8 +300,8 @@ public class BusinessAssistantService {
                 .collect(Collectors.toList());
 
         BigDecimal fashionStockValue = fashionProducts.stream()
-                .map(Product::getTotalRemainingValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(product -> product.getTotalRemainingValue())
+                .reduce(BigDecimal.ZERO, (total, value) -> total.add(value));
 
         int totalFashionUnits = fashionProducts.stream()
                 .mapToInt(p -> p.getRemainingQuantity() != null ? p.getRemainingQuantity() : 0)
@@ -618,8 +617,8 @@ public class BusinessAssistantService {
         if (lower.contains("debt") || lower.contains("owe") || lower.contains("credit") || lower.contains("madeni")
                 || lower.contains("deni") || lower.contains("wanaodaiwa") || lower.contains("mikopo")) {
             BigDecimal overdueAmt = overdueDebts.stream()
-                    .map(Debt::getRemainingBalance)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .map(debt -> debt.getRemainingBalance())
+                    .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
             return String.format(
                     "Total outstanding debt owed to your business is **KSh %s** across **%d active debtor(s)**.\n\n" +
@@ -735,7 +734,7 @@ public class BusinessAssistantService {
                 totalUnits, stockValue, costValue,
                 fashionDesignsCount, fashionUnitsCount, (fashionStockValue != null ? fashionStockValue.toPlainString() : "0.00"), lowStockFashionCount,
                 lowStock.stream().map(p -> p.getName() + " (" + p.getRemainingQuantity() + " left, min: " + p.getMinStockThreshold() + ")").collect(Collectors.joining(", ")),
-                soldOut.stream().map(Product::getName).collect(Collectors.joining(", ")),
+                soldOut.stream().map(product -> product.getName()).collect(Collectors.joining(", ")),
                 reorderRecommendations.toString(),
                 bestSellers.toString(),
                 slowMoving.toString(),
@@ -766,7 +765,7 @@ public class BusinessAssistantService {
                 }
                 String body = response.body().string();
                 JsonNode root = objectMapper.readTree(body);
-                String text = root.path("candidates").get(0).path("content").path("parts").get(0).path("text").asText();
+                String text = root.path("candidates").get(0).path("content").path("parts").get(0).path("text").asString();
                 return (text != null && !text.isBlank()) ? text.trim() : heuristicFallback;
             }
         } catch (Exception e) {

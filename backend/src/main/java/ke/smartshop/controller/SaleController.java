@@ -40,14 +40,14 @@ public class SaleController {
     // ---- GET all sales ----
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> getAllSales(Authentication auth) {
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
 
         List<Sale> sales;
         if (callerTenantId != null && !tenantResolver.isSuperAdmin(auth)) {
             sales = saleRepository.findByTenantOrGlobalOrderByCreatedAtDesc(callerTenantId);
         } else {
             sales = saleRepository.findAll().stream()
-                    .sorted(Comparator.comparing(Sale::getCreatedAt).reversed())
+                    .sorted(Comparator.comparing((Sale sale) -> sale.getCreatedAt()).reversed())
                     .collect(Collectors.toList());
         }
 
@@ -59,7 +59,7 @@ public class SaleController {
     // ---- GET today's sales total ----
     @GetMapping("/today-total")
     public ResponseEntity<Map<String, Object>> todayTotal(Authentication auth) {
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
         java.time.LocalDate today = java.time.LocalDate.now();
         BigDecimal total = saleRepository.getSalesTotalBetweenAndTenant(
                 today.atStartOfDay(),
@@ -447,24 +447,6 @@ public class SaleController {
             try { return Integer.parseInt(s.trim()); } catch (Exception ignored) {}
         }
         return 0;
-    }
-
-    private double getDoubleFromMap(Map<?, ?> m, String key, double def) {
-        Object v = m.get(key);
-        if (v instanceof Number n) return n.doubleValue();
-        if (v instanceof String s) {
-            try { return Double.parseDouble(s.trim()); } catch (Exception ignored) {}
-        }
-        return def;
-    }
-
-    private BigDecimal getBigDecimalFromMap(Map<?, ?> m, String key, BigDecimal def) {
-        Object v = m.get(key);
-        if (v instanceof Number n) return BigDecimal.valueOf(n.doubleValue());
-        if (v instanceof String s && !s.isBlank()) {
-            try { return new BigDecimal(s.trim()); } catch (Exception ignored) {}
-        }
-        return def;
     }
 
     private SellingOptionInfo resolveSellingOption(Product product, Object unitNameObj, Object factorObj, Object priceObj) {

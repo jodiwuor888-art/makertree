@@ -66,7 +66,7 @@ public class ProductController {
             Authentication auth) {
 
         List<Product> products;
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
 
         if (search != null && !search.isBlank()) {
             String trimmed = search.trim();
@@ -131,7 +131,7 @@ public class ProductController {
     // ---- GET low-stock products ----
     @GetMapping("/low-stock")
     public ResponseEntity<List<Map<String, Object>>> getLowStock(Authentication auth) {
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
         List<Product> list = (callerTenantId != null && !tenantResolver.isSuperAdmin(auth))
                 ? productRepository.findLowStockProductsByTenant(callerTenantId)
                 : productRepository.findLowStockProducts();
@@ -143,7 +143,7 @@ public class ProductController {
     // ---- GET sold-out products ----
     @GetMapping("/sold-out")
     public ResponseEntity<List<Map<String, Object>>> getSoldOut(Authentication auth) {
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
         List<Product> list = (callerTenantId != null && !tenantResolver.isSuperAdmin(auth))
                 ? productRepository.findByTenantIdAndRemainingQuantity(callerTenantId, 0)
                 : productRepository.findByRemainingQuantity(0);

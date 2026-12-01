@@ -25,11 +25,11 @@ public class TenantResolverService {
     }
 
     public Optional<Tenant> getCallerTenant(Authentication auth) {
-        return getCallerUser(auth).map(User::getTenant);
+        return getCallerUser(auth).map(user -> user.getTenant());
     }
 
     public Long resolveTenantId(Authentication auth) {
-        return getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        return getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
     }
 
     public boolean isSuperAdmin(Authentication auth) {

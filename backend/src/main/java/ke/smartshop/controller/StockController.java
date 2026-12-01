@@ -222,7 +222,7 @@ public class StockController {
             Authentication auth) {
 
         List<StockMovement> movements;
-        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(Tenant::getId).orElse(null);
+        Long callerTenantId = tenantResolver.getCallerTenant(auth).map(tenant -> tenant.getId()).orElse(null);
 
         if (productId != null) {
             movements = movementRepository.findByProductIdOrderByCreatedAtDesc(productId);

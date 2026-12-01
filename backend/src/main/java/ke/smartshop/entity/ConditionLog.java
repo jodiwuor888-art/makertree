@@ -39,6 +39,10 @@ public class ConditionLog {
     @JoinColumn(name = "performed_by")
     private User performedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id")
+    private Tenant tenant;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -56,6 +60,7 @@ public class ConditionLog {
         private Integer newQty;
         private String reason;
         private User performedBy;
+        private Tenant tenant;
 
         public ConditionLogBuilder product(Product product) { this.product = product; return this; }
         public ConditionLogBuilder conditionType(ConditionType conditionType) { this.conditionType = conditionType; return this; }
@@ -64,6 +69,7 @@ public class ConditionLog {
         public ConditionLogBuilder newQty(Integer newQty) { this.newQty = newQty; return this; }
         public ConditionLogBuilder reason(String reason) { this.reason = reason; return this; }
         public ConditionLogBuilder performedBy(User performedBy) { this.performedBy = performedBy; return this; }
+        public ConditionLogBuilder tenant(Tenant tenant) { this.tenant = tenant; return this; }
 
         public ConditionLog build() {
             ConditionLog cl = new ConditionLog();
@@ -74,6 +80,7 @@ public class ConditionLog {
             cl.setNewQty(this.newQty);
             cl.setReason(this.reason);
             cl.setPerformedBy(this.performedBy);
+            cl.setTenant(this.tenant);
             return cl;
         }
     }
@@ -107,6 +114,9 @@ public class ConditionLog {
 
     public User getPerformedBy() { return performedBy; }
     public void setPerformedBy(User performedBy) { this.performedBy = performedBy; }
+
+    public Tenant getTenant() { return tenant; }
+    public void setTenant(Tenant tenant) { this.tenant = tenant; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

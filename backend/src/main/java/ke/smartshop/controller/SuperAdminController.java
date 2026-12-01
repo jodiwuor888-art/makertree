@@ -11,7 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -36,7 +35,6 @@ public class SuperAdminController {
     private final SaleRepository saleRepository;
     private final LoginActivityRepository loginActivityRepository;
     private final ke.smartshop.service.SecurityAlertService securityAlertService;
-    private final ke.smartshop.service.TokenBlacklistService tokenBlacklistService;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -53,8 +51,7 @@ public class SuperAdminController {
                                 ProductRepository productRepository,
                                 SaleRepository saleRepository,
                                 LoginActivityRepository loginActivityRepository,
-                                ke.smartshop.service.SecurityAlertService securityAlertService,
-                                ke.smartshop.service.TokenBlacklistService tokenBlacklistService) {
+                                ke.smartshop.service.SecurityAlertService securityAlertService) {
         this.userRepository = userRepository;
         this.subscriptionRepository = subscriptionRepository;
         this.paymentRepository = paymentRepository;
@@ -68,7 +65,6 @@ public class SuperAdminController {
         this.saleRepository = saleRepository;
         this.loginActivityRepository = loginActivityRepository;
         this.securityAlertService = securityAlertService;
-        this.tokenBlacklistService = tokenBlacklistService;
     }
 
     // =========================================================================

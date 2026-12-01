@@ -127,10 +127,10 @@ public class PinterestOAuthService {
                 }
 
                 JsonNode root = objectMapper.readTree(response.body().string());
-                String accessToken = root.path("access_token").asText(null);
-                String refreshToken = root.path("refresh_token").asText(null);
+                String accessToken = root.path("access_token").asString(null);
+                String refreshToken = root.path("refresh_token").asString(null);
                 int expiresIn = root.path("expires_in").asInt(2592000); // 30 days default
-                String scope = root.path("scope").asText("pins:read,boards:read,user_accounts:read");
+                String scope = root.path("scope").asString("pins:read,boards:read,user_accounts:read");
 
                 if (accessToken == null || accessToken.isBlank()) {
                     log.error("No access token present in Pinterest OAuth response.");
@@ -151,9 +151,9 @@ public class PinterestOAuthService {
                     try (Response profResp = httpClient.newCall(profileReq).execute()) {
                         if (profResp.isSuccessful() && profResp.body() != null) {
                             JsonNode profNode = objectMapper.readTree(profResp.body().string());
-                            username = profNode.path("username").asText(username);
-                            accountType = profNode.path("account_type").asText(accountType);
-                            profileImage = profNode.path("profile_image").asText(null);
+                            username = profNode.path("username").asString(username);
+                            accountType = profNode.path("account_type").asString(accountType);
+                            profileImage = profNode.path("profile_image").asString(null);
                         }
                     }
                 } catch (Exception e) {
@@ -257,7 +257,7 @@ public class PinterestOAuthService {
     public Optional<String> getValidAccessToken() {
         return accountRepository.findFirstByIsConnectedTrue()
                 .filter(a -> a.getAccessToken() != null && !a.getAccessToken().isBlank())
-                .map(PinterestAccount::getAccessToken);
+                .map(account -> account.getAccessToken());
     }
 
     /**
@@ -281,9 +281,9 @@ public class PinterestOAuthService {
                     if (items.isArray()) {
                         for (JsonNode item : items) {
                             boards.add(Map.of(
-                                "id", item.path("id").asText(""),
-                                "name", item.path("name").asText(""),
-                                "description", item.path("description").asText(""),
+                                "id", item.path("id").asString(""),
+                                "name", item.path("name").asString(""),
+                                "description", item.path("description").asString(""),
                                 "pinCount", item.path("pin_count").asInt(0)
                             ));
                         }

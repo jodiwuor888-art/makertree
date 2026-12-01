@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.regex.Pattern;
 
 /**
  * ProductLanguageNormalizerService
@@ -326,7 +325,7 @@ public class ProductLanguageNormalizerService {
             }
         }
 
-        if (bestVal != null) {
+        if (bestKey != null && bestVal != null) {
             // Merge: replace the matched Swahili fragment with English, keep rest
             String normalized = lower.replace(bestKey, bestVal).trim();
             // Title-case

@@ -4,7 +4,6 @@ import ke.smartshop.entity.*;
 import ke.smartshop.repository.*;
 import ke.smartshop.service.DebtService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -196,7 +195,7 @@ public class DebtController {
         }
 
         // Recalculate status for overdue dynamic checks
-        debts.forEach(Debt::recalculateStatus);
+        debts.forEach(debt -> debt.recalculateStatus());
 
         if (search != null && !search.isBlank()) {
             String q = search.trim().toLowerCase();
@@ -373,8 +372,8 @@ public class DebtController {
                     .collect(Collectors.toList());
         }
 
-        overdue.forEach(Debt::recalculateStatus);
-        upcoming.forEach(Debt::recalculateStatus);
+        overdue.forEach(debt -> debt.recalculateStatus());
+        upcoming.forEach(debt -> debt.recalculateStatus());
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("overdueDebts", overdue.stream().map(debtService::mapDebt).toList());

@@ -182,7 +182,7 @@ public class GeminiAIService {
                 .path("candidates").get(0)
                 .path("content")
                 .path("parts").get(0)
-                .path("text").asText();
+                .path("text").asString();
 
             // Strip markdown code fences if present
             text = text.replaceAll("^```json\\s*", "").replaceAll("\\s*```$", "").trim();
@@ -258,7 +258,7 @@ public class GeminiAIService {
             JsonNode root = objectMapper.readTree(responseBody);
             String base64 = root
                 .path("predictions").get(0)
-                .path("bytesBase64Encoded").asText();
+                .path("bytesBase64Encoded").asString();
 
             if (base64 == null || base64.isBlank()) return null;
             return "data:image/png;base64," + base64;

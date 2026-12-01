@@ -2,8 +2,6 @@ package ke.smartshop.service;
 
 import ke.smartshop.entity.*;
 import ke.smartshop.repository.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,8 +13,6 @@ import java.util.*;
 @Service
 @Transactional
 public class DebtService {
-
-    private static final Logger log = LoggerFactory.getLogger(DebtService.class);
 
     private final DebtorRepository debtorRepository;
     private final DebtRepository debtRepository;
@@ -262,16 +258,16 @@ public class DebtService {
         List<DebtPayment> payments = paymentRepository.findByDebtorIdOrderByPaymentDateDescCreatedAtDesc(debtorId);
 
         BigDecimal totalOwed = debts.stream()
-                .map(Debt::getOriginalAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(debt -> debt.getOriginalAmount())
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         BigDecimal totalPaid = debts.stream()
-                .map(Debt::getAmountPaid)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(debt -> debt.getAmountPaid())
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         BigDecimal currentBalance = debts.stream()
-                .map(Debt::getRemainingBalance)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(debt -> debt.getRemainingBalance())
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         long activeDebtsCount = debts.stream()
                 .filter(d -> d.getRemainingBalance().compareTo(BigDecimal.ZERO) > 0)
@@ -312,8 +308,8 @@ public class DebtService {
 
         List<Debt> overdueDebts = debtRepository.findOverdueDebts(today);
         BigDecimal overdueTotal = overdueDebts.stream()
-                .map(Debt::getRemainingBalance)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(debt -> debt.getRemainingBalance())
+                .reduce(BigDecimal.ZERO, (total, amount) -> total.add(amount));
 
         List<DebtPayment> recentPayments = paymentRepository.findAllOrderByCreatedAtDesc()
                 .stream().limit(10).toList();

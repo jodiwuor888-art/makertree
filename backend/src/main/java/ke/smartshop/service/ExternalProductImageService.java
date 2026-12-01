@@ -216,7 +216,7 @@ public class ExternalProductImageService {
             try (Response response = httpClient.newCall(oembedReq).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
                     JsonNode root = objectMapper.readTree(response.body().string());
-                    String thumb = root.path("thumbnail_url").asText(null);
+                    String thumb = root.path("thumbnail_url").asString(null);
                     if (thumb != null && !thumb.isBlank()) {
                         // Upgrade thumbnail to high-res (736x or originals)
                         String highRes = thumb.replace("/150x150/", "/736x/").replace("/236x/", "/736x/");
@@ -228,7 +228,7 @@ public class ExternalProductImageService {
                         res.put("sourceName", "Pinterest (pinterest.com)");
                         res.put("sourceUrl", cleanPinUrl);
                         res.put("isGenuine", true);
-                        res.put("pinTitle", root.path("title").asText("Pinterest Product Pin"));
+                        res.put("pinTitle", root.path("title").asString("Pinterest Product Pin"));
                         return res;
                     }
                 }
@@ -285,16 +285,16 @@ public class ExternalProductImageService {
 
                 if (products.isArray() && products.size() > 0) {
                     for (JsonNode prod : products) {
-                        String imgUrl = prod.path("image_front_url").asText(null);
+                        String imgUrl = prod.path("image_front_url").asString(null);
                         if (imgUrl == null || imgUrl.isBlank()) {
-                            imgUrl = prod.path("image_url").asText(null);
+                            imgUrl = prod.path("image_url").asString(null);
                         }
                         if (imgUrl == null || imgUrl.isBlank()) {
-                            imgUrl = prod.path("image_front_small_url").asText(null);
+                            imgUrl = prod.path("image_front_small_url").asString(null);
                         }
 
                         if (imgUrl != null && (imgUrl.startsWith("http://") || imgUrl.startsWith("https://"))) {
-                            String code = prod.path("code").asText("");
+                            String code = prod.path("code").asString("");
                             String sourcePage = !code.isBlank() ? "https://world.openfoodfacts.org/product/" + code : url;
 
                             Map<String, Object> res = new HashMap<>();
@@ -341,11 +341,11 @@ public class ExternalProductImageService {
 
                         if (imageInfo.isArray() && imageInfo.size() > 0) {
                             JsonNode first = imageInfo.get(0);
-                            String imgUrl = first.path("url").asText(null);
-                            String mime = first.path("mime").asText("");
+                            String imgUrl = first.path("url").asString(null);
+                            String mime = first.path("mime").asString("");
 
                             if (imgUrl != null && (mime.contains("jpeg") || mime.contains("png") || mime.contains("webp"))) {
-                                String descUrl = first.path("descriptionurl").asText(url);
+                                String descUrl = first.path("descriptionurl").asString(url);
 
                                 Map<String, Object> res = new HashMap<>();
                                 res.put("found", true);

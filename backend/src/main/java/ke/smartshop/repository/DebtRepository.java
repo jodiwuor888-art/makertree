@@ -4,12 +4,10 @@ import ke.smartshop.entity.Debt;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-@Repository
 public interface DebtRepository extends JpaRepository<Debt, Long> {
 
     @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE d.debtor.id = :debtorId ORDER BY d.createdAt DESC")
