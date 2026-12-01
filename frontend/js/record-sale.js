@@ -709,6 +709,19 @@ window.savePosSellingMethodToProduct = async function() {
       sellingUnits: sellingUnits
     });
     Object.assign(selectedProduct, updated);
+
+    // Immediately sync selling options & UI badges with saved DB sellingUnitIds
+    const isMultipleNow = getProductSellingMethod(selectedProduct) === 'MULTIPLE_OPTIONS';
+    currentSellingOptions = generateSellingOptions(selectedProduct);
+    selectedOption = currentSellingOptions[0];
+    const optionGroup = document.getElementById('sale-option-group');
+    if (optionGroup) {
+      optionGroup.classList.toggle('d-none', !isMultipleNow);
+      if (isMultipleNow) renderSellingOptionsContainer();
+    }
+    if (isMultipleNow) renderPosMethodConfigRows();
+    updateCalculation();
+
     showToast(`Saved ${method === 'MULTIPLE_OPTIONS' ? 'Method B: Multiple Selling Options' : 'Method A: Standard Unit Price'} for ${selectedProduct.name}`, 'success');
   } catch (err) {
     Swal.fire('Save Failed', err.message || 'Could not update product selling method.', 'error');
@@ -752,26 +765,29 @@ function renderSellingOptionsContainer() {
     `;
   }).join('');
 
-  // Add Custom Pack Option Card
-  const isCustom = selectedOption && selectedOption.id === 'custom';
-  html += `
-    <div class="selling-option-card ${isCustom ? 'active' : ''}" onclick="selectSellingOption('custom')">
-      <div class="d-flex align-items-center">
-        <input type="radio" name="selling_option_choice" id="radio_custom" value="custom" ${isCustom ? 'checked' : ''}>
-        <div>
-          <label class="mb-0 fw-bold text-dark cursor-pointer" for="radio_custom">
-            <i class="bi bi-plus-circle-fill text-primary me-1"></i> Custom Pack / Deal Option
-          </label>
-          <div class="small text-muted" style="font-size:0.75rem;">
-            Set custom quantity pieces &amp; bundle price
+  // Add Custom Pack Option Card (Admin only so frontend price always matches backend pricing rules)
+  const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
+  const isCustom = isAdmin && selectedOption && selectedOption.id === 'custom';
+  if (isAdmin) {
+    html += `
+      <div class="selling-option-card ${isCustom ? 'active' : ''}" onclick="selectSellingOption('custom')">
+        <div class="d-flex align-items-center">
+          <input type="radio" name="selling_option_choice" id="radio_custom" value="custom" ${isCustom ? 'checked' : ''}>
+          <div>
+            <label class="mb-0 fw-bold text-dark cursor-pointer" for="radio_custom">
+              <i class="bi bi-plus-circle-fill text-primary me-1"></i> Custom Pack / Deal Option
+            </label>
+            <div class="small text-muted" style="font-size:0.75rem;">
+              Set custom quantity pieces &amp; bundle price
+            </div>
           </div>
         </div>
+        <div class="text-end">
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Custom</span>
+        </div>
       </div>
-      <div class="text-end">
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Custom</span>
-      </div>
-    </div>
-  `;
+    `;
+  }
 
   container.innerHTML = html;
 
@@ -1059,6 +1075,7 @@ function renderCartView() {
 
   const count = saleCart.length;
   if (countBadge) countBadge.textContent = `${count} item${count !== 1 ? 's' : ''}`;
+  const submitBtn = document.getElementById('btn-submit-sale');
 
   if (count === 0) {
     if (container) container.classList.add('d-none');
@@ -1066,6 +1083,10 @@ function renderCartView() {
     if (checkoutActions) checkoutActions.classList.add('d-none');
     if (singlePreviewBox) singlePreviewBox.classList.remove('d-none');
     if (totalTitleEl) totalTitleEl.textContent = 'Total Amount Payable';
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="bi bi-lightning-charge-fill fs-5"></i><span>Instant Single Sale</span>';
+      if (!selectedProduct) submitBtn.disabled = true;
+    }
     resetLiveCalculation();
     return;
   }
@@ -1075,6 +1096,10 @@ function renderCartView() {
   if (clearBtn) clearBtn.classList.remove('d-none');
   if (checkoutActions) checkoutActions.classList.remove('d-none');
   if (totalTitleEl) totalTitleEl.textContent = 'Overall Cart Total';
+  if (submitBtn) {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="bi bi-check2-circle fs-5"></i><span>Complete Cart Checkout</span>';
+  }
 
   let cartTotal = 0;
   let totalDeductions = 0;
@@ -1206,13 +1231,17 @@ async function handleSaleSubmit(e) {
   const isFashion = isProductFashion(selectedProduct);
   const salePayload = {
     productId: selectedProduct.id,
+    productName: selectedProduct.name,
+    baseUnit: baseUnit,
     sellingUnitId: selectedOption.sellingUnitId || null,
     quantitySold: qtySold,
     unitPrice: unitPrice,
+    lineTotal: totalAmount,
     unitName: selectedOption.unitName,
     conversionFactor: conversionFactor,
     baseUnitsDeducted: piecesToDeduct,
     paymentMethod: paymentMethod,
+    notes: customerNote,
     customerNote: customerNote,
     isFashion: isFashion,
     isFashionProduct: isFashion,

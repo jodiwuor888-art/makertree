@@ -91,7 +91,8 @@ public class SaleController {
         String paymentMethod = (rawPayment != null && !rawPayment.isBlank()) ? rawPayment.trim().toUpperCase() : "CASH";
         if (paymentMethod.length() > 30) paymentMethod = paymentMethod.substring(0, 30);
 
-        String notes = (String) body.get("notes");
+        Object rawNotes = body.get("notes") != null ? body.get("notes") : body.get("customerNote");
+        String notes = rawNotes instanceof String s ? s : null;
         if (notes != null && notes.length() > 500) {
             notes = notes.substring(0, 500);
         }
