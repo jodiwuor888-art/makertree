@@ -542,16 +542,6 @@ const AIProduct = {
       priceInput.value = analysis.suggestedRetailPriceKSh;
     }
 
-    // Auto-suggest Method B (Multiple Selling Options) on add-item when product fits multi-pack items
-    const multiRadio = document.getElementById('selling-method-multiple');
-    const pNameLower = (analysis.productName || '').toLowerCase();
-    if (multiRadio && /steelwool|steel wool|scrubber|egg|mayai|pen|pencil|sweet|match|biscuit|candle|sachet/.test(pNameLower)) {
-      if (!multiRadio.checked && typeof window.toggleAddSellingMethod === 'function') {
-        multiRadio.checked = true;
-        window.toggleAddSellingMethod('MULTIPLE_OPTIONS');
-      }
-    }
-
     const minStockInput = document.getElementById('min-stock-threshold');
     if (minStockInput && analysis.recommendedMinStock) {
       minStockInput.value = analysis.recommendedMinStock;

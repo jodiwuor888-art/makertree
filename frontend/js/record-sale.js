@@ -235,11 +235,7 @@ function getProductSellingMethod(product) {
   if (!product) return 'STANDARD';
   if (product.sellingMethod === 'MULTIPLE_OPTIONS') return 'MULTIPLE_OPTIONS';
   if (product.sellingMethod === 'STANDARD') return 'STANDARD';
-  if (Array.isArray(product.sellingUnits) && product.sellingUnits.length > 1) {
-    return 'MULTIPLE_OPTIONS';
-  }
-  const nameDesc = `${product.name} ${product.description || ''}`.toLowerCase();
-  if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool') || nameDesc.includes('scrubber')) {
+  if (Array.isArray(product.sellingUnits) && product.sellingUnits.filter(u => u.isActive !== false && Number(u.conversionFactor) > 1).length > 0) {
     return 'MULTIPLE_OPTIONS';
   }
   return 'STANDARD';
@@ -300,16 +296,17 @@ function generateSellingOptions(product) {
     });
   }
 
-  // Intelligent Kenya retail presets: Steel Wool 1 for 10sh, 3 for 20sh (User's specific example)
-  if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool') || nameDesc.includes('scrubber')) {
+  // Optional Kenya retail presets for Method B ONLY when no custom DB pack tiers exist yet
+  const hasSavedExtraTiers = Array.isArray(product.sellingUnits) && product.sellingUnits.some(u => u.isActive !== false && Number(u.conversionFactor) > 1);
+  if (!hasSavedExtraTiers && (nameDesc.includes('steelwool') || nameDesc.includes('steel wool') || nameDesc.includes('scrubber'))) {
     if (!options.some(o => o.conversionFactor === 3)) {
       options.push({
         id: 'preset_steelwool_3',
         unitName: 'Pack of 3 Pieces',
         conversionFactor: 3,
-        price: (basePrice === 10) ? 20.00 : Math.round(basePrice * 3 * 0.9),
+        price: basePrice > 0 ? Math.round(basePrice * 3) : 30,
         isCustom: false,
-        badge: 'Special Deal: 3 for 20/-'
+        badge: `3 × ${baseUnit}s`
       });
     }
   }
@@ -358,7 +355,16 @@ function onProductSelected(productId) {
     currentSellingOptions = [];
 
     if (infoBox) infoBox.classList.add('d-none');
-    if (methodCard) methodCard.classList.add('d-none');
+    if (methodCard) {
+      methodCard.classList.remove('d-none');
+      const stdRadio = document.getElementById('pos-method-standard');
+      const multRadio = document.getElementById('pos-method-multiple');
+      if (stdRadio) { stdRadio.checked = true; stdRadio.disabled = true; }
+      if (multRadio) { multRadio.checked = false; multRadio.disabled = true; }
+      document.getElementById('pos-method-empty-hint')?.classList.remove('d-none');
+      document.getElementById('pos-method-config-panel')?.classList.add('d-none');
+      document.getElementById('pos-save-method-row')?.classList.add('d-none');
+    }
     if (optionGroup) optionGroup.classList.add('d-none');
     if (qtyInput) {
       qtyInput.disabled = true;
@@ -458,6 +464,7 @@ function onProductSelected(productId) {
       methodCard.classList.add('d-none');
     } else {
       methodCard.classList.remove('d-none');
+      document.getElementById('pos-method-empty-hint')?.classList.add('d-none');
       const stdRadio = document.getElementById('pos-method-standard');
       const multRadio = document.getElementById('pos-method-multiple');
       if (stdRadio) stdRadio.checked = !isMultiple;
@@ -557,7 +564,7 @@ function renderPosMethodConfigRows() {
   if (extraTiers.length === 0) {
     const nameDesc = `${selectedProduct.name} ${selectedProduct.description || ''}`.toLowerCase();
     if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool')) {
-      extraTiers = [{ unitName: 'Pack of 3 Pieces', conversionFactor: 3, sellingPrice: basePrice === 10 ? 20 : Math.round(basePrice * 3 * 0.9) }];
+      extraTiers = [{ unitName: 'Pack of 3 Pieces', conversionFactor: 3, sellingPrice: basePrice > 0 ? Math.round(basePrice * 3) : 30 }];
     }
   }
 

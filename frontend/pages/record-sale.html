@@ -306,7 +306,7 @@
                 </div>
 
                 <!-- Product Selling Method Configuration Card (Point of Sale Setting) -->
-                <div class="card border border-light-subtle shadow-sm p-3 mb-3 bg-light rounded-3 d-none" id="pos-selling-method-card">
+                <div class="card border border-light-subtle shadow-sm p-3 mb-3 bg-light rounded-3" id="pos-selling-method-card">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="form-label-custom mb-0 fw-bold">
                       <i class="bi bi-gear-wide-connected text-emerald me-1"></i> Product Selling Method
@@ -314,21 +314,25 @@
                     <span class="badge bg-secondary-subtle text-secondary" style="font-size:0.68rem;">Point of Sale Setting</span>
                   </div>
 
+                  <div id="pos-method-empty-hint" class="small text-muted mb-2">
+                    Select a shop product above to view or switch its selling method (e.g. Steel Wool: sell 1 unit at KSh 10 / 3 units at KSh 30 under Method A, or create multi-pack deals under Method B).
+                  </div>
+
                   <div class="d-flex flex-column gap-2" id="pos-method-radios">
                     <div class="form-check p-2 bg-white rounded-2 border">
-                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-standard" value="STANDARD" onchange="onPosSellingMethodSwitch('STANDARD')">
+                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-standard" value="STANDARD" checked disabled onchange="onPosSellingMethodSwitch('STANDARD')">
                       <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-standard">
                         Method A: Standard Unit Price <span class="badge bg-success-subtle text-success ms-1">Default</span>
                       </label>
-                      <div class="small text-muted ps-4">Product is sold at one normal unit price (Quantity × Unit Price). Standard deduction.</div>
+                      <div class="small text-muted ps-4">Product is sold at one normal unit price (Quantity × Unit Price, e.g. 1 @ KSh 10, 3 @ KSh 30). Standard deduction.</div>
                     </div>
 
                     <div class="form-check p-2 bg-white rounded-2 border">
-                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-multiple" value="MULTIPLE_OPTIONS" onchange="onPosSellingMethodSwitch('MULTIPLE_OPTIONS')">
+                      <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-multiple" value="MULTIPLE_OPTIONS" disabled onchange="onPosSellingMethodSwitch('MULTIPLE_OPTIONS')">
                       <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-multiple">
                         Method B: Multiple Selling Options <span class="badge bg-primary-subtle text-primary ms-1">Multi-Pack / Deals</span>
                       </label>
-                      <div class="small text-muted ps-4">Product offers multiple pack/quantity options (e.g. Steel Wool: 1 for 10sh, 3 for 20sh).</div>
+                      <div class="small text-muted ps-4">Product offers multiple pack/quantity options (e.g. Steel Wool: 1 for KSh 10, 3 for KSh 20 or 3 for KSh 30).</div>
                     </div>
                   </div>
 

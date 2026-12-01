@@ -209,35 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // Read configured selling method and selling options
-    const sellingMethod = document.querySelector('input[name="selling_method_choice"]:checked')?.value || 'STANDARD';
-    const sellingUnits = [];
-    if (sellingMethod === 'MULTIPLE_OPTIONS') {
-      const rows = document.querySelectorAll('#add-selling-units-tbody tr');
-      rows.forEach(tr => {
-        const uName = tr.querySelector('.su-name')?.value.trim();
-        const factor = parseFloat(tr.querySelector('.su-factor')?.value) || 1.0;
-        const sPrice = parseFloat(tr.querySelector('.su-price')?.value) || unitPrice;
-        if (uName) {
-          sellingUnits.push({
-            unitName: uName,
-            conversionFactor: factor,
-            sellingPrice: sPrice,
-            isBaseUnit: factor === 1.0
-          });
-        }
-      });
-      // Ensure at least base unit exists
-      if (!sellingUnits.some(u => u.conversionFactor === 1.0)) {
-        sellingUnits.unshift({
-          unitName: '1 Piece',
-          conversionFactor: 1.0,
-          sellingPrice: unitPrice,
-          isBaseUnit: true
-        });
-      }
-    }
-
+    // Selling Method defaults to STANDARD on registration; configurable under Point of Sale Checkout
     const payload = {
       name,
       category,
@@ -249,8 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
       initialQuantity,
       minStockThreshold,
       expiryDate,
-      sellingMethod,
-      sellingUnits: sellingUnits.length > 0 ? sellingUnits : undefined,
+      sellingMethod: 'STANDARD',
       isFashion: false,
       isFashionProduct: false,
       // Image data
@@ -394,55 +365,3 @@ async function manualGenerateAiIllustration() {
     }
   }
 }
-
-/* =========================================================================
-   SELLING METHOD CONFIGURATION (STANDARD vs MULTIPLE OPTIONS)
-   ========================================================================= */
-window.toggleAddSellingMethod = function(method) {
-  const panel = document.getElementById('add-multiple-options-panel');
-  if (!panel) return;
-  if (method === 'MULTIPLE_OPTIONS') {
-    panel.classList.remove('d-none');
-    const tbody = document.getElementById('add-selling-units-tbody');
-    if (tbody && tbody.children.length === 0) {
-      const basePrice = parseFloat(document.getElementById('unit-price')?.value) || 10;
-      window.addSellingUnitRow('Single Piece', 1, basePrice);
-    }
-  } else {
-    panel.classList.add('d-none');
-  }
-};
-
-window.addSellingUnitRow = function(name = '', factor = 1, price = '') {
-  const tbody = document.getElementById('add-selling-units-tbody');
-  if (!tbody) return;
-  const tr = document.createElement('tr');
-  tr.innerHTML = `
-    <td>
-      <input type="text" class="form-control form-control-sm su-name" value="${escapeHtml(name)}" placeholder="e.g. Single Piece, 3-Pack, Carton" required>
-    </td>
-    <td>
-      <input type="number" class="form-control form-control-sm su-factor" min="0.01" step="any" value="${factor}" placeholder="1" required>
-    </td>
-    <td>
-      <input type="number" class="form-control form-control-sm su-price" min="0.01" step="any" value="${price}" placeholder="KSh" required>
-    </td>
-    <td class="text-center">
-      <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()" title="Remove option">
-        <i class="bi bi-trash"></i>
-      </button>
-    </td>
-  `;
-  tbody.appendChild(tr);
-};
-
-window.addQuick3PackOption = function() {
-  const basePrice = parseFloat(document.getElementById('unit-price')?.value) || 10;
-  const tbody = document.getElementById('add-selling-units-tbody');
-  if (tbody && tbody.children.length === 0) {
-    window.addSellingUnitRow('Single Piece', 1, basePrice);
-  }
-  // Default 3-pack price (e.g. 3 for 20 when single is 10, or basePrice * 3 * 0.9)
-  const packPrice = (basePrice === 10) ? 20 : Math.round(basePrice * 3 * 0.9);
-  window.addSellingUnitRow('Pack of 3', 3, packPrice);
-};
