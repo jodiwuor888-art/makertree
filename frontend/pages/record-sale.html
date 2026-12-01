@@ -336,20 +336,38 @@
                     </div>
                   </div>
 
-                  <!-- Admin inline pack options manager (shown for Method B) -->
-                  <div id="pos-method-config-panel" class="mt-2 pt-2 border-top d-none" data-role-require="ADMIN">
-                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
-                      <span class="small fw-bold text-navy">Configure Product Pack Tiers:</span>
+                  <!-- Admin inline pack options manager (matching original Product Registration layout) -->
+                  <div id="pos-method-config-panel" class="mt-3 pt-3 border-top d-none" data-role-require="ADMIN">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                      <span class="small fw-bold text-navy">Configured Selling Options:</span>
                       <div class="d-flex gap-1 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:0.74rem;" onclick="posAddQuick3PackOption()">
-                          + Quick 3-Pack (3 for 20)
+                        <button type="button" class="btn btn-sm btn-outline-primary" style="font-size:0.75rem;" onclick="posAddQuick3PackOption()">
+                          <i class="bi bi-lightning-charge me-1"></i>+ Quick 3-Pack (3 for 20)
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size:0.74rem;" onclick="posAddSellingUnitRow()">
-                          + Add Option
+                        <button type="button" class="btn btn-sm btn-outline-success" style="font-size:0.75rem;" onclick="posAddSellingUnitRow()">
+                          <i class="bi bi-plus-circle me-1"></i>+ Add Selling Option
                         </button>
                       </div>
                     </div>
-                    <div id="pos-config-rows" class="d-flex flex-column gap-1 mb-2"></div>
+
+                    <div class="table-responsive">
+                      <table class="table table-sm table-bordered bg-white align-middle mb-1" style="font-size:0.85rem;">
+                        <thead class="table-light">
+                          <tr>
+                            <th style="width: 40%;">Option Label</th>
+                            <th style="width: 25%;">Pieces / Conversion</th>
+                            <th style="width: 25%;">Price (KSh)</th>
+                            <th style="width: 10%; text-align: center;">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody id="pos-selling-units-tbody">
+                          <!-- Populated dynamically via JS -->
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="small text-muted mt-1" style="font-size:0.75rem;">
+                      <i class="bi bi-info-circle text-primary me-1"></i> Cashier will choose between these options during POS checkout. Stock deducts proportionally.
+                    </div>
                   </div>
 
                   <!-- Admin Save Bar (visible for BOTH Method A & Method B) -->

@@ -552,132 +552,126 @@ window.onPosSellingMethodSwitch = function(method) {
 };
 
 function renderPosMethodConfigRows() {
-  const container = document.getElementById('pos-config-rows');
-  if (!container || !selectedProduct) return;
+  const tbody = document.getElementById('pos-selling-units-tbody');
+  if (!tbody || !selectedProduct) return;
 
   const baseUnit = selectedProduct.baseUnit || 'Piece';
   const basePrice = Number(selectedProduct.unitPrice) || 0;
-  let extraTiers = Array.isArray(selectedProduct.sellingUnits)
-    ? selectedProduct.sellingUnits.filter(u => Number(u.conversionFactor) > 1 && u.isActive !== false)
+  tbody.innerHTML = '';
+
+  const existing = Array.isArray(selectedProduct.sellingUnits)
+    ? selectedProduct.sellingUnits.filter(u => u.isActive !== false)
     : [];
 
-  if (extraTiers.length === 0) {
-    const nameDesc = `${selectedProduct.name} ${selectedProduct.description || ''}`.toLowerCase();
-    if (nameDesc.includes('steelwool') || nameDesc.includes('steel wool')) {
-      extraTiers = [{ unitName: 'Pack of 3 Pieces', conversionFactor: 3, sellingPrice: basePrice > 0 ? Math.round(basePrice * 3) : 30 }];
-    }
+  if (existing.length > 0) {
+    // Ensure base unit is first
+    const baseRow = existing.find(u => Number(u.conversionFactor) === 1) || {
+      unitName: `1 ${baseUnit}`,
+      conversionFactor: 1,
+      sellingPrice: basePrice
+    };
+    appendPosSellingUnitTr(tbody, baseRow.unitName || `1 ${baseUnit}`, 1, Number(baseRow.sellingPrice) || basePrice, true);
+    existing
+      .filter(u => Number(u.conversionFactor) > 1)
+      .forEach(u => {
+        appendPosSellingUnitTr(tbody, u.unitName || 'Pack', Number(u.conversionFactor) || 1, Number(u.sellingPrice) || basePrice, false);
+      });
+  } else {
+    appendPosSellingUnitTr(tbody, `Single ${baseUnit}`, 1, basePrice, true);
   }
-
-  selectedProduct._draftSellingUnits = extraTiers.map(u => ({
-    unitName: u.unitName || 'Pack',
-    conversionFactor: Number(u.conversionFactor) || 3,
-    sellingPrice: Number(u.sellingPrice) || basePrice * 3
-  }));
-
-  redrawPosDraftRows(baseUnit, basePrice);
 }
 
-function redrawPosDraftRows(baseUnit, basePrice) {
-  const container = document.getElementById('pos-config-rows');
-  if (!container || !selectedProduct) return;
-  const rows = selectedProduct._draftSellingUnits || [];
-
-  const baseRowHtml = `
-    <div class="row g-1 align-items-center bg-white p-1.5 rounded border small">
-      <div class="col-5 fw-bold text-success">1 ${escapeHtml(baseUnit)} (Base)</div>
-      <div class="col-3 text-center text-muted">1 pc</div>
-      <div class="col-4 text-end fw-bold">KSh ${Number(basePrice).toFixed(2)}</div>
-    </div>`;
-
-  const extraHtml = rows.map((u, i) => `
-    <div class="row g-1 align-items-center bg-white p-1.5 rounded border">
-      <div class="col-5">
-        <input type="text" class="form-control form-control-sm" value="${escapeHtml(u.unitName)}" placeholder="e.g. Pack of 3"
-          onchange="posUpdateDraftRow(${i}, 'unitName', this.value)">
-      </div>
-      <div class="col-3">
-        <input type="number" class="form-control form-control-sm" min="2" step="1" value="${u.conversionFactor}" title="Pieces deducted"
-          onchange="posUpdateDraftRow(${i}, 'conversionFactor', this.value)">
-      </div>
-      <div class="col-3">
-        <input type="number" class="form-control form-control-sm" min="0.01" step="any" value="${u.sellingPrice}" title="Option price (KSh)"
-          onchange="posUpdateDraftRow(${i}, 'sellingPrice', this.value)">
-      </div>
-      <div class="col-1 text-center">
-        <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="posRemoveDraftRow(${i})" title="Remove">
-          <i class="bi bi-trash"></i>
-        </button>
-      </div>
-    </div>`).join('');
-
-  container.innerHTML = baseRowHtml + extraHtml;
+function appendPosSellingUnitTr(tbody, name = '', factor = 1, price = '', isBase = false) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>
+      <input type="text" class="form-control form-control-sm pos-su-name" value="${escapeHtml(name)}" placeholder="e.g. Single Piece, 3-Pack, Carton" oninput="syncPosTableToSellingOptions()" required>
+    </td>
+    <td>
+      <input type="number" class="form-control form-control-sm pos-su-factor" min="0.01" step="any" value="${factor}" placeholder="1" ${isBase ? 'readonly' : ''} oninput="syncPosTableToSellingOptions()" required>
+    </td>
+    <td>
+      <input type="number" class="form-control form-control-sm pos-su-price" min="0.01" step="any" value="${price}" placeholder="KSh" ${isBase ? 'readonly' : ''} oninput="syncPosTableToSellingOptions()" required>
+    </td>
+    <td class="text-center">
+      ${isBase
+        ? '<span class="badge bg-success-subtle text-success" style="font-size:0.65rem;">Base</span>'
+        : '<button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest(\'tr\').remove(); syncPosTableToSellingOptions();" title="Remove option"><i class="bi bi-trash"></i></button>'}
+    </td>
+  `;
+  tbody.appendChild(tr);
 }
 
-window.posUpdateDraftRow = function(idx, field, val) {
-  if (!selectedProduct || !selectedProduct._draftSellingUnits || !selectedProduct._draftSellingUnits[idx]) return;
-  if (field === 'unitName') {
-    selectedProduct._draftSellingUnits[idx].unitName = val.trim() || 'Pack';
-  } else if (field === 'conversionFactor') {
-    selectedProduct._draftSellingUnits[idx].conversionFactor = Math.max(2, parseInt(val, 10) || 2);
-  } else if (field === 'sellingPrice') {
-    selectedProduct._draftSellingUnits[idx].sellingPrice = Math.max(0.01, parseFloat(val) || 1);
-  }
-  syncDraftUnitsToPosOptions();
-};
-
-window.posRemoveDraftRow = function(idx) {
-  if (!selectedProduct || !selectedProduct._draftSellingUnits) return;
-  selectedProduct._draftSellingUnits.splice(idx, 1);
-  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', Number(selectedProduct.unitPrice) || 0);
-  syncDraftUnitsToPosOptions();
-};
-
-window.posAddSellingUnitRow = function() {
+window.posAddSellingUnitRow = function(name = '', factor = 3, price = '') {
   if (!selectedProduct) return;
-  if (!selectedProduct._draftSellingUnits) selectedProduct._draftSellingUnits = [];
+  const tbody = document.getElementById('pos-selling-units-tbody');
+  if (!tbody) return;
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
   const basePrice = Number(selectedProduct.unitPrice) || 10;
-  selectedProduct._draftSellingUnits.push({
-    unitName: 'Pack of 5',
-    conversionFactor: 5,
-    sellingPrice: Math.round(basePrice * 5 * 0.9)
-  });
-  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', basePrice);
-  syncDraftUnitsToPosOptions();
+  if (tbody.children.length === 0) {
+    appendPosSellingUnitTr(tbody, `Single ${baseUnit}`, 1, basePrice, true);
+  }
+  const nextFactor = factor || 3;
+  const nextPrice = price !== '' ? price : Math.round(basePrice * nextFactor);
+  appendPosSellingUnitTr(tbody, name, nextFactor, nextPrice, false);
+  syncPosTableToSellingOptions();
 };
 
 window.posAddQuick3PackOption = function() {
   if (!selectedProduct) return;
-  if (!selectedProduct._draftSellingUnits) selectedProduct._draftSellingUnits = [];
+  const tbody = document.getElementById('pos-selling-units-tbody');
+  if (!tbody) return;
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
   const basePrice = Number(selectedProduct.unitPrice) || 10;
-  selectedProduct._draftSellingUnits.push({
-    unitName: 'Pack of 3 Pieces',
-    conversionFactor: 3,
-    sellingPrice: basePrice === 10 ? 20 : Math.round(basePrice * 3 * 0.9)
-  });
-  redrawPosDraftRows(selectedProduct.baseUnit || 'Piece', basePrice);
-  syncDraftUnitsToPosOptions();
+  if (tbody.children.length === 0) {
+    appendPosSellingUnitTr(tbody, `Single ${baseUnit}`, 1, basePrice, true);
+  }
+  const packPrice = (basePrice === 10) ? 20 : Math.round(basePrice * 3 * 0.9);
+  appendPosSellingUnitTr(tbody, 'Pack of 3', 3, packPrice, false);
+  syncPosTableToSellingOptions();
 };
 
-function syncDraftUnitsToPosOptions() {
-  if (!selectedProduct) return;
+function readPosSellingUnitsFromTable() {
+  if (!selectedProduct) return [];
   const baseUnit = selectedProduct.baseUnit || 'Piece';
   const basePrice = Number(selectedProduct.unitPrice) || 0;
-  const unitsPayload = [
-    { unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true },
-    ...(selectedProduct._draftSellingUnits || []).map(u => ({
-      unitName: u.unitName,
-      conversionFactor: u.conversionFactor,
-      sellingPrice: u.sellingPrice,
-      isBaseUnit: false,
+  const rows = document.querySelectorAll('#pos-selling-units-tbody tr');
+  const units = [];
+  rows.forEach(tr => {
+    const uName = tr.querySelector('.pos-su-name')?.value.trim();
+    const factor = parseFloat(tr.querySelector('.pos-su-factor')?.value) || 1.0;
+    const sPrice = parseFloat(tr.querySelector('.pos-su-price')?.value) || basePrice;
+    if (uName) {
+      units.push({
+        unitName: uName,
+        conversionFactor: factor,
+        sellingPrice: sPrice,
+        isBaseUnit: Math.abs(factor - 1.0) < 0.0001,
+        isActive: true
+      });
+    }
+  });
+  if (!units.some(u => Math.abs(u.conversionFactor - 1.0) < 0.0001)) {
+    units.unshift({
+      unitName: `1 ${baseUnit}`,
+      conversionFactor: 1.0,
+      sellingPrice: basePrice,
+      isBaseUnit: true,
       isActive: true
-    }))
-  ];
-  selectedProduct.sellingUnits = unitsPayload;
+    });
+  }
+  return units;
+}
+
+window.syncPosTableToSellingOptions = function() {
+  if (!selectedProduct) return;
+  selectedProduct.sellingUnits = readPosSellingUnitsFromTable();
   currentSellingOptions = generateSellingOptions(selectedProduct);
-  selectedOption = currentSellingOptions[0];
+  const prevId = selectedOption ? selectedOption.id : null;
+  selectedOption = currentSellingOptions.find(o => o.id === prevId) || currentSellingOptions[0];
   renderSellingOptionsContainer();
   updateCalculation();
-}
+};
 
 window.savePosSellingMethodToProduct = async function() {
   if (!selectedProduct || !window.API) return;
@@ -687,16 +681,7 @@ window.savePosSellingMethodToProduct = async function() {
   const basePrice = Number(selectedProduct.unitPrice) || 0;
 
   const sellingUnits = method === 'MULTIPLE_OPTIONS'
-    ? [
-        { unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true },
-        ...(selectedProduct._draftSellingUnits || []).map(u => ({
-          unitName: u.unitName,
-          conversionFactor: u.conversionFactor,
-          sellingPrice: u.sellingPrice,
-          isBaseUnit: false,
-          isActive: true
-        }))
-      ]
+    ? readPosSellingUnitsFromTable()
     : [{ unitName: `1 ${baseUnit}`, conversionFactor: 1, sellingPrice: basePrice, isBaseUnit: true, isActive: true }];
 
   try {
