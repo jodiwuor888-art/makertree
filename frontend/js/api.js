@@ -73,7 +73,7 @@ class ApiService {
 
   isAdmin() {
     const user = this.getCurrentUser();
-    return !!(user && user.role === 'ADMIN');
+    return !!(user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN'));
   }
 
   isCashier() {

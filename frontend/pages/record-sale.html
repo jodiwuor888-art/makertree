@@ -319,7 +319,7 @@
                   </div>
 
                   <div class="d-flex flex-column gap-2" id="pos-method-radios">
-                    <div class="form-check p-2 bg-white rounded-2 border">
+                    <div class="form-check p-2.5 bg-white rounded-2 border cursor-pointer" id="pos-card-standard" onclick="selectPosSellingMethod('STANDARD')">
                       <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-standard" value="STANDARD" checked disabled onchange="onPosSellingMethodSwitch('STANDARD')">
                       <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-standard">
                         Method A: Standard Unit Price <span class="badge bg-success-subtle text-success ms-1">Default</span>
@@ -327,7 +327,7 @@
                       <div class="small text-muted ps-4">Product is sold at one normal unit price (Quantity × Unit Price, e.g. 1 @ KSh 10, 3 @ KSh 30). Standard deduction.</div>
                     </div>
 
-                    <div class="form-check p-2 bg-white rounded-2 border">
+                    <div class="form-check p-2.5 bg-white rounded-2 border cursor-pointer" id="pos-card-multiple" onclick="selectPosSellingMethod('MULTIPLE_OPTIONS')">
                       <input class="form-check-input ms-1 me-2" type="radio" name="pos_selling_method_choice" id="pos-method-multiple" value="MULTIPLE_OPTIONS" disabled onchange="onPosSellingMethodSwitch('MULTIPLE_OPTIONS')">
                       <label class="form-check-label fw-bold text-dark cursor-pointer" for="pos-method-multiple">
                         Method B: Multiple Selling Options <span class="badge bg-primary-subtle text-primary ms-1">Multi-Pack / Deals</span>
@@ -372,9 +372,9 @@
 
                   <!-- Admin Save Bar (visible for BOTH Method A & Method B) -->
                   <div id="pos-save-method-row" class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center d-none" data-role-require="ADMIN">
-                    <span class="small text-muted">Apply method change permanently to this product</span>
+                    <span class="small text-muted">Apply &amp; save this selling method to the product</span>
                     <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="btn-save-pos-method" onclick="savePosSellingMethodToProduct()">
-                      <i class="bi bi-cloud-check me-1"></i>Save Setting to Product
+                      <i class="bi bi-cloud-check me-1"></i>Apply &amp; Save Setting
                     </button>
                   </div>
                 </div>

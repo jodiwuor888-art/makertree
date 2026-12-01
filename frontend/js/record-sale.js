@@ -472,8 +472,9 @@ function onProductSelected(productId) {
       if (multRadio) multRadio.checked = isMultiple;
 
       const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
-      if (stdRadio) stdRadio.disabled = !isAdmin;
-      if (multRadio) multRadio.disabled = !isAdmin;
+      if (stdRadio) stdRadio.disabled = false;
+      if (multRadio) multRadio.disabled = false;
+      highlightPosMethodCard(isMultiple ? 'MULTIPLE_OPTIONS' : 'STANDARD');
 
       const cfgPanel = document.getElementById('pos-method-config-panel');
       if (cfgPanel) {
@@ -517,15 +518,39 @@ function onProductSelected(productId) {
 /* =========================================================================
    POS PRODUCT SELLING METHOD CONFIGURATOR (Method A vs Method B on Checkout)
    ========================================================================= */
+function highlightPosMethodCard(method) {
+  const stdCard = document.getElementById('pos-card-standard');
+  const multCard = document.getElementById('pos-card-multiple');
+  if (stdCard) {
+    stdCard.classList.toggle('border-success', method !== 'MULTIPLE_OPTIONS');
+    stdCard.classList.toggle('bg-success-subtle', method !== 'MULTIPLE_OPTIONS');
+    stdCard.classList.toggle('bg-white', method === 'MULTIPLE_OPTIONS');
+  }
+  if (multCard) {
+    multCard.classList.toggle('border-primary', method === 'MULTIPLE_OPTIONS');
+    multCard.classList.toggle('bg-primary-subtle', method === 'MULTIPLE_OPTIONS');
+    multCard.classList.toggle('bg-white', method !== 'MULTIPLE_OPTIONS');
+  }
+}
+
+window.selectPosSellingMethod = function(method) {
+  if (!selectedProduct) return;
+  const stdRadio = document.getElementById('pos-method-standard');
+  const multRadio = document.getElementById('pos-method-multiple');
+  if (method === 'MULTIPLE_OPTIONS' && multRadio) {
+    multRadio.checked = true;
+  } else if (stdRadio) {
+    stdRadio.checked = true;
+  }
+  window.onPosSellingMethodSwitch(method);
+};
+
 window.onPosSellingMethodSwitch = function(method) {
   if (!selectedProduct) return;
-  if (window.API && typeof window.API.isAdmin === 'function' && !window.API.isAdmin()) {
-    showToast('Only an Administrator can change a product selling method.', 'warning');
-    return;
-  }
 
   selectedProduct.sellingMethod = method;
   const isMultiple = (method === 'MULTIPLE_OPTIONS');
+  highlightPosMethodCard(method);
 
   const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
   const saveRow = document.getElementById('pos-save-method-row');
@@ -533,8 +558,29 @@ window.onPosSellingMethodSwitch = function(method) {
 
   const cfgPanel = document.getElementById('pos-method-config-panel');
   if (cfgPanel) {
-    cfgPanel.classList.toggle('d-none', !isMultiple);
-    if (isMultiple) renderPosMethodConfigRows();
+    cfgPanel.classList.toggle('d-none', !isAdmin || !isMultiple);
+    if (isAdmin && isMultiple) {
+      renderPosMethodConfigRows();
+      syncPosTableToSellingOptions();
+    }
+  }
+
+  // Update info box badge immediately
+  const baseUnit = selectedProduct.baseUnit || 'Piece';
+  const typeBadge = document.getElementById('info-product-type-badge');
+  const detailEl = document.getElementById('info-fashion-details');
+  if (typeBadge) {
+    typeBadge.className = isMultiple
+      ? 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1'
+      : 'badge bg-success-subtle text-success border border-success-subtle px-2 py-1';
+    typeBadge.innerHTML = isMultiple
+      ? '<i class="bi bi-diagram-3 me-1"></i> Multiple Selling Options'
+      : '<i class="bi bi-box-seam me-1"></i> Standard Pricing';
+  }
+  if (detailEl) {
+    detailEl.innerHTML = isMultiple
+      ? `<div class="d-flex justify-content-between align-items-center"><span><i class="bi bi-boxes text-primary me-1"></i>Selling Method: <strong>Method B (Pack Options)</strong></span><span><i class="bi bi-layers text-primary me-1"></i>Base Unit: <strong>${escapeHtml(baseUnit)}</strong></span></div>`
+      : `<div class="d-flex justify-content-between align-items-center"><span><i class="bi bi-tag text-success me-1"></i>Selling Method: <strong>Method A (Standard)</strong></span><span><i class="bi bi-layers text-success me-1"></i>Base Unit: <strong>${escapeHtml(baseUnit)}</strong></span></div>`;
   }
 
   currentSellingOptions = generateSellingOptions(selectedProduct);
@@ -714,7 +760,7 @@ window.savePosSellingMethodToProduct = async function() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-cloud-check me-1"></i>Save Setting to Product';
+      btn.innerHTML = '<i class="bi bi-cloud-check me-1"></i>Apply &amp; Save Setting';
     }
   }
 };
