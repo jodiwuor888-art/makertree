@@ -2772,6 +2772,51 @@ class ApiService {
     return newRecord;
   }
 
+  async editCustomerMoney(id, data) {
+    if (this.isBackendOnline) {
+      const res = await this._fetch(`/customer-money/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        const local = this._getLocal('smart_duka_customer_money_v1') || [];
+        const idx = local.findIndex(r => String(r.id) === String(id));
+        if (idx !== -1) {
+          local[idx] = updated;
+          this._setLocal('smart_duka_customer_money_v1', local);
+        }
+        return updated;
+      }
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to update customer money record.');
+    }
+
+    const local = this._getLocal('smart_duka_customer_money_v1') || [];
+    const idx = local.findIndex(r => String(r.id) === String(id));
+    if (idx === -1) throw new Error('Customer money record not found.');
+    const rec = local[idx];
+    if (rec.status === 'CANCELLED') throw new Error('Cannot edit a cancelled record.');
+
+    if (data.customerName) rec.customerName = data.customerName.trim();
+    rec.customerPhone = data.customerPhone ? data.customerPhone.trim() : null;
+    if (data.reason) rec.reason = data.reason.trim();
+    rec.saleReference = data.saleReference ? data.saleReference.trim() : null;
+    if (data.amount !== undefined && data.amount !== null && Number(data.amount) !== Number(rec.amount)) {
+      if (rec.status !== 'UNCLAIMED' || Number(rec.amountCollected) > 0) {
+        throw new Error('Cannot change original amount after collection has started.');
+      }
+      const amt = Number(data.amount);
+      if (amt <= 0) throw new Error('Amount must be greater than zero.');
+      rec.amount = amt;
+      rec.remainingBalance = amt;
+    }
+    rec.updatedAt = new Date().toISOString();
+    local[idx] = rec;
+    this._setLocal('smart_duka_customer_money_v1', local);
+    return rec;
+  }
+
   async collectCustomerMoney(id, data) {
     if (this.isBackendOnline) {
       const res = await this._fetch(`/customer-money/${id}/collect`, {
@@ -2882,6 +2927,41 @@ class ApiService {
     return local[idx];
   }
 
+  async getAllCustomerMoneyCollections(params = {}) {
+    if (this.isBackendOnline) {
+      try {
+        const clean = {};
+        Object.entries(params).forEach(([k, v]) => {
+          if (v !== undefined && v !== null && String(v).trim() !== '' && v !== 'ALL') clean[k] = v;
+        });
+        const qs = new URLSearchParams(clean).toString();
+        const res = await this._fetch(`/customer-money/collections${qs ? '?' + qs : ''}`);
+        if (res && res.ok) {
+          const list = await res.json();
+          this._setLocal('smart_duka_cm_collections_v1', list);
+          return list;
+        }
+      } catch (err) {
+        console.warn('API getAllCustomerMoneyCollections error:', err);
+      }
+    }
+    let collections = this._getLocal('smart_duka_cm_collections_v1') || [];
+    if (params.customer) {
+      const q = params.customer.toLowerCase();
+      collections = collections.filter(c =>
+        (c.customerName || '').toLowerCase().includes(q) ||
+        (c.recipientName || '').toLowerCase().includes(q) ||
+        (c.moneyReference || '').toLowerCase().includes(q) ||
+        (c.receiptNumber || '').toLowerCase().includes(q)
+      );
+    }
+    if (params.staff && params.staff !== 'ALL') {
+      const s = params.staff.toLowerCase();
+      collections = collections.filter(c => (c.releasedByName || '').toLowerCase().includes(s));
+    }
+    return collections;
+  }
+
   async getCustomerMoneyCollections(id) {
     if (this.isBackendOnline) {
       try {
@@ -2910,14 +2990,44 @@ class ApiService {
   async getCustomerMoneyReports(params = {}) {
     if (this.isBackendOnline) {
       try {
-        const qs = new URLSearchParams(params).toString();
+        const clean = {};
+        Object.entries(params).forEach(([k, v]) => {
+          if (v !== undefined && v !== null && String(v).trim() !== '' && v !== 'ALL') clean[k] = v;
+        });
+        const qs = new URLSearchParams(clean).toString();
         const res = await this._fetch(`/customer-money/reports${qs ? '?' + qs : ''}`);
         if (res && res.ok) return await res.json();
       } catch (err) {
         console.warn('API getCustomerMoneyReports error:', err);
       }
     }
-    return this.getCustomerMoneyRecords('', params.status || '');
+    let records = await this.getCustomerMoneyRecords('', params.status || '');
+    if (params.startDate) {
+      records = records.filter(r => (r.recordedAt || '').slice(0, 10) >= params.startDate);
+    }
+    if (params.endDate) {
+      records = records.filter(r => (r.recordedAt || '').slice(0, 10) <= params.endDate);
+    }
+    if (params.customer) {
+      const q = params.customer.toLowerCase();
+      records = records.filter(r =>
+        (r.customerName || '').toLowerCase().includes(q) ||
+        (r.customerPhone || '').toLowerCase().includes(q) ||
+        (r.referenceNumber || '').toLowerCase().includes(q)
+      );
+    }
+    if (params.staff && params.staff !== 'ALL') {
+      const s = params.staff.toLowerCase();
+      records = records.filter(r => (r.staffName || '').toLowerCase().includes(s));
+    }
+    const active = records.filter(r => r.status !== 'CANCELLED');
+    return {
+      records,
+      recordCount: records.length,
+      totalOriginal: active.reduce((acc, r) => acc + (Number(r.amount) || 0), 0),
+      totalCollected: active.reduce((acc, r) => acc + (Number(r.amountCollected) || 0), 0),
+      totalRemaining: active.reduce((acc, r) => acc + (Number(r.remainingBalance) || 0), 0)
+    };
   }
 
   // =========================================================================

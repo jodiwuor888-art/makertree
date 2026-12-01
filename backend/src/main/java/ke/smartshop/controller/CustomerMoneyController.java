@@ -1,11 +1,12 @@
 package ke.smartshop.controller;
 
+import ke.smartshop.constant.Permissions;
 import ke.smartshop.entity.*;
 import ke.smartshop.repository.CustomerMoneyRepository;
 import ke.smartshop.service.CustomerMoneyService;
 import ke.smartshop.service.TenantResolverService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,13 +34,53 @@ public class CustomerMoneyController {
     }
 
     // =========================================================================
+    // AUTHORIZATION HELPER
+    // =========================================================================
+
+    private boolean isAuthorized(Authentication auth, String permission, boolean allowUnconfiguredCashier) {
+        Optional<User> callerOpt = tenantResolver.getCallerUser(auth);
+        if (callerOpt.isEmpty()) return false;
+
+        User user = callerOpt.get();
+        if (Boolean.TRUE.equals(user.getIsSuspended()) || Boolean.FALSE.equals(user.getIsActive())) {
+            return false;
+        }
+        if ("SUPER_ADMIN".equalsIgnoreCase(user.getRole()) || "ADMIN".equalsIgnoreCase(user.getRole())) {
+            return true;
+        }
+        if (user.hasPermission(permission)) {
+            return true;
+        }
+        // Standard cashiers whose accounts do not yet have granular permission strings set
+        // can perform standard till actions (view, record, release, view reports) unless explicitly configured.
+        if (allowUnconfiguredCashier && "CASHIER".equalsIgnoreCase(user.getRole())
+                && (user.getPermissions() == null || user.getPermissions().isBlank())) {
+            return true;
+        }
+        return false;
+    }
+
+    private ResponseEntity<Map<String, Object>> forbidden(String message) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", message));
+    }
+
+    private Long effectiveTenantId(Authentication auth) {
+        if (tenantResolver.isSuperAdmin(auth)) {
+            return null;
+        }
+        return tenantResolver.resolveTenantId(auth);
+    }
+
+    // =========================================================================
     // 1. DASHBOARD & STATS
     // =========================================================================
 
     @GetMapping("/dashboard")
-    public ResponseEntity<Map<String, Object>> getDashboard(Authentication auth) {
-        Long tenantId = tenantResolver.resolveTenantId(auth);
-        return ResponseEntity.ok(customerMoneyService.getDashboardAnalytics(tenantId));
+    public ResponseEntity<?> getDashboard(Authentication auth) {
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to view Customer Money records.");
+        }
+        return ResponseEntity.ok(customerMoneyService.getDashboardAnalytics(effectiveTenantId(auth)));
     }
 
     // =========================================================================
@@ -47,21 +88,38 @@ public class CustomerMoneyController {
     // =========================================================================
 
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getRecords(
+    public ResponseEntity<?> getRecords(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
             Authentication auth) {
-
-        Long tenantId = tenantResolver.resolveTenantId(auth);
-        List<CustomerMoney> list = customerMoneyService.searchRecords(tenantId, search, status);
-        return ResponseEntity.ok(list.stream().map(this::toMoneyMap).collect(Collectors.toList()));
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to view Customer Money records.");
+        }
+        try {
+            List<CustomerMoney> list = customerMoneyService.searchRecords(effectiveTenantId(auth), search, status);
+            return ResponseEntity.ok(list.stream().map(this::toMoneyMap).collect(Collectors.toList()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid status filter: " + e.getMessage()));
+        }
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getRecord(@PathVariable Long id, Authentication auth) {
-        return moneyRepository.findById(id)
-                .map(cm -> ResponseEntity.ok(toMoneyMap(cm)))
-                .orElse(ResponseEntity.notFound().build());
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to view Customer Money records.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        CustomerMoney cm = opt.get();
+        if (!tenantResolver.canAccessTenant(auth, cm.getTenant() != null ? cm.getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
+        Map<String, Object> result = toMoneyMap(cm);
+        result.put("collections", customerMoneyService.getCollectionsForRecord(id).stream()
+                .map(this::toCollectionMap).collect(Collectors.toList()));
+        return ResponseEntity.ok(result);
     }
 
     // =========================================================================
@@ -70,26 +128,32 @@ public class CustomerMoneyController {
 
     @PostMapping
     public ResponseEntity<?> recordMoney(@RequestBody Map<String, Object> body, Authentication auth) {
+        if (!isAuthorized(auth, Permissions.RECORD_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to record customer money left behind.");
+        }
         try {
-            String customerName = (String) body.get("customerName");
-            String customerPhone = (String) body.get("customerPhone");
-            String reason = (String) body.get("reason");
-            String saleReference = (String) body.get("saleReference");
+            String customerName = getString(body, "customerName");
+            String customerPhone = getString(body, "customerPhone");
+            String reason = getString(body, "reason");
+            String saleReference = getString(body, "saleReference");
+            LocalDateTime recordedAt = parseDateTime(getString(body, "recordedAt"));
 
             Object amtObj = body.get("amount");
-            if (amtObj == null) {
+            if (amtObj == null || amtObj.toString().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Amount is required."));
             }
-            BigDecimal amount = new BigDecimal(amtObj.toString());
+            BigDecimal amount = new BigDecimal(amtObj.toString().trim());
 
             User creator = tenantResolver.getCallerUser(auth).orElse(null);
             Tenant tenant = tenantResolver.getCallerTenant(auth).orElse(null);
 
             CustomerMoney saved = customerMoneyService.recordMoney(
-                    customerName, customerPhone, amount, reason, saleReference, creator, tenant
+                    customerName, customerPhone, amount, reason, saleReference, recordedAt, creator, tenant
             );
 
             return ResponseEntity.ok(toMoneyMap(saved));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid numeric amount format."));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -98,33 +162,92 @@ public class CustomerMoneyController {
     }
 
     // =========================================================================
-    // 4. COLLECT MONEY (PARTIAL OR FULL)
+    // 4. EDIT RECORD DETAILS
+    // =========================================================================
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> editRecord(@PathVariable Long id,
+                                        @RequestBody Map<String, Object> body,
+                                        Authentication auth) {
+        if (!isAuthorized(auth, Permissions.RECORD_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to edit customer money records.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        CustomerMoney existing = opt.get();
+        if (!tenantResolver.canAccessTenant(auth, existing.getTenant() != null ? existing.getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
+        try {
+            String customerName = getString(body, "customerName");
+            String customerPhone = getString(body, "customerPhone");
+            String reason = getString(body, "reason");
+            String saleReference = getString(body, "saleReference");
+            BigDecimal newAmount = null;
+            if (body.get("amount") != null && !body.get("amount").toString().isBlank()) {
+                newAmount = new BigDecimal(body.get("amount").toString().trim());
+            }
+
+            User editor = tenantResolver.getCallerUser(auth).orElse(null);
+            Tenant tenant = tenantResolver.getCallerTenant(auth).orElse(null);
+
+            CustomerMoney updated = customerMoneyService.editRecord(
+                    id, customerName, customerPhone, newAmount, reason, saleReference, editor, tenant
+            );
+            return ResponseEntity.ok(toMoneyMap(updated));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid numeric amount format."));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to update record: " + e.getMessage()));
+        }
+    }
+
+    // =========================================================================
+    // 5. COLLECT MONEY (PARTIAL OR FULL)
     // =========================================================================
 
     @PostMapping("/{id}/collect")
     public ResponseEntity<?> collectMoney(@PathVariable Long id,
                                           @RequestBody Map<String, Object> body,
                                           Authentication auth) {
+        if (!isAuthorized(auth, Permissions.RELEASE_CUSTOMER_MONEY, true)) {
+            return forbidden("Authorization denied: you do not have permission to release customer money.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        CustomerMoney existing = opt.get();
+        if (!tenantResolver.canAccessTenant(auth, existing.getTenant() != null ? existing.getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
         try {
             Object amtObj = body.get("amount");
-            if (amtObj == null) {
+            if (amtObj == null || amtObj.toString().isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Collection amount is required."));
             }
-            BigDecimal amount = new BigDecimal(amtObj.toString());
+            BigDecimal amount = new BigDecimal(amtObj.toString().trim());
 
-            String paymentMethod = (String) body.get("paymentMethod");
-            String recipientName = (String) body.get("recipientName");
-            String recipientPhone = (String) body.get("recipientPhone");
-            String notes = (String) body.get("notes");
+            String paymentMethod = getString(body, "paymentMethod");
+            String recipientName = getString(body, "recipientName");
+            String recipientPhone = getString(body, "recipientPhone");
+            String notes = getString(body, "notes");
+            String idempotencyKey = getString(body, "idempotencyKey");
 
             User cashier = tenantResolver.getCallerUser(auth).orElse(null);
             Tenant tenant = tenantResolver.getCallerTenant(auth).orElse(null);
 
             CustomerMoneyCollection collection = customerMoneyService.collectMoney(
-                    id, amount, paymentMethod, recipientName, recipientPhone, notes, cashier, tenant
+                    id, amount, paymentMethod, recipientName, recipientPhone, notes, idempotencyKey, cashier, tenant
             );
 
             return ResponseEntity.ok(toCollectionMap(collection));
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid numeric collection amount."));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -133,15 +256,26 @@ public class CustomerMoneyController {
     }
 
     // =========================================================================
-    // 5. CANCEL RECORD
+    // 6. CANCEL RECORD (STRICTLY ADMIN OR EXPLICIT CANCEL PERMISSION)
     // =========================================================================
 
     @PostMapping("/{id}/cancel")
     public ResponseEntity<?> cancelRecord(@PathVariable Long id,
                                           @RequestBody Map<String, Object> body,
                                           Authentication auth) {
+        if (!isAuthorized(auth, Permissions.CANCEL_CUSTOMER_MONEY, false)) {
+            return forbidden("Authorization denied: only Administrators or authorized supervisors can cancel customer money records.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        CustomerMoney existing = opt.get();
+        if (!tenantResolver.canAccessTenant(auth, existing.getTenant() != null ? existing.getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
         try {
-            String reason = (String) body.get("reason");
+            String reason = getString(body, "reason");
             if (reason == null || reason.isBlank()) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Cancellation reason is required."));
             }
@@ -159,53 +293,129 @@ public class CustomerMoneyController {
     }
 
     // =========================================================================
-    // 6. COLLECTION HISTORY & AUDIT TRAIL
+    // 7. COLLECTION HISTORY & AUDIT TRAIL
     // =========================================================================
 
+    @GetMapping("/collections")
+    public ResponseEntity<?> getAllCollections(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String customer,
+            @RequestParam(required = false) String staff,
+            Authentication auth) {
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to view collection history.");
+        }
+        LocalDateTime start = (startDate != null && !startDate.isBlank())
+                ? LocalDate.parse(startDate).atStartOfDay() : null;
+        LocalDateTime end = (endDate != null && !endDate.isBlank())
+                ? LocalDate.parse(endDate).atTime(LocalTime.MAX) : null;
+
+        List<CustomerMoneyCollection> list = customerMoneyService.getAllCollections(
+                effectiveTenantId(auth), start, end, customer, staff
+        );
+        return ResponseEntity.ok(list.stream().map(this::toCollectionMap).collect(Collectors.toList()));
+    }
+
     @GetMapping("/{id}/collections")
-    public ResponseEntity<List<Map<String, Object>>> getCollections(@PathVariable Long id) {
+    public ResponseEntity<?> getCollections(@PathVariable Long id, Authentication auth) {
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY, true)) {
+            return forbidden("You do not have permission to view collection history.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (!tenantResolver.canAccessTenant(auth, opt.get().getTenant() != null ? opt.get().getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
         List<CustomerMoneyCollection> list = customerMoneyService.getCollectionsForRecord(id);
         return ResponseEntity.ok(list.stream().map(this::toCollectionMap).collect(Collectors.toList()));
     }
 
     @GetMapping("/{id}/audit-logs")
-    public ResponseEntity<List<Map<String, Object>>> getAuditLogs(@PathVariable Long id) {
+    public ResponseEntity<?> getAuditLogs(@PathVariable Long id, Authentication auth) {
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY_AUDIT, true)) {
+            return forbidden("You do not have permission to view audit history.");
+        }
+        Optional<CustomerMoney> opt = moneyRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (!tenantResolver.canAccessTenant(auth, opt.get().getTenant() != null ? opt.get().getTenant().getId() : null)) {
+            return forbidden("Access denied: record belongs to another shop.");
+        }
         List<CustomerMoneyAuditLog> list = customerMoneyService.getAuditLogsForRecord(id);
         return ResponseEntity.ok(list.stream().map(this::toAuditMap).collect(Collectors.toList()));
     }
 
     // =========================================================================
-    // 7. REPORTS
+    // 8. REPORTS (FILTERED BY DATE RANGE, CUSTOMER, STAFF, STATUS)
     // =========================================================================
 
     @GetMapping("/reports")
-    public ResponseEntity<List<Map<String, Object>>> getReports(
+    public ResponseEntity<?> getReports(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String customer,
+            @RequestParam(required = false) String staff,
             @RequestParam(required = false) String status,
             Authentication auth) {
-
-        Long tenantId = tenantResolver.resolveTenantId(auth);
-        LocalDateTime start = (startDate != null && !startDate.isBlank())
-                ? LocalDate.parse(startDate).atStartOfDay()
-                : LocalDate.now().minusDays(30).atStartOfDay();
-
-        LocalDateTime end = (endDate != null && !endDate.isBlank())
-                ? LocalDate.parse(endDate).atTime(LocalTime.MAX)
-                : LocalDate.now().atTime(LocalTime.MAX);
-
-        CustomerMoney.Status st = null;
-        if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
-            st = CustomerMoney.Status.valueOf(status.toUpperCase());
+        if (!isAuthorized(auth, Permissions.VIEW_CUSTOMER_MONEY_REPORTS, true)) {
+            return forbidden("You do not have permission to view customer money reports.");
         }
+        try {
+            LocalDateTime start = (startDate != null && !startDate.isBlank())
+                    ? LocalDate.parse(startDate).atStartOfDay()
+                    : LocalDate.now().minusDays(30).atStartOfDay();
 
-        List<CustomerMoney> records = moneyRepository.findByFilters(tenantId, st, start, end);
-        return ResponseEntity.ok(records.stream().map(this::toMoneyMap).collect(Collectors.toList()));
+            LocalDateTime end = (endDate != null && !endDate.isBlank())
+                    ? LocalDate.parse(endDate).atTime(LocalTime.MAX)
+                    : LocalDate.now().atTime(LocalTime.MAX);
+
+            List<CustomerMoney> records = customerMoneyService.getReportRecords(
+                    effectiveTenantId(auth), start, end, customer, staff, status
+            );
+
+            BigDecimal totalOriginal = BigDecimal.ZERO;
+            BigDecimal totalCollected = BigDecimal.ZERO;
+            BigDecimal totalRemaining = BigDecimal.ZERO;
+
+            for (CustomerMoney r : records) {
+                if (r.getStatus() != CustomerMoney.Status.CANCELLED) {
+                    totalOriginal = totalOriginal.add(r.getAmount() != null ? r.getAmount() : BigDecimal.ZERO);
+                    totalCollected = totalCollected.add(r.getAmountCollected() != null ? r.getAmountCollected() : BigDecimal.ZERO);
+                    totalRemaining = totalRemaining.add(r.getRemainingBalance() != null ? r.getRemainingBalance() : BigDecimal.ZERO);
+                }
+            }
+
+            Map<String, Object> response = new LinkedHashMap<>();
+            response.put("records", records.stream().map(this::toMoneyMap).collect(Collectors.toList()));
+            response.put("recordCount", records.size());
+            response.put("totalOriginal", totalOriginal);
+            response.put("totalCollected", totalCollected);
+            response.put("totalRemaining", totalRemaining);
+            response.put("startDate", start.toLocalDate().toString());
+            response.put("endDate", end.toLocalDate().toString());
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid filter parameter: " + e.getMessage()));
+        }
     }
 
     // =========================================================================
-    // DTO MAP CONVERTERS
+    // HELPERS & DTO MAP CONVERTERS
     // =========================================================================
+
+    private String getString(Map<String, Object> body, String key) {
+        Object val = body.get(key);
+        return val != null ? val.toString().trim() : null;
+    }
+
+    private LocalDateTime parseDateTime(String str) {
+        if (str == null || str.isBlank()) return null;
+        try {
+            return LocalDateTime.parse(str.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     private Map<String, Object> toMoneyMap(CustomerMoney cm) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -221,6 +431,7 @@ public class CustomerMoneyController {
         m.put("saleReference", cm.getSaleReference());
         m.put("recordedAt", cm.getRecordedAt());
         m.put("staffName", cm.getCreatedBy() != null ? cm.getCreatedBy().getFullName() : "Staff");
+        m.put("staffUsername", cm.getCreatedBy() != null ? cm.getCreatedBy().getUsername() : null);
         m.put("cancellationReason", cm.getCancellationReason());
         m.put("cancelledBy", cm.getCancelledBy() != null ? cm.getCancelledBy().getFullName() : null);
         m.put("cancelledAt", cm.getCancelledAt());
@@ -235,6 +446,8 @@ public class CustomerMoneyController {
         m.put("moneyId", col.getCustomerMoney().getId());
         m.put("moneyReference", col.getCustomerMoney().getReferenceNumber());
         m.put("customerName", col.getCustomerMoney().getCustomerName());
+        m.put("customerPhone", col.getCustomerMoney().getCustomerPhone());
+        m.put("originalAmount", col.getCustomerMoney().getAmount());
         m.put("amountCollected", col.getAmountCollected());
         m.put("previousBalance", col.getPreviousBalance());
         m.put("remainingBalance", col.getRemainingBalance());

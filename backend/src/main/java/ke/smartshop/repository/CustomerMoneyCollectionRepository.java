@@ -17,23 +17,27 @@ public interface CustomerMoneyCollectionRepository extends JpaRepository<Custome
 
     Optional<CustomerMoneyCollection> findByReceiptNumber(String receiptNumber);
 
+    Optional<CustomerMoneyCollection> findByIdempotencyKey(String idempotencyKey);
+
+    boolean existsByReceiptNumber(String receiptNumber);
+
     List<CustomerMoneyCollection> findByCustomerMoneyOrderByCollectionDateDesc(CustomerMoney customerMoney);
 
-    @Query("SELECT cmc FROM CustomerMoneyCollection cmc WHERE (:tenantId IS NULL OR cmc.tenant.id = :tenantId) ORDER BY cmc.collectionDate DESC")
-    List<CustomerMoneyCollection> findByTenantOrderDesc(@Param("tenantId") Long tenantId);
+    List<CustomerMoneyCollection> findAllByOrderByCollectionDateDesc();
+
+    List<CustomerMoneyCollection> findByTenantIdOrderByCollectionDateDesc(Long tenantId);
+
+    List<CustomerMoneyCollection> findByCollectionDateBetweenOrderByCollectionDateDesc(LocalDateTime start, LocalDateTime end);
+
+    List<CustomerMoneyCollection> findByTenantIdAndCollectionDateBetweenOrderByCollectionDateDesc(Long tenantId, LocalDateTime start, LocalDateTime end);
 
     @Query("SELECT COALESCE(SUM(cmc.amountCollected), 0) FROM CustomerMoneyCollection cmc " +
-           "WHERE (:tenantId IS NULL OR cmc.tenant.id = :tenantId) AND cmc.collectionDate >= :start AND cmc.collectionDate <= :end")
-    BigDecimal sumAmountCollectedBetween(
-            @Param("tenantId") Long tenantId,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end
-    );
+           "WHERE cmc.collectionDate >= :start AND cmc.collectionDate <= :end")
+    BigDecimal sumAllAmountCollectedBetween(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    @Query("SELECT cmc FROM CustomerMoneyCollection cmc WHERE (:tenantId IS NULL OR cmc.tenant.id = :tenantId) " +
-           "AND cmc.collectionDate >= :start AND cmc.collectionDate <= :end " +
-           "ORDER BY cmc.collectionDate DESC")
-    List<CustomerMoneyCollection> findCollectionsBetween(
+    @Query("SELECT COALESCE(SUM(cmc.amountCollected), 0) FROM CustomerMoneyCollection cmc " +
+           "WHERE cmc.tenant.id = :tenantId AND cmc.collectionDate >= :start AND cmc.collectionDate <= :end")
+    BigDecimal sumTenantAmountCollectedBetween(
             @Param("tenantId") Long tenantId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end

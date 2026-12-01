@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS customer_money_collections (
     recipient_phone     VARCHAR(50),
     released_by         BIGINT        REFERENCES users(id) ON DELETE SET NULL,
     notes               TEXT,
+    idempotency_key     VARCHAR(100)  UNIQUE,
     tenant_id           BIGINT        REFERENCES tenants(id) ON DELETE CASCADE
 );
 

@@ -277,6 +277,11 @@
             <i class="bi bi-tag-fill text-info me-1"></i> Clothes &amp; Fashion Report
           </button>
         </li>
+        <li class="nav-item">
+          <button class="nav-link fw-bold" id="tab-custmoney-btn" data-bs-toggle="pill" data-bs-target="#tab-custmoney">
+            <i class="bi bi-safe2-fill text-warning me-1"></i> Customer Money Held
+          </button>
+        </li>
       </ul>
 
       <div class="tab-content" id="reportTabsContent">
@@ -608,6 +613,95 @@
             </div>
           </div>
         </div>
+
+        <!-- TAB 7: CUSTOMER MONEY HELD & COLLECTION REPORT -->
+        <div class="tab-pane fade" id="tab-custmoney">
+          <div class="app-card p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-bottom pb-3 mb-3">
+              <div>
+                <h4 class="fw-bold text-navy mb-0"><i class="bi bi-safe2-fill text-warning me-2"></i>Customer Money Left Behind &amp; Collection Report</h4>
+                <div class="text-muted small">Customer liability funds held in trust (separate from inventory &amp; POS revenue)</div>
+              </div>
+              <a href="customer-money.html" class="btn btn-sm btn-outline-warning text-dark fw-semibold">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Open Customer Money Module
+              </a>
+            </div>
+
+            <div class="row g-2 mb-3">
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">From</label>
+                <input type="date" id="cm-rep-start" class="form-control form-control-sm">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">To</label>
+                <input type="date" id="cm-rep-end" class="form-control form-control-sm">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">Customer</label>
+                <input type="text" id="cm-rep-cust" class="form-control form-control-sm" placeholder="Name, phone, ref...">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">Staff</label>
+                <input type="text" id="cm-rep-staff" class="form-control form-control-sm" placeholder="Staff name...">
+              </div>
+              <div class="col-md-2">
+                <label class="form-label small fw-bold">Status</label>
+                <select id="cm-rep-status" class="form-select form-select-sm">
+                  <option value="ALL">All Statuses</option>
+                  <option value="UNCLAIMED">UNCLAIMED</option>
+                  <option value="PARTIALLY_COLLECTED">PARTIALLY_COLLECTED</option>
+                  <option value="COLLECTED">COLLECTED</option>
+                  <option value="CANCELLED">CANCELLED</option>
+                </select>
+              </div>
+              <div class="col-md-1 d-flex align-items-end">
+                <button type="button" class="btn btn-warning btn-sm fw-bold w-100" onclick="renderCustomerMoneyCenterReport()">Go</button>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Total Recorded</div>
+                  <div class="fs-4 fw-bold text-navy currency-ksh" id="cm-rep-orig">KSh 0.00</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Total Collected</div>
+                  <div class="fs-4 fw-bold text-success currency-ksh" id="cm-rep-col">KSh 0.00</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="p-3 bg-light rounded-3 border">
+                  <div class="text-muted small fw-bold text-uppercase">Remaining Held</div>
+                  <div class="fs-4 fw-bold text-warning currency-ksh" id="cm-rep-rem">KSh 0.00</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Reference</th>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th class="text-end">Original</th>
+                    <th class="text-end">Collected</th>
+                    <th class="text-end">Remaining</th>
+                    <th>Status</th>
+                    <th>Recorded Date</th>
+                    <th>Staff</th>
+                  </tr>
+                </thead>
+                <tbody id="cm-rep-tbody">
+                  <tr><td colspan="9" class="text-center py-3 text-muted">Loading customer money report...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </main>
 
@@ -622,7 +716,7 @@
 <script src="../js/app.js"></script>
 
 <script>
-let reportData = { products: [], sales: [], movements: [], metrics: {}, expiry: {} };
+let reportData = { products: [], sales: [], movements: [], metrics: {}, expiry: {}, customerMoney: [] };
 
 async function loadReportData() {
   if (!window.API) return;
@@ -659,17 +753,32 @@ async function loadReportData() {
     // Tab 3: Low Stock Report
     renderLowStockReport();
 
-    // Tab 4: Expiry Risk Report
-    renderExpiryRiskReport();
+    // Tab 4: Movements Report
+    renderMovementsReport();
 
-    // Tab 5: Movement Audit Summary
-    renderMovementSummary();
+    // Tab 5: Expiry Report
+    renderExpiryReport();
+
+    // Tab 6: Clothes & Fashion Report
+    renderFashionReport(validSales);
+
+    // Tab 7: Customer Money Held Report
+    await renderCustomerMoneyCenterReport();
   } catch (err) {
     console.error('Failed to load report data:', err);
   }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const endEl = document.getElementById('cm-rep-end');
+  const startEl = document.getElementById('cm-rep-start');
+  if (endEl && startEl) {
+    const today = new Date();
+    const past = new Date();
+    past.setDate(today.getDate() - 30);
+    endEl.value = today.toISOString().slice(0, 10);
+    startEl.value = past.toISOString().slice(0, 10);
+  }
   await loadReportData();
   window.addEventListener('shop:backend-online', async () => {
     await loadReportData();
@@ -678,17 +787,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadReportData();
   });
 });
-  renderLowStockReport();
 
-  // Tab 4: Movements Report
-  renderMovementsReport();
+async function renderCustomerMoneyCenterReport() {
+  if (!window.API || !window.API.getCustomerMoneyReports) return;
+  try {
+    const startDate = document.getElementById('cm-rep-start')?.value || '';
+    const endDate = document.getElementById('cm-rep-end')?.value || '';
+    const customer = document.getElementById('cm-rep-cust')?.value.trim() || '';
+    const staff = document.getElementById('cm-rep-staff')?.value.trim() || '';
+    const status = document.getElementById('cm-rep-status')?.value || 'ALL';
 
-  // Tab 5: Expiry Report
-  renderExpiryReport();
+    const rep = await window.API.getCustomerMoneyReports({ startDate, endDate, customer, staff, status });
+    const records = Array.isArray(rep) ? rep : (rep.records || []);
+    reportData.customerMoney = records;
 
-  // Tab 6: Clothes & Fashion Report
-  renderFashionReport(validSales);
-});
+    document.getElementById('cm-rep-orig').textContent = formatCurrency(rep.totalOriginal || 0, true);
+    document.getElementById('cm-rep-col').textContent = formatCurrency(rep.totalCollected || 0, true);
+    document.getElementById('cm-rep-rem').textContent = formatCurrency(rep.totalRemaining || 0, true);
+
+    const tbody = document.getElementById('cm-rep-tbody');
+    if (!tbody) return;
+    if (records.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" class="text-center py-3 text-muted">No customer money records for selected filters.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = records.map(r => `
+      <tr>
+        <td><code class="text-primary">${escapeHtml(r.referenceNumber)}</code></td>
+        <td class="fw-bold text-navy">${escapeHtml(r.customerName)}</td>
+        <td class="small text-muted">${escapeHtml(r.customerPhone || '—')}</td>
+        <td class="text-end">${formatCurrency(r.amount, true)}</td>
+        <td class="text-end text-success">${formatCurrency(r.amountCollected, true)}</td>
+        <td class="text-end fw-bold text-warning">${formatCurrency(r.remainingBalance, true)}</td>
+        <td><span class="badge bg-light text-dark border">${escapeHtml(r.status)}</span></td>
+        <td class="small text-muted">${r.recordedAt ? formatDate(r.recordedAt) : '—'}</td>
+        <td class="small text-muted">${escapeHtml(r.staffName || 'Staff')}</td>
+      </tr>`).join('');
+  } catch (err) {
+    console.warn('Customer money center report warning:', err);
+  }
+}
 
 function renderCategoryBreakdown() {
   const catMap = {};
@@ -996,6 +1134,39 @@ function renderFashionReport(validSales) {
 }
 
 function exportActiveReportExcel() {
+  const isCustomerMoneyTab = document.getElementById('tab-custmoney')?.classList.contains('active');
+  if (isCustomerMoneyTab) {
+    const rows = [
+      ['REPORT', 'Customer Money Left Behind & Collection Report'],
+      ['Generated', new Date().toISOString()],
+      [],
+      ['Reference', 'Customer', 'Phone', 'Original (KSh)', 'Collected (KSh)', 'Remaining (KSh)', 'Status', 'Reason', 'Recorded At', 'Staff']
+    ];
+    (reportData.customerMoney || []).forEach(r => {
+      rows.push([
+        `"${(r.referenceNumber || '').replace(/"/g, '""')}"`,
+        `"${(r.customerName || '').replace(/"/g, '""')}"`,
+        `"${(r.customerPhone || '').replace(/"/g, '""')}"`,
+        Number(r.amount || 0).toFixed(2),
+        Number(r.amountCollected || 0).toFixed(2),
+        Number(r.remainingBalance || 0).toFixed(2),
+        `"${(r.status || '').replace(/"/g, '""')}"`,
+        `"${(r.reason || '').replace(/"/g, '""')}"`,
+        `"${(r.recordedAt || '').replace(/"/g, '""')}"`,
+        `"${(r.staffName || '').replace(/"/g, '""')}"`
+      ]);
+    });
+    const csv = 'data:text/csv;charset=utf-8,' + rows.map(r => r.join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = encodeURI(csv);
+    a.download = `Customer_Money_Report_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast('Customer Money report exported as Excel CSV!');
+    return;
+  }
+
   const rows = [
     ['REPORT', 'Smart Shop Inventory & Performance Statement'],
     ['Generated', new Date().toISOString()],

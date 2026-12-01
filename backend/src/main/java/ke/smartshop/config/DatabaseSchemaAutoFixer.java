@@ -238,9 +238,11 @@ public class DatabaseSchemaAutoFixer implements CommandLineRunner {
                     "recipient_phone VARCHAR(50), " +
                     "released_by BIGINT, " +
                     "notes TEXT, " +
+                    "idempotency_key VARCHAR(100) UNIQUE, " +
                     "tenant_id BIGINT" +
                     ")");
         } catch (Exception ignored) {}
+        addColumnIfNotExists("customer_money_collections", "idempotency_key", "VARCHAR(100) NULL");
 
         try {
             jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS customer_money_audit_logs (" +
