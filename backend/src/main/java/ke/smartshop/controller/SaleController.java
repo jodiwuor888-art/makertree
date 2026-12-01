@@ -97,7 +97,7 @@ public class SaleController {
             notes = notes.substring(0, 500);
         }
 
-        Product product = productRepository.findById(productId).orElse(null);
+        Product product = productRepository.findByIdForUpdate(productId).orElse(null);
         if (product == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Product not found"));
         }
@@ -212,7 +212,7 @@ public class SaleController {
                 return ResponseEntity.badRequest().body(Map.of("error", "Quantity sold must be greater than zero"));
             }
 
-            Product product = productCache.computeIfAbsent(productId, id -> productRepository.findById(id).orElse(null));
+            Product product = productCache.computeIfAbsent(productId, id -> productRepository.findByIdForUpdate(id).orElse(null));
             if (product == null) {
                 return ResponseEntity.badRequest().body(Map.of("error", "Product ID " + productId + " not found"));
             }
@@ -251,7 +251,7 @@ public class SaleController {
 
             Long productId = getLongFromMap(item, "productId");
             int qty = getIntFromMap(item, "quantitySold");
-            Product product = productRepository.findById(productId).get();
+            Product product = productCache.get(productId);
 
             SellingOptionInfo opt = resolveSellingOption(product, getLongFromMap(item, "sellingUnitId"), item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"), auth);
             double factor = opt.conversionFactor;

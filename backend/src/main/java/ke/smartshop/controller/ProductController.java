@@ -594,16 +594,18 @@ public class ProductController {
                     } else if (map.get("conversionFactor") instanceof String s) {
                         try { factor = Double.parseDouble(s); } catch (Exception ignored) {}
                     }
-                    if (factor <= 0) factor = 1.0;
+                    if (factor <= 0) {
+                        throw new IllegalArgumentException("Conversion factor must be greater than zero for " + unitName);
+                    }
 
-                    BigDecimal price = BigDecimal.ZERO;
+                    BigDecimal price = null;
                     if (map.get("sellingPrice") instanceof Number n) {
                         price = BigDecimal.valueOf(n.doubleValue());
                     } else if (map.get("sellingPrice") instanceof String s) {
                         try { price = new BigDecimal(s); } catch (Exception ignored) {}
                     }
-                    if (price.compareTo(BigDecimal.ZERO) <= 0) {
-                        price = product.getUnitPrice();
+                    if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                        throw new IllegalArgumentException("Selling price must be greater than zero for " + unitName);
                     }
 
                     Boolean isBase = Boolean.TRUE.equals(map.get("isBaseUnit")) || (factor == 1.0 && !hasBaseUnit);
