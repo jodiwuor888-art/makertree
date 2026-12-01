@@ -332,7 +332,7 @@
                     </div>
                   </div>
 
-                  <!-- Admin inline pack options manager -->
+                  <!-- Admin inline pack options manager (shown for Method B) -->
                   <div id="pos-method-config-panel" class="mt-2 pt-2 border-top d-none" data-role-require="ADMIN">
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
                       <span class="small fw-bold text-navy">Configure Product Pack Tiers:</span>
@@ -346,11 +346,14 @@
                       </div>
                     </div>
                     <div id="pos-config-rows" class="d-flex flex-column gap-1 mb-2"></div>
-                    <div class="d-flex justify-content-end">
-                      <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="btn-save-pos-method" onclick="savePosSellingMethodToProduct()">
-                        <i class="bi bi-cloud-check me-1"></i>Save Setting to Product
-                      </button>
-                    </div>
+                  </div>
+
+                  <!-- Admin Save Bar (visible for BOTH Method A & Method B) -->
+                  <div id="pos-save-method-row" class="mt-2 pt-2 border-top d-flex justify-content-between align-items-center d-none" data-role-require="ADMIN">
+                    <span class="small text-muted">Apply method change permanently to this product</span>
+                    <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" id="btn-save-pos-method" onclick="savePosSellingMethodToProduct()">
+                      <i class="bi bi-cloud-check me-1"></i>Save Setting to Product
+                    </button>
                   </div>
                 </div>
 

@@ -289,6 +289,7 @@ function generateSellingOptions(product) {
       if (factor > 1 && !options.some(o => o.conversionFactor === factor)) {
         options.push({
           id: `product_su_${idx}`,
+          sellingUnitId: su.id || null,
           unitName: su.unitName || `${factor}-Pack`,
           conversionFactor: factor,
           price: price,
@@ -451,24 +452,30 @@ function onProductSelected(productId) {
     if (priceEl) priceEl.textContent = `KSh ${basePrice.toFixed(2)} per ${baseUnit}`;
   }
 
-  // Populate & show POS Product Selling Method Card
+  // Populate & show POS Product Selling Method Card (Shop Products only — Fashion stays distinct)
   if (methodCard) {
-    methodCard.classList.remove('d-none');
-    const stdRadio = document.getElementById('pos-method-standard');
-    const multRadio = document.getElementById('pos-method-multiple');
-    if (stdRadio) stdRadio.checked = !isMultiple;
-    if (multRadio) multRadio.checked = isMultiple;
+    if (isFashion) {
+      methodCard.classList.add('d-none');
+    } else {
+      methodCard.classList.remove('d-none');
+      const stdRadio = document.getElementById('pos-method-standard');
+      const multRadio = document.getElementById('pos-method-multiple');
+      if (stdRadio) stdRadio.checked = !isMultiple;
+      if (multRadio) multRadio.checked = isMultiple;
 
-    const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
-    if (stdRadio) stdRadio.disabled = !isAdmin;
-    if (multRadio) multRadio.disabled = !isAdmin;
+      const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
+      if (stdRadio) stdRadio.disabled = !isAdmin;
+      if (multRadio) multRadio.disabled = !isAdmin;
 
-    const cfgPanel = document.getElementById('pos-method-config-panel');
-    if (cfgPanel) {
-      cfgPanel.classList.toggle('d-none', !isAdmin || !isMultiple);
-      if (isAdmin && isMultiple) {
-        renderPosMethodConfigRows();
+      const cfgPanel = document.getElementById('pos-method-config-panel');
+      if (cfgPanel) {
+        cfgPanel.classList.toggle('d-none', !isAdmin || !isMultiple);
+        if (isAdmin && isMultiple) {
+          renderPosMethodConfigRows();
+        }
       }
+      const saveRow = document.getElementById('pos-save-method-row');
+      if (saveRow) saveRow.classList.toggle('d-none', !isAdmin);
     }
   }
 
@@ -511,6 +518,10 @@ window.onPosSellingMethodSwitch = function(method) {
 
   selectedProduct.sellingMethod = method;
   const isMultiple = (method === 'MULTIPLE_OPTIONS');
+
+  const isAdmin = window.API && typeof window.API.isAdmin === 'function' ? window.API.isAdmin() : false;
+  const saveRow = document.getElementById('pos-save-method-row');
+  if (saveRow) saveRow.classList.toggle('d-none', !isAdmin);
 
   const cfgPanel = document.getElementById('pos-method-config-panel');
   if (cfgPanel) {
@@ -985,6 +996,7 @@ window.handleAddToCart = function() {
   const cartItem = {
     id: 'cart_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
     productId: selectedProduct.id,
+    sellingUnitId: selectedOption.sellingUnitId || null,
     productName: selectedProduct.name,
     sellingMethod: sellingMethod,
     unitName: selectedOption.unitName,
@@ -1187,6 +1199,7 @@ async function handleSaleSubmit(e) {
   const isFashion = isProductFashion(selectedProduct);
   const salePayload = {
     productId: selectedProduct.id,
+    sellingUnitId: selectedOption.sellingUnitId || null,
     quantitySold: qtySold,
     unitPrice: unitPrice,
     unitName: selectedOption.unitName,

@@ -105,7 +105,7 @@ public class SaleController {
             return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
         }
 
-        SellingOptionInfo opt = resolveSellingOption(product, body.get("unitName"), body.get("conversionFactor"), body.get("unitPrice"));
+        SellingOptionInfo opt = resolveSellingOption(product, getLongFromMap(body, "sellingUnitId"), body.get("unitName"), body.get("conversionFactor"), body.get("unitPrice"), auth);
         double conversionFactor = opt.conversionFactor;
         String unitName = opt.unitName;
         BigDecimal sellingPrice = opt.unitPrice;
@@ -220,7 +220,7 @@ public class SaleController {
                 return ResponseEntity.status(403).body(Map.of("error", "Access denied: product belongs to another store"));
             }
 
-            SellingOptionInfo opt = resolveSellingOption(product, item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"));
+            SellingOptionInfo opt = resolveSellingOption(product, getLongFromMap(item, "sellingUnitId"), item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"), auth);
             double factor = opt.conversionFactor;
             int baseUnitsToDeduct = (int) Math.round(qty * factor);
             if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
@@ -252,7 +252,7 @@ public class SaleController {
             int qty = getIntFromMap(item, "quantitySold");
             Product product = productRepository.findById(productId).get();
 
-            SellingOptionInfo opt = resolveSellingOption(product, item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"));
+            SellingOptionInfo opt = resolveSellingOption(product, getLongFromMap(item, "sellingUnitId"), item.get("unitName"), item.get("conversionFactor"), item.get("unitPrice"), auth);
             double factor = opt.conversionFactor;
             int baseUnitsToDeduct = (int) Math.round(qty * factor);
             if (baseUnitsToDeduct <= 0) baseUnitsToDeduct = qty;
@@ -449,24 +449,33 @@ public class SaleController {
         return 0;
     }
 
-    private SellingOptionInfo resolveSellingOption(Product product, Object unitNameObj, Object factorObj, Object priceObj) {
+    private SellingOptionInfo resolveSellingOption(Product product, Long sellingUnitId, Object unitNameObj, Object factorObj, Object priceObj, Authentication auth) {
         String baseUnit = product.getBaseUnit() != null ? product.getBaseUnit() : "Piece";
         BigDecimal basePrice = product.getUnitPrice();
         String reqUnitName = unitNameObj instanceof String s ? s.trim() : null;
 
-        // If product is explicitly configured for Standard Unit Price, enforce authoritative base pricing & 1:1 deduction
-        if ("STANDARD".equalsIgnoreCase(product.getSellingMethod())) {
+        // If product is Standard Unit Price or Clothing & Fashion, enforce authoritative base pricing & 1:1 deduction
+        if ("STANDARD".equalsIgnoreCase(product.getSellingMethod()) || Boolean.TRUE.equals(product.getIsFashion())) {
             return new SellingOptionInfo("1 " + baseUnit, 1.0, basePrice);
         }
 
         // For Multiple Selling Options products, match against active DB-configured selling units first
         List<ProductUnit> units = productUnitRepository.findByProductId(product.getId());
-        if (units != null && !units.isEmpty() && reqUnitName != null && !reqUnitName.isBlank()) {
-            for (ProductUnit u : units) {
-                if (!Boolean.FALSE.equals(u.getIsActive())
-                        && (u.getUnitName().equalsIgnoreCase(reqUnitName)
-                        || reqUnitName.toLowerCase().contains(u.getUnitName().toLowerCase()))) {
-                    return new SellingOptionInfo(u.getUnitName(), u.getConversionFactor(), u.getSellingPrice());
+        if (units != null && !units.isEmpty()) {
+            if (sellingUnitId != null) {
+                for (ProductUnit u : units) {
+                    if (!Boolean.FALSE.equals(u.getIsActive()) && sellingUnitId.equals(u.getId())) {
+                        return new SellingOptionInfo(u.getUnitName(), u.getConversionFactor(), u.getSellingPrice());
+                    }
+                }
+            }
+            if (reqUnitName != null && !reqUnitName.isBlank()) {
+                for (ProductUnit u : units) {
+                    if (!Boolean.FALSE.equals(u.getIsActive())
+                            && (u.getUnitName().equalsIgnoreCase(reqUnitName)
+                            || reqUnitName.toLowerCase().contains(u.getUnitName().toLowerCase()))) {
+                        return new SellingOptionInfo(u.getUnitName(), u.getConversionFactor(), u.getSellingPrice());
+                    }
                 }
             }
         }
@@ -481,11 +490,23 @@ public class SaleController {
 
         String unitName = (reqUnitName != null && !reqUnitName.isBlank()) ? reqUnitName : ("1 " + baseUnit);
 
+        // Single base-unit sale always uses authoritative product unit price
+        if (Math.abs(conversionFactor - 1.0) < 0.0001) {
+            return new SellingOptionInfo(unitName, 1.0, basePrice);
+        }
+
+        boolean canOverridePackPrice = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_SUPER_ADMIN".equals(a.getAuthority())
+                        || "PERM_MANAGE_PRICING".equals(a.getAuthority()));
+
         BigDecimal sellingPrice = null;
-        if (priceObj instanceof Number n) {
-            sellingPrice = BigDecimal.valueOf(n.doubleValue());
-        } else if (priceObj instanceof String s && !s.isBlank()) {
-            try { sellingPrice = new BigDecimal(s.trim()); } catch (Exception ignored) {}
+        if (canOverridePackPrice) {
+            if (priceObj instanceof Number n) {
+                sellingPrice = BigDecimal.valueOf(n.doubleValue());
+            } else if (priceObj instanceof String s && !s.isBlank()) {
+                try { sellingPrice = new BigDecimal(s.trim()); } catch (Exception ignored) {}
+            }
         }
 
         if (sellingPrice == null || sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
