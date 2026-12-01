@@ -243,9 +243,9 @@ function renderStockView() {
         <td>
           <div class="d-flex align-items-center gap-2">
             ${escImageUrl ? `
-              <img src="${escImageUrl}" alt="${escName}" class="rounded border" style="width: 38px; height: 38px; object-fit: contain; background: #fff; flex-shrink: 0;" onerror="this.style.display='none'">
+              <img src="${escImageUrl}" alt="${escName}" onclick="previewProductPhoto(${product.id})" title="Click to preview photo" class="rounded-3 border shadow-sm" style="width: 46px; height: 46px; object-fit: contain; background: #fff; flex-shrink: 0; cursor: pointer; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.08)'" onmouseout="this.style.transform='scale(1)'" onerror="this.style.display='none'">
             ` : `
-              <div class="rounded border d-flex align-items-center justify-content-center text-muted bg-light" style="width: 38px; height: 38px; flex-shrink: 0;"><i class="bi bi-box-seam"></i></div>
+              <div class="rounded-3 border d-flex align-items-center justify-content-center text-muted bg-light" style="width: 46px; height: 46px; flex-shrink: 0;"><i class="bi bi-box-seam"></i></div>
             `}
             <div>
               <div class="fw-bold text-navy">${escName}</div>
@@ -827,3 +827,51 @@ async function confirmDelete(id, name) {
     }
   }
 }
+
+window.previewProductPhoto = function(productId) {
+  const product = allProducts.find((p) => String(p.id) === String(productId));
+  if (!product || !product.imageUrl) return;
+  const escName = typeof escapeHtml === 'function' ? escapeHtml(product.name) : product.name;
+  const escCat = typeof escapeHtml === 'function' ? escapeHtml(product.category || 'General') : (product.category || 'General');
+  const escBrand = product.brand ? (typeof escapeHtml === 'function' ? escapeHtml(product.brand) : product.brand) : '';
+  const escImg = typeof escapeAttr === 'function' ? escapeAttr(product.imageUrl) : product.imageUrl;
+  const qty = Number(product.remainingQuantity) || 0;
+  const stockValue = (Number(product.unitPrice) || 0) * qty;
+
+  Swal.fire({
+    title: escName,
+    html: `
+      <div style="background:radial-gradient(circle,#1e293b 0%,#0f172a 100%);padding:1rem;border-radius:14px;margin-bottom:0.85rem;">
+        <img src="${escImg}" alt="${escName}" style="max-height:340px;max-width:100%;object-fit:contain;border-radius:8px;">
+      </div>
+      <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
+        <span class="badge bg-light text-dark border">${escCat}</span>
+        ${escBrand ? `<span class="badge bg-primary-subtle text-primary border">${escBrand}</span>` : ''}
+        <span class="badge bg-secondary-subtle text-secondary border">${product.sellingMethod === 'MULTIPLE_OPTIONS' ? 'Method B: Multi-Pack' : 'Method A: Standard'}</span>
+      </div>
+      <div class="row g-2 text-start bg-light p-2.5 rounded-3 border small">
+        <div class="col-4">
+          <div class="text-muted">Unit Price</div>
+          <div class="fw-bold text-success">${formatCurrency(product.unitPrice, true)}</div>
+        </div>
+        <div class="col-4">
+          <div class="text-muted">In Stock</div>
+          <div class="fw-bold text-navy">${qty} ${typeof escapeHtml === 'function' ? escapeHtml(product.baseUnit || 'units') : (product.baseUnit || 'units')}</div>
+        </div>
+        <div class="col-4">
+          <div class="text-muted">Stock Value</div>
+          <div class="fw-bold text-dark">${formatCurrency(stockValue, true)}</div>
+        </div>
+      </div>
+    `,
+    width: 540,
+    showCancelButton: qty > 0,
+    confirmButtonText: qty > 0 ? '<i class="bi bi-cart-check me-1"></i> Record Sale' : 'Close',
+    cancelButtonText: 'Close',
+    confirmButtonColor: '#10B981'
+  }).then((res) => {
+    if (res.isConfirmed && qty > 0) {
+      window.location.href = `record-sale.html?productId=${encodeURIComponent(product.id)}`;
+    }
+  });
+};

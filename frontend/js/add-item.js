@@ -49,6 +49,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (previewQty) previewQty.textContent = qty > 0 ? `${qty} units` : '0 units';
     if (previewThreshold) previewThreshold.textContent = `${threshold} units`;
     if (previewTotal) previewTotal.textContent = total > 0 ? formatCurrency(total, true) : 'KSh 0.00';
+
+    // Sync live studio shelf overlay
+    const shelfName = document.getElementById('shelf-overlay-name');
+    const shelfMeta = document.getElementById('shelf-overlay-meta');
+    const shelfPrice = document.getElementById('shelf-overlay-price');
+    const thumbTitle = document.getElementById('review-thumb-title');
+    if (shelfName) shelfName.textContent = name !== '—' ? name : 'New Product';
+    if (shelfMeta) shelfMeta.textContent = [cat, brand, pack].filter(Boolean).join(' • ') || 'General';
+    if (shelfPrice) shelfPrice.textContent = price > 0 ? formatCurrency(price, true) : 'KSh 0.00';
+    if (thumbTitle) thumbTitle.textContent = name !== '—' ? name : 'Product Photo Ready';
   }
 
   window.updateLivePreview = updateLivePreview;
@@ -102,6 +112,48 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial calculation render
   updateLivePreview();
+
+  // Sync studio preview overlay, zoom button, and review thumbnail on AI/upload image events
+  window.addEventListener('ai:image-updated', (ev) => {
+    const detail = ev.detail || {};
+    const hasImg = Boolean(detail.hasImage && detail.src);
+    document.getElementById('btn-zoom-product-img')?.classList.toggle('d-none', !hasImg);
+    document.getElementById('product-shelf-overlay')?.classList.toggle('d-none', !hasImg);
+    const thumbBox = document.getElementById('review-thumb-box');
+    const thumbImg = document.getElementById('review-thumb-img');
+    const imgStatus = document.getElementById('preview-image-status');
+    if (thumbBox && thumbImg) {
+      thumbBox.classList.toggle('d-none', !hasImg);
+      thumbBox.classList.toggle('d-flex', hasImg);
+      thumbImg.src = hasImg ? detail.src : '';
+    }
+    if (imgStatus) {
+      imgStatus.textContent = hasImg ? (detail.source || 'Ready') : 'Image: None';
+    }
+  });
+
+  // Drag-and-drop image upload onto preview studio box
+  const previewBox = document.getElementById('image-preview-box');
+  if (previewBox) {
+    previewBox.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      previewBox.classList.add('drag-over');
+    });
+    previewBox.addEventListener('dragleave', () => previewBox.classList.remove('drag-over'));
+    previewBox.addEventListener('drop', (e) => {
+      e.preventDefault();
+      previewBox.classList.remove('drag-over');
+      const file = e.dataTransfer?.files?.[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      if (file.size > 8 * 1024 * 1024) {
+        Swal.fire('File Too Large', 'Please drop an image under 8MB.', 'warning');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => window.AIProduct?.setUploadedImage(ev.target.result, file.name);
+      reader.readAsDataURL(file);
+    });
+  }
 
   // ============================================================
   // FORM SUBMISSION (USER REVIEW & FINAL CONFIRMATION)
@@ -365,3 +417,34 @@ async function manualGenerateAiIllustration() {
     }
   }
 }
+
+window.openProductLightboxPreview = function() {
+  const imgEl = document.getElementById('product-image-preview');
+  const src = imgEl?.src;
+  if (!src || imgEl.style.display === 'none') return;
+  const name = document.getElementById('item-name')?.value.trim() || 'Product Preview';
+  const cat = document.getElementById('item-category')?.value || 'General';
+  const brand = document.getElementById('item-brand')?.value.trim();
+  const pack = document.getElementById('item-packaging')?.value.trim();
+  const price = parseFloat(document.getElementById('unit-price')?.value) || 0;
+  const qty = parseInt(document.getElementById('initial-quantity')?.value, 10) || 0;
+
+  Swal.fire({
+    title: escapeHtml(name),
+    html: `
+      <div style="background:radial-gradient(circle,#1e293b 0%,#0f172a 100%);padding:1rem;border-radius:14px;margin-bottom:0.85rem;">
+        <img src="${escapeAttr(src)}" alt="${escapeAttr(name)}" style="max-height:360px;max-width:100%;object-fit:contain;border-radius:8px;">
+      </div>
+      <div class="d-flex justify-content-center gap-2 flex-wrap">
+        <span class="badge bg-light text-dark border">${escapeHtml(cat)}</span>
+        ${brand ? `<span class="badge bg-primary-subtle text-primary border">${escapeHtml(brand)}</span>` : ''}
+        ${pack ? `<span class="badge bg-secondary-subtle text-secondary border">${escapeHtml(pack)}</span>` : ''}
+        <span class="badge bg-success-subtle text-success border fw-bold">${price > 0 ? formatCurrency(price, true) : 'Price TBD'}</span>
+        ${qty > 0 ? `<span class="badge bg-info-subtle text-info border">${qty} units</span>` : ''}
+      </div>
+    `,
+    width: 560,
+    confirmButtonText: 'Close Preview',
+    confirmButtonColor: '#10B981'
+  });
+};

@@ -100,36 +100,112 @@
     .ai-duplicate-alert .dup-title { color: #EF4444; font-weight: 700; font-size: 0.82rem; }
     .ai-duplicate-item { color: #fca5a5; font-size: 0.82rem; margin-top: 0.25rem; }
 
-    /* Image Preview Box */
-    .image-preview-box {
-      border-radius: 12px;
+    /* Studio-Grade Product Image Preview Box */
+    .image-preview-box.product-studio-frame {
+      border-radius: 16px;
       overflow: hidden;
-      border: 2px dashed #334155;
-      background: #0f172a;
+      border: 2px dashed rgba(148, 163, 184, 0.35);
+      background: radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.14) 0%, #0f172a 68%, #090f1d 100%);
       text-align: center;
-      min-height: 180px;
+      min-height: 270px;
       position: relative;
-      margin-bottom: 0.75rem;
+      margin-bottom: 0.9rem;
       display: flex;
       align-items: center;
       justify-content: center;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
     }
-    .image-preview-box.has-image { border-style: solid; border-color: #10B981; }
-
-    .image-preview-box img {
+    .image-preview-box.product-studio-frame.has-image {
+      border-style: solid;
+      border-color: rgba(16, 185, 129, 0.7);
+      box-shadow: 0 12px 30px -10px rgba(16, 185, 129, 0.35);
+    }
+    .image-preview-box.product-studio-frame.drag-over {
+      border-style: dashed;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+    }
+    .image-preview-box.product-studio-frame img {
       width: 100%;
-      max-height: 220px;
+      max-height: 290px;
       object-fit: contain;
       display: block;
-      background: #0b1120;
+      padding: 0.75rem 0.75rem 3.4rem;
+      transition: transform 0.35s ease;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.45));
+    }
+    .image-preview-box.product-studio-frame.has-image:hover img {
+      transform: scale(1.03);
+    }
+    .product-zoom-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 4;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      padding: 0.32rem 0.7rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .product-zoom-btn:hover {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+    .product-shelf-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      padding: 0.65rem 0.9rem;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(10, 16, 30, 0.88) 45%, rgba(10, 16, 30, 0.96) 100%);
+      backdrop-filter: blur(6px);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.75rem;
+      text-align: left;
+    }
+    .shelf-overlay-title {
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.88rem;
+      line-height: 1.2;
+    }
+    .shelf-overlay-meta {
+      color: #94a3b8;
+      font-size: 0.72rem;
+      margin-top: 2px;
+    }
+    .shelf-overlay-price {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #34d399;
+      font-weight: 800;
+      font-size: 0.82rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      white-space: nowrap;
     }
     .image-source-badge {
       position: absolute;
-      bottom: 8px; left: 8px;
+      top: 10px; left: 10px;
+      z-index: 4;
       font-size: 0.7rem;
       font-weight: 600;
       padding: 3px 10px;
       border-radius: 20px;
+      backdrop-filter: blur(6px);
     }
     .badge-ai-generated { background: rgba(129,140,248,0.25); color: #818cf8; border: 1px solid #818cf8; }
     .badge-uploaded { background: rgba(16,185,129,0.25); color: #10B981; border: 1px solid #10B981; }
@@ -644,13 +720,26 @@
               </div>
 
               <div class="app-card-body">
-                <div class="image-preview-box" id="image-preview-box">
+                <div class="image-preview-box product-studio-frame" id="image-preview-box">
                   <div class="image-placeholder-state" id="img-placeholder">
-                    <i class="bi bi-image"></i>
-                    <span>Type a product name above to automatically retrieve genuine photo</span>
+                    <div class="rounded-circle bg-emerald-subtle text-emerald d-inline-flex align-items-center justify-content-center mb-2" style="width:54px;height:54px;background:rgba(16,185,129,0.14);">
+                      <i class="bi bi-camera2 fs-4 text-emerald" style="margin:0;"></i>
+                    </div>
+                    <span class="fw-semibold text-white-50">Type a product name or drag &amp; drop a photo here</span>
+                    <small class="text-muted mt-1" style="font-size:0.73rem;">Auto-fetches genuine packaging photos or AI studio illustrations</small>
                   </div>
-                  <img id="product-image-preview" src="" alt="Product preview" style="display:none;">
+                  <img id="product-image-preview" src="" alt="Product preview" style="display:none; cursor:pointer;" onclick="openProductLightboxPreview()">
                   <span class="image-source-badge" id="image-source-badge" style="display:none;"></span>
+                  <button type="button" class="product-zoom-btn d-none" id="btn-zoom-product-img" onclick="openProductLightboxPreview()" title="Full-size preview">
+                    <i class="bi bi-arrows-fullscreen"></i> Zoom
+                  </button>
+                  <div class="product-shelf-overlay d-none" id="product-shelf-overlay">
+                    <div class="text-truncate">
+                      <div class="shelf-overlay-title text-truncate" id="shelf-overlay-name">New Product</div>
+                      <div class="shelf-overlay-meta text-truncate" id="shelf-overlay-meta">General</div>
+                    </div>
+                    <span class="shelf-overlay-price" id="shelf-overlay-price">KSh 0.00</span>
+                  </div>
                 </div>
 
                 <!-- Action Controls -->
@@ -744,6 +833,14 @@
 
               <div class="small text-white-50 mb-3">
                 Review all details before saving. AI suggestions are only permanently saved upon confirmation.
+              </div>
+
+              <div id="review-thumb-box" class="mb-3 p-2 rounded-3 d-none align-items-center gap-3" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12);">
+                <img id="review-thumb-img" src="" alt="Product thumbnail" class="rounded-2 bg-white" style="width:54px;height:54px;object-fit:contain;cursor:pointer;flex-shrink:0;" onclick="openProductLightboxPreview()">
+                <div class="min-w-0">
+                  <div class="small fw-bold text-white text-truncate" id="review-thumb-title">Product Photo Ready</div>
+                  <div class="text-emerald" style="font-size:0.72rem;"><i class="bi bi-check-circle-fill me-1"></i>Click to inspect full preview</div>
+                </div>
               </div>
 
               <div class="calc-preview-box">
