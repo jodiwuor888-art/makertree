@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -13,6 +14,9 @@ import java.util.*;
 @Service
 @Transactional
 public class DebtService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final String REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final DebtorRepository debtorRepository;
     private final DebtRepository debtRepository;
@@ -69,15 +73,13 @@ public class DebtService {
 
         Debtor saved = debtorRepository.save(debtor);
 
-        try {
-            auditLogRepository.save(new DebtAuditLog(
-                    null,
-                    saved,
-                    "DEBTOR_REGISTERED",
-                    "Registered new debtor: " + saved.getFullName() + " (" + saved.getPhone() + ")",
-                    creator
-            ));
-        } catch (Exception ignored) {}
+        auditLogRepository.save(new DebtAuditLog(
+                null,
+                saved,
+                "DEBTOR_REGISTERED",
+                "Registered new debtor: " + saved.getFullName() + " (" + saved.getPhone() + ")",
+                creator
+        ));
 
         return saved;
     }
@@ -95,15 +97,13 @@ public class DebtService {
 
         Debtor updated = debtorRepository.save(debtor);
 
-        try {
-            auditLogRepository.save(new DebtAuditLog(
-                    null,
-                    updated,
-                    "DEBTOR_UPDATED",
-                    "Updated details for debtor: " + updated.getFullName(),
-                    modifier
-            ));
-        } catch (Exception ignored) {}
+        auditLogRepository.save(new DebtAuditLog(
+                null,
+                updated,
+                "DEBTOR_UPDATED",
+                "Updated details for debtor: " + updated.getFullName(),
+                modifier
+        ));
 
         return updated;
     }
@@ -681,24 +681,66 @@ public class DebtService {
     }
 
     // =========================================================================
+    // 5B. TRANSACTIONAL MAPPER WRAPPERS (Clean Controller Boundaries)
+    // =========================================================================
+
+    public Map<String, Object> registerDebtorAndMap(String fullName, String phone, String email, String idNumber, String address, String notes, User creator) {
+        return mapDebtor(registerDebtor(fullName, phone, email, idNumber, address, notes, creator));
+    }
+
+    public Map<String, Object> updateDebtorAndMap(Long id, String fullName, String phone, String email, String idNumber, String address, String notes, User modifier) {
+        return mapDebtor(updateDebtor(id, fullName, phone, email, idNumber, address, notes, modifier));
+    }
+
+    public Map<String, Object> recordNewDebtAndMap(Long debtorId, String newDebtorName, String newDebtorPhone, String debtType,
+                                                     String reason, BigDecimal originalAmount, LocalDate debtDate, LocalDate dueDate,
+                                                     BigDecimal initialPayment, String paymentMethod, String paymentRef, String notes,
+                                                     Long productId, User creator) {
+        return mapDebt(recordNewDebt(debtorId, newDebtorName, newDebtorPhone, debtType, reason, originalAmount,
+                debtDate, dueDate, initialPayment, paymentMethod, paymentRef, notes, productId, creator));
+    }
+
+    public Map<String, Object> recordPaymentAndMap(Long debtId, BigDecimal amount, String paymentMethod,
+                                                   String paymentReference, LocalDate paymentDate, String notes, User receiver) {
+        return mapPayment(recordPayment(debtId, amount, paymentMethod, paymentReference, paymentDate, notes, receiver));
+    }
+
+    public Map<String, Object> recordCustomerSettlementAndMap(Long debtorId, BigDecimal amount, String paymentMethod,
+                                                              String externalReference, LocalDate paymentDate, String notes,
+                                                              String idempotencyKey, User receiver) {
+        return mapSettlementReceipt(recordCustomerPaymentAllocation(
+                debtorId, amount, paymentMethod, externalReference, paymentDate, notes, idempotencyKey, receiver
+        ));
+    }
+
+    public Map<String, Object> reverseSettlementAndMap(Long receiptId, String reason, User admin) {
+        return mapSettlementReceipt(reverseSettlementReceipt(receiptId, reason, admin));
+    }
+
+    // =========================================================================
     // 6. HELPER MAPPERS & GENERATORS
     // =========================================================================
 
+    private String randomRefSuffix(int length) {
+        StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            sb.append(REF_CHARS.charAt(SECURE_RANDOM.nextInt(REF_CHARS.length())));
+        }
+        return sb.toString();
+    }
+
     private String generateDebtReference() {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        String rand = String.format("%04d", (int)(Math.random() * 10000));
-        return "DBT-" + dateStr + "-" + rand;
+        return "DBT-" + dateStr + "-" + randomRefSuffix(6);
     }
 
     private String generatePaymentReceiptNo() {
         String dateStr = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        String rand = String.format("%04d", (int)(Math.random() * 10000));
-        return "DPR-" + dateStr + "-" + rand;
+        return "DPR-" + dateStr + "-" + randomRefSuffix(6);
     }
 
     private String generateCustomerReference() {
-        String rand = String.format("%05d", (int)(Math.random() * 100000));
-        return "CUST-" + rand;
+        return "CUST-" + randomRefSuffix(6);
     }
 
     private String resolveCustomerReference(Debtor d) {

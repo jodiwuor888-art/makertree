@@ -106,7 +106,6 @@ public class DebtController {
     }
 
     @PostMapping("/debtors")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> createDebtor(@RequestBody Map<String, Object> body, Authentication auth) {
         User creator = resolveUser(auth);
         String fullName = getString(body, "fullName");
@@ -117,8 +116,7 @@ public class DebtController {
         String notes = getString(body, "notes");
 
         try {
-            Debtor debtor = debtService.registerDebtor(fullName, phone, email, idNumber, address, notes, creator);
-            return ResponseEntity.ok(debtService.mapDebtor(debtor));
+            return ResponseEntity.ok(debtService.registerDebtorAndMap(fullName, phone, email, idNumber, address, notes, creator));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -127,7 +125,6 @@ public class DebtController {
     }
 
     @PutMapping("/debtors/{id}")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> updateDebtor(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
         Optional<Debtor> existingOpt = debtorRepository.findById(id);
         if (existingOpt.isEmpty()) return ResponseEntity.notFound().build();
@@ -137,7 +134,7 @@ public class DebtController {
         }
         User modifier = resolveUser(auth);
         try {
-            Debtor debtor = debtService.updateDebtor(
+            return ResponseEntity.ok(debtService.updateDebtorAndMap(
                     id,
                     getString(body, "fullName"),
                     getString(body, "phone"),
@@ -146,8 +143,7 @@ public class DebtController {
                     getString(body, "address"),
                     getString(body, "notes"),
                     modifier
-            );
-            return ResponseEntity.ok(debtService.mapDebtor(debtor));
+            ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -237,7 +233,6 @@ public class DebtController {
     }
 
     @PostMapping
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> recordDebt(@RequestBody Map<String, Object> body, Authentication auth) {
         User creator = resolveUser(auth);
 
@@ -258,7 +253,7 @@ public class DebtController {
             String notes = getString(body, "notes");
             Long productId = getLong(body, "productId");
 
-            Debt debt = debtService.recordNewDebt(
+            return ResponseEntity.ok(debtService.recordNewDebtAndMap(
                     debtorId,
                     newDebtorName,
                     newDebtorPhone,
@@ -273,9 +268,7 @@ public class DebtController {
                     notes,
                     productId,
                     creator
-            );
-
-            return ResponseEntity.ok(debtService.mapDebt(debt));
+            ));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -288,7 +281,6 @@ public class DebtController {
     // =========================================================================
 
     @PostMapping("/payments")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> recordPayment(@RequestBody Map<String, Object> body, Authentication auth) {
         User receiver = resolveUser(auth);
 
@@ -304,7 +296,7 @@ public class DebtController {
             LocalDate paymentDate = parseDate(getString(body, "paymentDate"));
             String notes = getString(body, "notes");
 
-            DebtPayment payment = debtService.recordPayment(
+            return ResponseEntity.ok(debtService.recordPaymentAndMap(
                     debtId,
                     amount,
                     paymentMethod,
@@ -312,9 +304,7 @@ public class DebtController {
                     paymentDate,
                     notes,
                     receiver
-            );
-
-            return ResponseEntity.ok(debtService.mapPayment(payment));
+            ));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -381,7 +371,6 @@ public class DebtController {
     }
 
     @PostMapping("/customer-payments")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> recordCustomerSettlement(@RequestBody Map<String, Object> body, Authentication auth) {
         Long debtorId = getLong(body, "debtorId");
         if (debtorId == null) {
@@ -404,10 +393,9 @@ public class DebtController {
             String notes = getString(body, "notes");
             String idempotencyKey = getString(body, "idempotencyKey");
 
-            DebtSettlementReceipt receipt = debtService.recordCustomerPaymentAllocation(
+            return ResponseEntity.ok(debtService.recordCustomerSettlementAndMap(
                     debtorId, amount, paymentMethod, externalRef, paymentDate, notes, idempotencyKey, receiver
-            );
-            return ResponseEntity.ok(debtService.mapSettlementReceipt(receipt));
+            ));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -450,7 +438,6 @@ public class DebtController {
 
     @PostMapping("/settlements/{id}/reverse")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> reverseSettlement(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
         Optional<DebtSettlementReceipt> opt = settlementReceiptRepository.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
@@ -463,8 +450,7 @@ public class DebtController {
         User admin = resolveUser(auth);
         try {
             String reason = getString(body, "reason");
-            DebtSettlementReceipt reversed = debtService.reverseSettlementReceipt(id, reason, admin);
-            return ResponseEntity.ok(debtService.mapSettlementReceipt(reversed));
+            return ResponseEntity.ok(debtService.reverseSettlementAndMap(id, reason, admin));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
