@@ -1,7 +1,9 @@
 package ke.smartshop.repository;
 
+import jakarta.persistence.LockModeType;
 import ke.smartshop.entity.Debt;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
@@ -12,6 +14,13 @@ public interface DebtRepository extends JpaRepository<Debt, Long> {
 
     @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE d.debtor.id = :debtorId ORDER BY d.createdAt DESC")
     List<Debt> findByDebtorIdOrderByCreatedAtDesc(@Param("debtorId") Long debtorId);
+
+    @Query("SELECT d FROM Debt d WHERE d.debtor.id = :debtorId AND d.remainingBalance > 0 ORDER BY d.debtDate ASC, d.createdAt ASC, d.id ASC")
+    List<Debt> findUnpaidByDebtorIdOldestFirst(@Param("debtorId") Long debtorId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Debt d WHERE d.debtor.id = :debtorId AND d.remainingBalance > 0 ORDER BY d.debtDate ASC, d.createdAt ASC, d.id ASC")
+    List<Debt> findUnpaidByDebtorIdOldestFirstForUpdate(@Param("debtorId") Long debtorId);
 
     @Query("SELECT d FROM Debt d LEFT JOIN FETCH d.debtor LEFT JOIN FETCH d.product LEFT JOIN FETCH d.createdBy WHERE UPPER(d.status) = UPPER(:status) ORDER BY d.createdAt DESC")
     List<Debt> findByStatusOrderByCreatedAtDesc(@Param("status") String status);

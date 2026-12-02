@@ -1888,6 +1888,69 @@ class ApiService {
     const debts = this._getLocal('smart_duka_debts_v2') || [];
     const debt = debts.find(d => String(d.id) === String(data.debtId));
     const prevBalance = debt ? (Number(debt.remainingBalance) || 0) : 0;
+
+    return this._recordLocalDebtPayment(data, debt, prevBalance, payments);
+  }
+
+  async previewDebtAllocation(debtorId, amount) {
+    if (!this.isBackendOnline) throw new Error('Backend connection required for allocation preview.');
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/debtors/${encodeURIComponent(debtorId)}/allocation-preview?amount=${encodeURIComponent(amount)}`, {
+      headers: this._authHeaders()
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'Could not calculate allocation preview');
+    return out;
+  }
+
+  async recordCustomerSettlement(data) {
+    if (!this.isBackendOnline) throw new Error('Backend connection required for automatic customer debt settlement.');
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/customer-payments`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify(data)
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'Failed to process customer debt settlement');
+    return out;
+  }
+
+  async getDebtSettlementReports(filters = {}) {
+    if (!this.isBackendOnline) return { settlements: [], totalPaymentsReceived: 0, totalAppliedToDebts: 0, totalOverpaymentsTransferred: 0, totalCustomerBalancesHeld: 0 };
+    const qs = new URLSearchParams();
+    if (filters.debtorId) qs.append('debtorId', filters.debtorId);
+    if (filters.startDate) qs.append('startDate', filters.startDate);
+    if (filters.endDate) qs.append('endDate', filters.endDate);
+    if (filters.paymentMethod && filters.paymentMethod !== 'ALL') qs.append('paymentMethod', filters.paymentMethod);
+    if (filters.status && filters.status !== 'ALL') qs.append('status', filters.status);
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/settlements${qs.toString() ? '?' + qs.toString() : ''}`, {
+      headers: this._authHeaders()
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'Failed to load settlement reports');
+    return out;
+  }
+
+  async getDebtSettlementReceipt(id) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/settlements/${encodeURIComponent(id)}`, {
+      headers: this._authHeaders()
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'Failed to load settlement receipt');
+    return out;
+  }
+
+  async reverseDebtSettlement(id, reason) {
+    const res = await fetch(`${API_CONFIG.BASE_URL}/debts/settlements/${encodeURIComponent(id)}/reverse`, {
+      method: 'POST',
+      headers: this._authHeaders(),
+      body: JSON.stringify({ reason })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || 'Failed to reverse settlement');
+    return out;
+  }
+
+  _recordLocalDebtPayment(data, debt, prevBalance, payments) {
     const payAmt = Number(data.amount) || 0;
     const newBal = Math.max(0, prevBalance - payAmt);
 

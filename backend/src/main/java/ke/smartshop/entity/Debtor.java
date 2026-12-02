@@ -29,6 +29,9 @@ public class Debtor {
     @Column(name = "id_number", length = 100)
     private String idNumber;
 
+    @Column(name = "customer_reference", length = 50)
+    private String customerReference;
+
     @Column(name = "address")
     private String address;
 
@@ -78,6 +81,9 @@ public class Debtor {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getCustomerReference() { return customerReference; }
+    public void setCustomerReference(String customerReference) { this.customerReference = customerReference; }
 
     public String getIdNumber() { return idNumber; }
     public void setIdNumber(String idNumber) { this.idNumber = idNumber; }

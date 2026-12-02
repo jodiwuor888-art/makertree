@@ -45,4 +45,9 @@ public interface CustomerMoneyRepository extends JpaRepository<CustomerMoney, Lo
 
     @Query("SELECT COALESCE(SUM(cm.remainingBalance), 0) FROM CustomerMoney cm WHERE cm.tenant.id = :tenantId AND cm.status IN ('UNCLAIMED', 'PARTIALLY_COLLECTED')")
     BigDecimal sumTenantMoneyHeld(@Param("tenantId") Long tenantId);
+
+    List<CustomerMoney> findByDebtorIdOrderByRecordedAtDesc(Long debtorId);
+
+    @Query("SELECT COALESCE(SUM(cm.remainingBalance), 0) FROM CustomerMoney cm WHERE cm.debtor.id = :debtorId AND cm.status IN ('UNCLAIMED', 'PARTIALLY_COLLECTED')")
+    BigDecimal sumHeldByDebtorId(@Param("debtorId") Long debtorId);
 }

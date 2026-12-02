@@ -291,13 +291,15 @@ function filterAndRenderDebtors(searchQuery = '') {
     const escId = escapeHtml(d.idNumber || '—');
     const escAddress = escapeHtml(d.address || '—');
     const balance = Number(d.currentBalance || 0);
+    const heldBalance = Number(d.currentCustomerHeldBalance || 0);
+    const escRef = escapeHtml(d.customerReference || ('CUST-' + String(d.id).padStart(4, '0')));
 
     return `
       <tr>
         <td class="text-muted small">${idx + 1}</td>
         <td>
           <div class="fw-bold text-navy">${escName}</div>
-          <div class="text-muted" style="font-size: 11px;">Added: ${formatDate(d.createdAt)}</div>
+          <div class="text-muted" style="font-size: 11px;"><span class="font-monospace">${escRef}</span> • Added: ${formatDate(d.createdAt)}</div>
         </td>
         <td>
           <a href="tel:${escPhone}" class="text-decoration-none text-navy fw-semibold">
@@ -315,10 +317,16 @@ function filterAndRenderDebtors(searchQuery = '') {
         <td class="align-number fw-bold ${balance > 0 ? 'text-danger' : 'text-success'} fs-6">
           ${formatCurrency(balance, true)}
         </td>
+        <td class="align-number fw-bold ${heldBalance > 0 ? 'text-primary' : 'text-muted'}">
+          ${formatCurrency(heldBalance, true)}
+        </td>
         <td class="text-center">
           <div class="action-btn-group">
-            <button class="btn-table-action" onclick="viewDebtorStatement('${d.id}')" title="Account Statement">
+            <button class="btn-table-action" onclick="viewDebtorStatement('${d.id}')" title="Unified Customer Account Statement">
               <i class="bi bi-file-earmark-text"></i> Statement
+            </button>
+            <button class="btn-table-action bg-success-subtle text-success border-success-subtle" onclick="openPaymentModal(null, '${d.id}')" title="Record Customer Payment">
+              <i class="bi bi-cash-coin"></i>
             </button>
             <button class="btn-table-action bg-primary-subtle text-primary border-primary-subtle" onclick="openNewDebtModal('${d.id}')" title="New Debt for this Person">
               <i class="bi bi-plus-lg"></i>
@@ -345,9 +353,19 @@ function populateDebtorDropdowns() {
   const selectPay = document.getElementById('pay-modal-debtor-select');
   if (selectPay) {
     selectPay.innerHTML = `
-      <option value="">-- Choose Debtor --</option>
-      ${allDebtors.map(d => `<option value="${d.id}">${escapeHtml(d.fullName)} (${escapeHtml(d.phone)}) - Bal: ${formatCurrency(d.currentBalance, true)}</option>`).join('')}
+      <option value="">-- Choose Customer --</option>
+      ${allDebtors.map(d => `<option value="${d.id}">${escapeHtml(d.fullName)} (${escapeHtml(d.phone)}) - Debt: ${formatCurrency(d.currentBalance, true)}${Number(d.currentCustomerHeldBalance) > 0 ? ` | Held: ${formatCurrency(d.currentCustomerHeldBalance, true)}` : ''}</option>`).join('')}
     `;
+  }
+
+  const selectRep = document.getElementById('rep-settle-debtor');
+  if (selectRep) {
+    const cur = selectRep.value;
+    selectRep.innerHTML = `
+      <option value="">All Customers</option>
+      ${allDebtors.map(d => `<option value="${d.id}">${escapeHtml(d.fullName)} (${escapeHtml(d.phone)})</option>`).join('')}
+    `;
+    if (cur) selectRep.value = cur;
   }
 }
 
@@ -675,26 +693,191 @@ async function handleCreateDebtorSubmit(e) {
 // 8. RECORD PAYMENT MODAL & SUBMISSION
 // =========================================================================
 
+let currentPaymentMode = 'AUTO';
+let currentSettlementIdempotencyKey = null;
+let allocationPreviewTimer = null;
+
 function openPaymentModal(debtId = null, debtorId = null) {
   const form = document.getElementById('form-record-payment');
   if (form) form.reset();
 
+  currentSettlementIdempotencyKey = 'DSET-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+
   const dateInput = document.getElementById('pay-modal-date');
-  if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+  if (dateInput) dateInput.value = typeof window.getKenyaDateISO === 'function' ? window.getKenyaDateISO() : new Date().toISOString().split('T')[0];
+
+  const modeToUse = debtId ? 'SINGLE' : 'AUTO';
+  const autoRadio = document.getElementById('pay-mode-auto');
+  const singleRadio = document.getElementById('pay-mode-single');
+  if (autoRadio) autoRadio.checked = (modeToUse === 'AUTO');
+  if (singleRadio) singleRadio.checked = (modeToUse === 'SINGLE');
+  togglePaymentMode(modeToUse);
+
+  document.getElementById('pay-allocation-preview-box')?.classList.add('d-none');
+  document.getElementById('pay-customer-summary-bar')?.classList.add('d-none');
 
   const debtorSelect = document.getElementById('pay-modal-debtor-select');
   if (debtorSelect && debtorId) {
     debtorSelect.value = debtorId;
-    populateDebtorDebtsForPayment(debtorId, debtId);
+    onPaymentDebtorChanged(debtorId, debtId);
   } else if (debtId) {
     const debt = allDebts.find(d => String(d.id) === String(debtId));
     if (debt && debtorSelect) {
       debtorSelect.value = debt.debtorId;
-      populateDebtorDebtsForPayment(debt.debtorId, debtId);
+      onPaymentDebtorChanged(debt.debtorId, debtId);
     }
   }
 
   if (paymentModalInstance) paymentModalInstance.show();
+}
+
+window.togglePaymentMode = function(mode) {
+  currentPaymentMode = mode === 'SINGLE' ? 'SINGLE' : 'AUTO';
+  const singleWrap = document.getElementById('pay-single-debt-wrapper');
+  const debtSelect = document.getElementById('pay-modal-debt-select');
+  const infoAlert = document.getElementById('pay-debt-info-alert');
+  const amountInput = document.getElementById('pay-modal-amount');
+
+  if (currentPaymentMode === 'SINGLE') {
+    singleWrap?.classList.remove('d-none');
+    if (debtSelect) debtSelect.required = true;
+    document.getElementById('pay-allocation-preview-box')?.classList.add('d-none');
+  } else {
+    singleWrap?.classList.add('d-none');
+    if (debtSelect) debtSelect.required = false;
+    if (infoAlert) infoAlert.style.display = 'none';
+    if (amountInput) {
+      amountInput.removeAttribute('max');
+      amountInput.placeholder = 'Enter full, partial, or overpayment amount';
+    }
+    scheduleAllocationPreview();
+  }
+};
+
+window.onPaymentDebtorChanged = function(debtorId, preselectedDebtId = null) {
+  const summaryBar = document.getElementById('pay-customer-summary-bar');
+  if (!debtorId) {
+    summaryBar?.classList.add('d-none');
+    document.getElementById('pay-allocation-preview-box')?.classList.add('d-none');
+    populateDebtorDebtsForPayment(null);
+    return;
+  }
+
+  const debtor = allDebtors.find(d => String(d.id) === String(debtorId));
+  if (summaryBar && debtor) {
+    summaryBar.classList.remove('d-none');
+    document.getElementById('pay-cust-total-debt').textContent = formatCurrency(debtor.currentBalance || 0, true);
+    document.getElementById('pay-cust-held-balance').textContent = formatCurrency(debtor.currentCustomerHeldBalance || 0, true);
+  }
+
+  populateDebtorDebtsForPayment(debtorId, preselectedDebtId);
+  scheduleAllocationPreview();
+};
+
+window.scheduleAllocationPreview = function() {
+  if (currentPaymentMode !== 'AUTO') return;
+  clearTimeout(allocationPreviewTimer);
+  allocationPreviewTimer = setTimeout(updateLiveAllocationPreview, 180);
+};
+
+async function updateLiveAllocationPreview() {
+  const box = document.getElementById('pay-allocation-preview-box');
+  const debtorId = document.getElementById('pay-modal-debtor-select')?.value;
+  const amount = Number(document.getElementById('pay-modal-amount')?.value);
+
+  if (!box || !debtorId || !amount || amount <= 0 || currentPaymentMode !== 'AUTO') {
+    box?.classList.add('d-none');
+    return;
+  }
+
+  let preview = null;
+  try {
+    if (window.API && window.API.isBackendOnline) {
+      preview = await window.API.previewDebtAllocation(debtorId, amount);
+    }
+  } catch {
+    preview = null;
+  }
+
+  if (!preview) {
+    // Client-side oldest-first fallback preview
+    const unpaid = allDebts
+      .filter(d => String(d.debtorId) === String(debtorId) && Number(d.remainingBalance) > 0)
+      .sort((a, b) => new Date(a.debtDate || a.createdAt) - new Date(b.debtDate || b.createdAt));
+    const totalDebt = unpaid.reduce((s, d) => s + Number(d.remainingBalance), 0);
+    let rem = amount;
+    let applied = 0;
+    const allocations = unpaid.map(d => {
+      const bal = Number(d.remainingBalance);
+      const alloc = Math.min(rem, bal);
+      rem = Math.max(0, rem - alloc);
+      applied += alloc;
+      const newBal = Math.max(0, bal - alloc);
+      return {
+        debtReference: d.debtReference,
+        debtDate: d.debtDate,
+        currentBalance: bal,
+        allocatedAmount: alloc,
+        newBalance: newBal,
+        settlementAction: alloc === 0 ? 'UNCHANGED' : (newBal === 0 ? 'CLEARED' : 'PARTIAL')
+      };
+    });
+    preview = {
+      paymentAmount: amount,
+      totalOutstandingDebt: totalDebt,
+      amountAppliedToDebt: applied,
+      overpaymentAmount: rem,
+      allocations
+    };
+  }
+
+  box.classList.remove('d-none');
+  document.getElementById('prev-alloc-received').textContent = formatCurrency(preview.paymentAmount, true);
+  document.getElementById('prev-alloc-total-debt').textContent = formatCurrency(preview.totalOutstandingDebt, true);
+  document.getElementById('prev-alloc-applied').textContent = formatCurrency(preview.amountAppliedToDebt, true);
+  document.getElementById('prev-alloc-overpay').textContent = formatCurrency(preview.overpaymentAmount, true);
+
+  const overpayAmt = Number(preview.overpaymentAmount || 0);
+  const banner = document.getElementById('prev-overpayment-banner');
+  if (banner) {
+    banner.classList.toggle('d-none', overpayAmt <= 0);
+    if (overpayAmt > 0) {
+      document.getElementById('prev-overpay-banner-amount').textContent = formatCurrency(overpayAmt, true);
+    }
+  }
+
+  const badge = document.getElementById('pay-preview-status-badge');
+  if (badge) {
+    if (overpayAmt > 0) {
+      badge.className = 'badge bg-primary';
+      badge.textContent = 'Full Clearance + Overpayment Credit';
+    } else if (Number(preview.amountAppliedToDebt) >= Number(preview.totalOutstandingDebt) && Number(preview.totalOutstandingDebt) > 0) {
+      badge.className = 'badge bg-success';
+      badge.textContent = 'Full Debt Clearance';
+    } else {
+      badge.className = 'badge bg-warning text-dark';
+      badge.textContent = 'Partial Settlement';
+    }
+  }
+
+  const tbody = document.getElementById('pay-allocation-rows');
+  if (tbody) {
+    const rows = preview.allocations || [];
+    tbody.innerHTML = rows.length === 0
+      ? '<tr><td colspan="6" class="text-center text-muted py-2">No unpaid debts — entire payment will be credited to Customer Balance.</td></tr>'
+      : rows.map(r => `
+        <tr>
+          <td class="font-monospace fw-semibold">${escapeHtml(r.debtReference)}</td>
+          <td>${formatDate(r.debtDate)}</td>
+          <td class="text-end">${formatCurrency(r.currentBalance, true)}</td>
+          <td class="text-end fw-bold text-success">${formatCurrency(r.allocatedAmount, true)}</td>
+          <td class="text-end fw-bold ${Number(r.newBalance) > 0 ? 'text-danger' : 'text-muted'}">${formatCurrency(r.newBalance, true)}</td>
+          <td class="text-center">
+            <span class="badge ${r.settlementAction === 'CLEARED' ? 'bg-success' : (r.settlementAction === 'PARTIAL' ? 'bg-warning text-dark' : 'bg-light text-muted border')}">${r.settlementAction}</span>
+          </td>
+        </tr>
+      `).join('');
+  }
 }
 
 function populateDebtorDebtsForPayment(debtorId, preselectedDebtId = null) {
@@ -767,14 +950,45 @@ async function handleRecordPaymentSubmit(e) {
   }
 
   try {
-    const debtId = document.getElementById('pay-modal-debt-select')?.value;
-    if (!debtId) {
-      throw new Error('Please select the specific debt you are recording payment for.');
+    const debtorId = document.getElementById('pay-modal-debtor-select')?.value;
+    if (!debtorId) {
+      throw new Error('Please select a customer first.');
     }
 
     const amount = Number(document.getElementById('pay-modal-amount')?.value);
     if (!amount || amount <= 0) {
       throw new Error('Payment amount must be greater than zero.');
+    }
+
+    if (currentPaymentMode === 'AUTO') {
+      const payload = {
+        debtorId: Number(debtorId),
+        amount,
+        paymentMethod: document.getElementById('pay-modal-method')?.value,
+        paymentReference: document.getElementById('pay-modal-ref')?.value.trim() || null,
+        paymentDate: document.getElementById('pay-modal-date')?.value,
+        notes: document.getElementById('pay-modal-notes')?.value.trim() || null,
+        idempotencyKey: currentSettlementIdempotencyKey
+      };
+      const receipt = await window.API.recordCustomerSettlement(payload);
+      if (paymentModalInstance) paymentModalInstance.hide();
+      showToast(
+        Number(receipt.overpaymentAmount) > 0
+          ? `Settled debts & transferred ${formatCurrency(receipt.overpaymentAmount, true)} overpayment to Customer Balance!`
+          : `Payment of ${formatCurrency(receipt.totalPaymentAmount, true)} allocated successfully!`,
+        'success'
+      );
+      renderSettlementReceiptModal(receipt);
+      await loadAllDebtData();
+      if (document.getElementById('tab-settlements')?.classList.contains('active')) {
+        loadSettlementReports();
+      }
+      return;
+    }
+
+    const debtId = document.getElementById('pay-modal-debt-select')?.value;
+    if (!debtId) {
+      throw new Error('Please select the specific debt you are recording payment for.');
     }
 
     const payload = {
@@ -863,8 +1077,16 @@ async function viewDebtorStatement(debtorId) {
               <span>Total Payments Received:</span>
               <strong class="text-success">${formatCurrency(statement.totalPaid, true)}</strong>
             </div>
+            <div class="d-flex justify-content-between py-1 border-bottom small">
+              <span>Total Overpayments Transferred:</span>
+              <strong class="text-primary">${formatCurrency(statement.totalOverpaymentsTransferred || 0, true)}</strong>
+            </div>
+            <div class="d-flex justify-content-between py-1 border-bottom small">
+              <span>Current Customer-Held Balance:</span>
+              <strong class="text-warning-emphasis">${formatCurrency(statement.currentCustomerHeldBalance || 0, true)}</strong>
+            </div>
             <div class="d-flex justify-content-between py-2 mt-1">
-              <span class="fw-bold">Current Net Balance:</span>
+              <span class="fw-bold">Current Net Debt Balance:</span>
               <span class="fs-4 fw-bold ${balance > 0 ? 'text-danger' : 'text-success'} currency-ksh">
                 ${formatCurrency(balance, true)}
               </span>
@@ -1096,3 +1318,216 @@ function formatDebtType(type) {
     default: return 'Other Obligation';
   }
 }
+
+// =========================================================================
+// 13. AUTOMATIC SETTLEMENT RECEIPT, REPORTS & CONTROLLED REVERSAL
+// =========================================================================
+
+let lastLoadedSettlements = [];
+
+function renderSettlementReceiptModal(r) {
+  const container = document.getElementById('receipt-printable-container');
+  if (!container || !r) return;
+
+  const allocs = r.allocations || [];
+  const hasOverpay = Number(r.overpaymentAmount || 0) > 0;
+  const isReversed = Boolean(r.isReversed);
+
+  container.innerHTML = `
+    <div class="p-3 border rounded bg-white">
+      <div class="text-center border-bottom pb-2 mb-3">
+        <div class="fw-bold fs-5 text-navy">SMART SHOP MANAGEMENT</div>
+        <div class="text-muted small">Customer Debt Settlement Receipt</div>
+        <div class="fw-bold font-monospace text-success mt-1">${escapeHtml(r.paymentReference)}</div>
+        ${isReversed ? '<div class="badge bg-danger mt-1">REVERSED</div>' : ''}
+      </div>
+
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Customer:</span>
+          <strong>${escapeHtml(r.debtorName)} (${escapeHtml(r.customerReference || '')})</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Date &amp; Method:</span>
+          <span>${formatDate(r.paymentDate)} • ${escapeHtml(r.paymentMethod)}</span>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Payment Received:</span>
+          <strong class="fs-6 text-navy">${formatCurrency(r.totalPaymentAmount, true)}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Applied to Debts:</span>
+          <strong class="text-success">${formatCurrency(r.amountAppliedToDebt, true)}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Overpayment to Customer Balance:</span>
+          <strong class="${hasOverpay ? 'text-primary' : 'text-muted'}">${formatCurrency(r.overpaymentAmount, true)}</strong>
+        </div>
+        ${r.customerMoneyReference ? `
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Customer Balance Ref:</span>
+            <span class="badge bg-primary-subtle text-primary font-monospace">${escapeHtml(r.customerMoneyReference)}</span>
+          </div>
+        ` : ''}
+        <div class="d-flex justify-content-between py-1">
+          <span class="text-muted">Remaining Total Debt:</span>
+          <strong class="${Number(r.remainingTotalDebt) > 0 ? 'text-danger' : 'text-success'}">${formatCurrency(r.remainingTotalDebt, true)}</strong>
+        </div>
+      </div>
+
+      ${allocs.length > 0 ? `
+        <div class="small fw-bold text-navy mb-1">Debt Allocation Breakdown (Oldest First):</div>
+        <table class="table table-sm table-bordered mb-2" style="font-size:0.78rem;">
+          <thead class="table-light">
+            <tr>
+              <th>Debt Ref</th>
+              <th class="text-end">Allocated</th>
+              <th class="text-end">Bal After</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${allocs.map(a => `
+              <tr>
+                <td class="font-monospace">${escapeHtml(a.debtReference)}</td>
+                <td class="text-end text-success fw-bold">${formatCurrency(a.amount, true)}</td>
+                <td class="text-end">${formatCurrency(a.newBalance, true)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : ''}
+
+      ${isReversed && r.reversalReason ? `<div class="alert alert-danger py-2 px-2 small mb-0"><strong>Reversal Reason:</strong> ${escapeHtml(r.reversalReason)}</div>` : ''}
+      <div class="text-center text-muted small mt-2 pt-2 border-top">Received by: ${escapeHtml(r.receivedBy || 'Staff')}</div>
+    </div>
+  `;
+
+  if (receiptModalInstance) receiptModalInstance.show();
+}
+
+window.loadSettlementReports = async function() {
+  const tbody = document.getElementById('settlements-report-tbody');
+  if (!tbody || !window.API) return;
+  try {
+    const filters = {
+      debtorId: document.getElementById('rep-settle-debtor')?.value || '',
+      startDate: document.getElementById('rep-settle-start')?.value || '',
+      endDate: document.getElementById('rep-settle-end')?.value || '',
+      paymentMethod: document.getElementById('rep-settle-method')?.value || 'ALL',
+      status: document.getElementById('rep-settle-status')?.value || 'ALL'
+    };
+    const rep = await window.API.getDebtSettlementReports(filters);
+    const list = rep.settlements || [];
+    lastLoadedSettlements = list;
+
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = formatCurrency(val || 0, true); };
+    setVal('rep-settle-received', rep.totalPaymentsReceived);
+    setVal('rep-settle-applied', rep.totalAppliedToDebts);
+    setVal('rep-settle-overpay', rep.totalOverpaymentsTransferred);
+    setVal('rep-settle-held', rep.totalCustomerBalancesHeld);
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-muted">No settlement receipts match your filters.</td></tr>';
+      return;
+    }
+
+    const isAdmin = window.API.isAdmin ? window.API.isAdmin() : false;
+    tbody.innerHTML = list.map(r => {
+      const overpay = Number(r.overpaymentAmount || 0);
+      const remDebt = Number(r.remainingTotalDebt || 0);
+      let badge = '<span class="badge bg-warning text-dark">PARTIAL</span>';
+      if (r.isReversed) badge = '<span class="badge bg-danger">REVERSED</span>';
+      else if (overpay > 0) badge = '<span class="badge bg-primary">CLEARED + CREDIT</span>';
+      else if (remDebt <= 0) badge = '<span class="badge bg-success">CLEARED</span>';
+
+      return `
+        <tr>
+          <td>${formatDate(r.paymentDate)}</td>
+          <td class="font-monospace fw-semibold text-navy">${escapeHtml(r.paymentReference)}</td>
+          <td>
+            <div class="fw-semibold">${escapeHtml(r.debtorName)}</div>
+            <div class="text-muted" style="font-size:11px;">${escapeHtml(r.customerReference || '')}</div>
+          </td>
+          <td class="align-number fw-bold">${formatCurrency(r.totalPaymentAmount, true)}</td>
+          <td class="align-number text-success fw-semibold">${formatCurrency(r.amountAppliedToDebt, true)}</td>
+          <td class="align-number ${overpay > 0 ? 'text-primary fw-bold' : 'text-muted'}">
+            ${formatCurrency(overpay, true)}
+            ${r.customerMoneyReference ? `<div class="font-monospace" style="font-size:10px;">${escapeHtml(r.customerMoneyReference)}</div>` : ''}
+          </td>
+          <td class="align-number ${remDebt > 0 ? 'text-danger fw-semibold' : 'text-muted'}">${formatCurrency(remDebt, true)}</td>
+          <td><span class="badge bg-light text-dark border">${escapeHtml(r.paymentMethod)}</span></td>
+          <td>${badge}</td>
+          <td class="text-center">
+            <div class="action-btn-group">
+              <button class="btn-table-action" onclick="viewSettlementReceipt(${r.id})" title="View Receipt"><i class="bi bi-receipt"></i></button>
+              ${isAdmin && !r.isReversed ? `<button class="btn-table-action text-danger" onclick="reverseSettlementPrompt(${r.id})" title="Reverse Settlement"><i class="bi bi-arrow-counterclockwise"></i></button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center py-4 text-danger">${escapeHtml(err.message)}</td></tr>`;
+  }
+};
+
+window.viewSettlementReceipt = async function(id) {
+  try {
+    const r = await window.API.getDebtSettlementReceipt(id);
+    renderSettlementReceiptModal(r);
+  } catch (err) {
+    Swal.fire('Error', err.message || 'Could not load receipt.', 'error');
+  }
+};
+
+window.reverseSettlementPrompt = async function(id) {
+  const { value: reason, isConfirmed } = await Swal.fire({
+    title: 'Reverse Debt Settlement?',
+    input: 'text',
+    inputLabel: 'Mandatory reversal reason (restores debt balances and cancels uncollected overpayment credit)',
+    inputPlaceholder: 'e.g. Wrong customer selected / M-Pesa reversed',
+    showCancelButton: true,
+    confirmButtonColor: '#EF4444',
+    confirmButtonText: 'Reverse Settlement',
+    inputValidator: (v) => (!v || !v.trim()) ? 'Reversal reason is required!' : null
+  });
+  if (!isConfirmed) return;
+
+  try {
+    await window.API.reverseDebtSettlement(id, reason.trim());
+    showToast('Settlement reversed and balances restored.', 'success');
+    await loadAllDebtData();
+    await loadSettlementReports();
+  } catch (err) {
+    Swal.fire('Reversal Blocked', err.message || 'Could not reverse settlement.', 'error');
+  }
+};
+
+window.exportSettlementsToCSV = function() {
+  if (!lastLoadedSettlements || lastLoadedSettlements.length === 0) {
+    showToast('No settlements to export.', 'info');
+    return;
+  }
+  const headers = ['Date', 'Payment Reference', 'Customer', 'Customer Ref', 'Received', 'Applied to Debt', 'Overpayment Credit', 'Customer Balance Ref', 'Remaining Debt', 'Method', 'Reversed'];
+  const rows = lastLoadedSettlements.map(r => [
+    r.paymentDate || '',
+    r.paymentReference || '',
+    `"${(r.debtorName || '').replace(/"/g, '""')}"`,
+    r.customerReference || '',
+    r.totalPaymentAmount || 0,
+    r.amountAppliedToDebt || 0,
+    r.overpaymentAmount || 0,
+    r.customerMoneyReference || '',
+    r.remainingTotalDebt || 0,
+    r.paymentMethod || '',
+    r.isReversed ? 'YES' : 'NO'
+  ]);
+  const csv = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `debt_settlements_${typeof window.getKenyaDateISO === 'function' ? window.getKenyaDateISO() : new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};

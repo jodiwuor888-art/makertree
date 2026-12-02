@@ -4,6 +4,7 @@ import ke.smartshop.entity.*;
 import ke.smartshop.repository.*;
 import ke.smartshop.service.DebtService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +21,8 @@ public class DebtController {
     private final DebtRepository debtRepository;
     private final DebtorRepository debtorRepository;
     private final DebtPaymentRepository paymentRepository;
+    private final DebtSettlementReceiptRepository settlementReceiptRepository;
+    private final CustomerMoneyRepository customerMoneyRepository;
     private final UserRepository userRepository;
     private final ke.smartshop.service.TenantResolverService tenantResolver;
 
@@ -27,12 +30,16 @@ public class DebtController {
                           DebtRepository debtRepository,
                           DebtorRepository debtorRepository,
                           DebtPaymentRepository paymentRepository,
+                          DebtSettlementReceiptRepository settlementReceiptRepository,
+                          CustomerMoneyRepository customerMoneyRepository,
                           UserRepository userRepository,
                           ke.smartshop.service.TenantResolverService tenantResolver) {
         this.debtService = debtService;
         this.debtRepository = debtRepository;
         this.debtorRepository = debtorRepository;
         this.paymentRepository = paymentRepository;
+        this.settlementReceiptRepository = settlementReceiptRepository;
+        this.customerMoneyRepository = customerMoneyRepository;
         this.userRepository = userRepository;
         this.tenantResolver = tenantResolver;
     }
@@ -76,9 +83,11 @@ public class DebtController {
             BigDecimal totalOwed = debtRepository.getTotalOwedByDebtor(d.getId());
             BigDecimal totalPaid = debtRepository.getTotalPaidByDebtor(d.getId());
             BigDecimal balance = debtRepository.getRemainingBalanceByDebtor(d.getId());
+            BigDecimal heldBalance = customerMoneyRepository.sumHeldByDebtorId(d.getId());
             map.put("totalOwed", totalOwed);
             map.put("totalPaid", totalPaid);
             map.put("currentBalance", balance);
+            map.put("currentCustomerHeldBalance", heldBalance != null ? heldBalance : BigDecimal.ZERO);
             return map;
         }).collect(Collectors.toList());
 
@@ -348,6 +357,117 @@ public class DebtController {
             return ResponseEntity.status(403).body(Map.of("error", "Access denied: payment belongs to another store"));
         }
         return ResponseEntity.ok(debtService.mapPayment(p));
+    }
+
+    // =========================================================================
+    // AUTOMATIC CUSTOMER DEBT SETTLEMENT & OVERPAYMENT TRANSFER ENDPOINTS
+    // =========================================================================
+
+    @GetMapping("/debtors/{id}/allocation-preview")
+    public ResponseEntity<?> previewAllocation(
+            @PathVariable Long id,
+            @RequestParam BigDecimal amount,
+            Authentication auth) {
+        Optional<Debtor> opt = debtorRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (opt.get().getTenant() != null && !tenantResolver.canAccessTenant(auth, opt.get().getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: debtor belongs to another store"));
+        }
+        try {
+            return ResponseEntity.ok(debtService.previewCustomerPaymentAllocation(id, amount));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/customer-payments")
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> recordCustomerSettlement(@RequestBody Map<String, Object> body, Authentication auth) {
+        Long debtorId = getLong(body, "debtorId");
+        if (debtorId == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Valid debtorId is required"));
+        }
+        Optional<Debtor> opt = debtorRepository.findById(debtorId);
+        if (opt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Customer not found"));
+        }
+        if (opt.get().getTenant() != null && !tenantResolver.canAccessTenant(auth, opt.get().getTenant().getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: customer belongs to another store"));
+        }
+
+        User receiver = resolveUser(auth);
+        try {
+            BigDecimal amount = getBigDecimal(body, "amount");
+            String paymentMethod = getString(body, "paymentMethod");
+            String externalRef = getString(body, "paymentReference");
+            LocalDate paymentDate = parseDate(getString(body, "paymentDate"));
+            String notes = getString(body, "notes");
+            String idempotencyKey = getString(body, "idempotencyKey");
+
+            DebtSettlementReceipt receipt = debtService.recordCustomerPaymentAllocation(
+                    debtorId, amount, paymentMethod, externalRef, paymentDate, notes, idempotencyKey, receiver
+            );
+            return ResponseEntity.ok(debtService.mapSettlementReceipt(receipt));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to process customer settlement: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/settlements")
+    public ResponseEntity<Map<String, Object>> getSettlements(
+            @RequestParam(required = false) Long debtorId,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String paymentMethod,
+            @RequestParam(required = false) String status,
+            Authentication auth) {
+        Long tenantId = tenantResolver.resolveTenantId(auth);
+        boolean isSuper = tenantResolver.isSuperAdmin(auth);
+        return ResponseEntity.ok(debtService.getSettlementReports(
+                debtorId,
+                parseDate(startDate),
+                parseDate(endDate),
+                paymentMethod,
+                status,
+                tenantId,
+                isSuper
+        ));
+    }
+
+    @GetMapping("/settlements/{id}")
+    public ResponseEntity<?> getSettlementReceipt(@PathVariable Long id, Authentication auth) {
+        Optional<DebtSettlementReceipt> opt = settlementReceiptRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        DebtSettlementReceipt r = opt.get();
+        Tenant t = r.getTenant() != null ? r.getTenant() : (r.getDebtor() != null ? r.getDebtor().getTenant() : null);
+        if (t != null && !tenantResolver.canAccessTenant(auth, t.getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: settlement belongs to another store"));
+        }
+        return ResponseEntity.ok(debtService.mapSettlementReceipt(r));
+    }
+
+    @PostMapping("/settlements/{id}/reverse")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> reverseSettlement(@PathVariable Long id, @RequestBody Map<String, Object> body, Authentication auth) {
+        Optional<DebtSettlementReceipt> opt = settlementReceiptRepository.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        DebtSettlementReceipt r = opt.get();
+        Tenant t = r.getTenant() != null ? r.getTenant() : (r.getDebtor() != null ? r.getDebtor().getTenant() : null);
+        if (t != null && !tenantResolver.canAccessTenant(auth, t.getId())) {
+            return ResponseEntity.status(403).body(Map.of("error", "Access denied: settlement belongs to another store"));
+        }
+
+        User admin = resolveUser(auth);
+        try {
+            String reason = getString(body, "reason");
+            DebtSettlementReceipt reversed = debtService.reverseSettlementReceipt(id, reason, admin);
+            return ResponseEntity.ok(debtService.mapSettlementReceipt(reversed));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     // =========================================================================

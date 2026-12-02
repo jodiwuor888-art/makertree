@@ -26,4 +26,7 @@ public interface DebtPaymentRepository extends JpaRepository<DebtPayment, Long> 
     BigDecimal getTotalPaymentsForDebt(@Param("debtId") Long debtId);
 
     List<DebtPayment> findByPaymentDateBetweenOrderByPaymentDateDesc(LocalDate startDate, LocalDate endDate);
+
+    @Query("SELECT p FROM DebtPayment p LEFT JOIN FETCH p.debt LEFT JOIN FETCH p.debtor LEFT JOIN FETCH p.receivedBy WHERE p.settlementReceipt.id = :settlementReceiptId ORDER BY p.id ASC")
+    List<DebtPayment> findBySettlementReceiptIdOrderByIdAsc(@Param("settlementReceiptId") Long settlementReceiptId);
 }

@@ -17,19 +17,28 @@ public class DebtService {
     private final DebtorRepository debtorRepository;
     private final DebtRepository debtRepository;
     private final DebtPaymentRepository paymentRepository;
+    private final DebtSettlementReceiptRepository settlementReceiptRepository;
     private final DebtAuditLogRepository auditLogRepository;
     private final ProductRepository productRepository;
+    private final CustomerMoneyRepository customerMoneyRepository;
+    private final CustomerMoneyService customerMoneyService;
 
     public DebtService(DebtorRepository debtorRepository,
                        DebtRepository debtRepository,
                        DebtPaymentRepository paymentRepository,
+                       DebtSettlementReceiptRepository settlementReceiptRepository,
                        DebtAuditLogRepository auditLogRepository,
-                       ProductRepository productRepository) {
+                       ProductRepository productRepository,
+                       CustomerMoneyRepository customerMoneyRepository,
+                       CustomerMoneyService customerMoneyService) {
         this.debtorRepository = debtorRepository;
         this.debtRepository = debtRepository;
         this.paymentRepository = paymentRepository;
+        this.settlementReceiptRepository = settlementReceiptRepository;
         this.auditLogRepository = auditLogRepository;
         this.productRepository = productRepository;
+        this.customerMoneyRepository = customerMoneyRepository;
+        this.customerMoneyService = customerMoneyService;
     }
 
     // =========================================================================
@@ -45,6 +54,7 @@ public class DebtService {
         }
 
         Debtor debtor = new Debtor();
+        debtor.setCustomerReference(generateCustomerReference());
         debtor.setFullName(fullName.trim());
         debtor.setPhone(phone.trim());
         debtor.setEmail(email != null && !email.isBlank() ? email.trim() : null);
@@ -246,6 +256,275 @@ public class DebtService {
     }
 
     // =========================================================================
+    // 3B. AUTOMATIC CUSTOMER DEBT SETTLEMENT (OLDEST-FIRST) & OVERPAYMENT TRANSFER
+    // =========================================================================
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> previewCustomerPaymentAllocation(Long debtorId, BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Payment amount must be greater than zero.");
+        }
+        Debtor debtor = debtorRepository.findById(debtorId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer not found with ID: " + debtorId));
+
+        List<Debt> unpaidDebts = debtRepository.findUnpaidByDebtorIdOldestFirst(debtorId);
+        BigDecimal totalOutstanding = unpaidDebts.stream()
+                .map(Debt::getRemainingBalance)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal remainingToAllocate = amount;
+        BigDecimal totalAppliedToDebt = BigDecimal.ZERO;
+        List<Map<String, Object>> allocations = new ArrayList<>();
+
+        for (Debt d : unpaidDebts) {
+            BigDecimal debtBal = d.getRemainingBalance();
+            BigDecimal allocated = BigDecimal.ZERO;
+            if (remainingToAllocate.compareTo(BigDecimal.ZERO) > 0) {
+                allocated = remainingToAllocate.min(debtBal);
+                remainingToAllocate = remainingToAllocate.subtract(allocated);
+                totalAppliedToDebt = totalAppliedToDebt.add(allocated);
+            }
+            BigDecimal balanceAfter = debtBal.subtract(allocated);
+            String action = allocated.compareTo(BigDecimal.ZERO) == 0
+                    ? "UNCHANGED"
+                    : (balanceAfter.compareTo(BigDecimal.ZERO) == 0 ? "CLEARED" : "PARTIAL");
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("debtId", d.getId());
+            row.put("debtReference", d.getDebtReference());
+            row.put("debtDate", d.getDebtDate() != null ? d.getDebtDate().toString() : null);
+            row.put("dueDate", d.getDueDate() != null ? d.getDueDate().toString() : null);
+            row.put("reason", d.getReason());
+            row.put("currentBalance", debtBal);
+            row.put("allocatedAmount", allocated);
+            row.put("newBalance", balanceAfter);
+            row.put("settlementAction", action);
+            allocations.add(row);
+        }
+
+        BigDecimal overpayment = remainingToAllocate.max(BigDecimal.ZERO);
+        BigDecimal currentHeldBalance = customerMoneyRepository.sumHeldByDebtorId(debtorId);
+        if (currentHeldBalance == null) currentHeldBalance = BigDecimal.ZERO;
+
+        Map<String, Object> preview = new LinkedHashMap<>();
+        preview.put("debtorId", debtor.getId());
+        preview.put("debtorName", debtor.getFullName());
+        preview.put("customerReference", resolveCustomerReference(debtor));
+        preview.put("paymentAmount", amount);
+        preview.put("totalOutstandingDebt", totalOutstanding);
+        preview.put("amountAppliedToDebt", totalAppliedToDebt);
+        preview.put("overpaymentAmount", overpayment);
+        preview.put("remainingDebtAfter", totalOutstanding.subtract(totalAppliedToDebt));
+        preview.put("currentCustomerHeldBalance", currentHeldBalance);
+        preview.put("projectedCustomerHeldBalance", currentHeldBalance.add(overpayment));
+        preview.put("allocations", allocations);
+        return preview;
+    }
+
+    public DebtSettlementReceipt recordCustomerPaymentAllocation(Long debtorId,
+                                                                 BigDecimal amount,
+                                                                 String paymentMethod,
+                                                                 String externalReference,
+                                                                 LocalDate paymentDate,
+                                                                 String notes,
+                                                                 String idempotencyKey,
+                                                                 User receiver) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Payment amount must be greater than zero.");
+        }
+
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            Optional<DebtSettlementReceipt> existing = settlementReceiptRepository.findByIdempotencyKey(idempotencyKey.trim());
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
+
+        Debtor debtor = debtorRepository.findByIdForUpdate(debtorId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer not found with ID: " + debtorId));
+
+        List<Debt> unpaidDebts = debtRepository.findUnpaidByDebtorIdOldestFirstForUpdate(debtorId);
+        String method = (paymentMethod != null && !paymentMethod.isBlank()) ? paymentMethod.trim().toUpperCase() : "CASH";
+        LocalDate effectiveDate = paymentDate != null ? paymentDate : LocalDate.now();
+        String masterRef = generatePaymentReceiptNo();
+
+        DebtSettlementReceipt receipt = new DebtSettlementReceipt();
+        receipt.setPaymentReference(masterRef);
+        receipt.setDebtor(debtor);
+        receipt.setTotalPaymentAmount(amount);
+        receipt.setPaymentMethod(method);
+        receipt.setExternalReference(externalReference != null && !externalReference.isBlank() ? externalReference.trim() : null);
+        receipt.setPaymentDate(effectiveDate);
+        receipt.setNotes(notes != null && !notes.isBlank() ? notes.trim() : null);
+        receipt.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey.trim() : null);
+        receipt.setReceivedBy(receiver);
+        receipt.setTenant(debtor.getTenant() != null ? debtor.getTenant() : (receiver != null ? receiver.getTenant() : null));
+        receipt.setAmountAppliedToDebt(BigDecimal.ZERO);
+        receipt.setOverpaymentAmount(BigDecimal.ZERO);
+        receipt.setRemainingTotalDebt(BigDecimal.ZERO);
+        DebtSettlementReceipt savedReceipt = settlementReceiptRepository.save(receipt);
+
+        BigDecimal remainingPayment = amount;
+        BigDecimal totalApplied = BigDecimal.ZERO;
+        int clearedCount = 0;
+
+        for (Debt debt : unpaidDebts) {
+            if (remainingPayment.compareTo(BigDecimal.ZERO) <= 0) break;
+
+            BigDecimal prevBalance = debt.getRemainingBalance();
+            if (prevBalance.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            BigDecimal allocated = remainingPayment.min(prevBalance);
+            BigDecimal newBalance = prevBalance.subtract(allocated);
+
+            debt.setAmountPaid(debt.getAmountPaid().add(allocated));
+            debt.setRemainingBalance(newBalance);
+            debt.recalculateStatus();
+            debtRepository.save(debt);
+
+            if (newBalance.compareTo(BigDecimal.ZERO) == 0) {
+                clearedCount++;
+            }
+
+            DebtPayment allocation = new DebtPayment();
+            allocation.setReceiptNo(masterRef + "-A" + (debt.getId()));
+            allocation.setDebt(debt);
+            allocation.setDebtor(debtor);
+            allocation.setSettlementReceipt(savedReceipt);
+            allocation.setAmount(allocated);
+            allocation.setPaymentMethod(method);
+            allocation.setPaymentReference(externalReference != null ? externalReference.trim() : masterRef);
+            allocation.setPaymentDate(effectiveDate);
+            allocation.setPreviousBalance(prevBalance);
+            allocation.setNewBalance(newBalance);
+            allocation.setNotes(notes != null && !notes.isBlank() ? notes.trim() : ("Auto-allocated via " + masterRef));
+            allocation.setReceivedBy(receiver);
+            allocation.setIsReversed(false);
+            paymentRepository.save(allocation);
+
+            auditLogRepository.save(new DebtAuditLog(
+                    debt,
+                    debtor,
+                    newBalance.compareTo(BigDecimal.ZERO) == 0 ? "DEBT_CLEARED" : "PAYMENT_ALLOCATED",
+                    "Allocated KSh " + allocated + " (" + method + ") from receipt " + masterRef
+                            + ". Remaining debt balance: KSh " + newBalance,
+                    receiver
+            ));
+
+            remainingPayment = remainingPayment.subtract(allocated);
+            totalApplied = totalApplied.add(allocated);
+        }
+
+        BigDecimal remainingTotalDebtAfter = debtRepository.getRemainingBalanceByDebtor(debtorId);
+        if (remainingTotalDebtAfter == null) remainingTotalDebtAfter = BigDecimal.ZERO;
+
+        BigDecimal overpayment = remainingPayment.max(BigDecimal.ZERO);
+        CustomerMoney transferredCredit = null;
+        if (overpayment.compareTo(BigDecimal.ZERO) > 0) {
+            transferredCredit = customerMoneyService.recordOverpaymentCredit(
+                    debtor,
+                    overpayment,
+                    masterRef,
+                    java.time.LocalDateTime.now(),
+                    receiver,
+                    savedReceipt.getTenant()
+            );
+            savedReceipt.setCustomerMoney(transferredCredit);
+            savedReceipt.setCustomerMoneyReference(transferredCredit.getReferenceNumber());
+        }
+
+        savedReceipt.setAmountAppliedToDebt(totalApplied);
+        savedReceipt.setOverpaymentAmount(overpayment);
+        savedReceipt.setRemainingTotalDebt(remainingTotalDebtAfter);
+        savedReceipt = settlementReceiptRepository.save(savedReceipt);
+
+        auditLogRepository.save(new DebtAuditLog(
+                null,
+                debtor,
+                overpayment.compareTo(BigDecimal.ZERO) > 0 ? "SETTLEMENT_WITH_OVERPAYMENT" : "SETTLEMENT_RECORDED",
+                String.format("Customer payment %s: Received KSh %s via %s. Applied to debt: KSh %s (%d cleared). Overpayment to balance: KSh %s%s.",
+                        masterRef, amount, method, totalApplied, clearedCount, overpayment,
+                        transferredCredit != null ? " [" + transferredCredit.getReferenceNumber() + "]" : ""),
+                receiver
+        ));
+
+        return savedReceipt;
+    }
+
+    public DebtSettlementReceipt reverseSettlementReceipt(Long receiptId, String reason, User admin) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Reversal reason is mandatory.");
+        }
+        DebtSettlementReceipt receipt = settlementReceiptRepository.findByIdForUpdate(receiptId)
+                .orElseThrow(() -> new IllegalArgumentException("Settlement receipt not found with ID: " + receiptId));
+
+        if (Boolean.TRUE.equals(receipt.getIsReversed())) {
+            throw new IllegalStateException("This settlement receipt has already been reversed.");
+        }
+
+        Debtor debtor = debtorRepository.findByIdForUpdate(receipt.getDebtor().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Debtor not found."));
+
+        // If an overpayment credit was created, cancel it first (fails safely if already collected!)
+        if (receipt.getCustomerMoney() != null) {
+            CustomerMoney cm = customerMoneyRepository.findByIdForUpdate(receipt.getCustomerMoney().getId()).orElse(null);
+            if (cm != null && cm.getStatus() != CustomerMoney.Status.CANCELLED) {
+                if (cm.getAmountCollected().compareTo(BigDecimal.ZERO) > 0) {
+                    throw new IllegalStateException("Cannot reverse settlement: customer has already collected KSh "
+                            + cm.getAmountCollected() + " from the overpayment credit " + cm.getReferenceNumber() + ".");
+                }
+                customerMoneyService.cancelRecord(
+                        cm.getId(),
+                        "Reversal of debt settlement " + receipt.getPaymentReference() + ": " + reason.trim(),
+                        admin,
+                        receipt.getTenant()
+                );
+            }
+        }
+
+        List<DebtPayment> allocations = paymentRepository.findBySettlementReceiptIdOrderByIdAsc(receipt.getId());
+        for (DebtPayment alloc : allocations) {
+            if (Boolean.TRUE.equals(alloc.getIsReversed())) continue;
+            Debt debt = alloc.getDebt();
+            BigDecimal restoredPaid = debt.getAmountPaid().subtract(alloc.getAmount()).max(BigDecimal.ZERO);
+            BigDecimal restoredBal = debt.getRemainingBalance().add(alloc.getAmount());
+            debt.setAmountPaid(restoredPaid);
+            debt.setRemainingBalance(restoredBal);
+            debt.recalculateStatus();
+            debtRepository.save(debt);
+
+            alloc.setIsReversed(true);
+            paymentRepository.save(alloc);
+
+            auditLogRepository.save(new DebtAuditLog(
+                    debt,
+                    debtor,
+                    "PAYMENT_REVERSED",
+                    "Reversed allocation of KSh " + alloc.getAmount() + " from receipt " + receipt.getPaymentReference()
+                            + ". Reason: " + reason.trim(),
+                    admin
+            ));
+        }
+
+        receipt.setIsReversed(true);
+        receipt.setReversalReason(reason.trim());
+        receipt.setReversedBy(admin);
+        receipt.setReversedAt(java.time.LocalDateTime.now());
+        DebtSettlementReceipt reversed = settlementReceiptRepository.save(receipt);
+
+        auditLogRepository.save(new DebtAuditLog(
+                null,
+                debtor,
+                "SETTLEMENT_REVERSED",
+                "Reversed settlement receipt " + receipt.getPaymentReference() + " (KSh " + receipt.getTotalPaymentAmount()
+                        + "). Reason: " + reason.trim(),
+                admin
+        ));
+
+        return reversed;
+    }
+
+    // =========================================================================
     // 4. DEBTOR PROFILE & COMBINED ACCOUNT STATEMENT
     // =========================================================================
 
@@ -277,17 +556,90 @@ public class DebtService {
                 .filter(d -> d.getRemainingBalance().compareTo(BigDecimal.ZERO) == 0)
                 .count();
 
+        List<DebtSettlementReceipt> settlements = settlementReceiptRepository.findByDebtorIdOrderByCreatedAtDesc(debtorId);
+        List<CustomerMoney> customerMoneyRecords = customerMoneyRepository.findByDebtorIdOrderByRecordedAtDesc(debtorId);
+        BigDecimal currentCustomerHeldBalance = customerMoneyRepository.sumHeldByDebtorId(debtorId);
+        if (currentCustomerHeldBalance == null) currentCustomerHeldBalance = BigDecimal.ZERO;
+
+        BigDecimal totalOverpaymentsTransferred = settlements.stream()
+                .filter(r -> !Boolean.TRUE.equals(r.getIsReversed()))
+                .map(r -> r.getOverpaymentAmount() != null ? r.getOverpaymentAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         Map<String, Object> statement = new LinkedHashMap<>();
         statement.put("debtor", mapDebtor(debtor));
         statement.put("totalOwed", totalOwed);
         statement.put("totalPaid", totalPaid);
         statement.put("currentBalance", currentBalance);
+        statement.put("currentCustomerHeldBalance", currentCustomerHeldBalance);
+        statement.put("totalOverpaymentsTransferred", totalOverpaymentsTransferred);
         statement.put("activeDebtsCount", activeDebtsCount);
         statement.put("clearedDebtsCount", clearedDebtsCount);
         statement.put("debts", debts.stream().map(this::mapDebt).toList());
         statement.put("payments", payments.stream().map(this::mapPayment).toList());
+        statement.put("settlements", settlements.stream().map(this::mapSettlementReceipt).toList());
+        statement.put("customerMoneyRecords", customerMoneyRecords.stream().map(this::mapCustomerMoneySummary).toList());
 
         return statement;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getSettlementReports(Long debtorId,
+                                                    LocalDate startDate,
+                                                    LocalDate endDate,
+                                                    String paymentMethod,
+                                                    String status,
+                                                    Long tenantId,
+                                                    boolean isSuperAdmin) {
+        List<DebtSettlementReceipt> all = (debtorId != null && debtorId > 0)
+                ? settlementReceiptRepository.findByDebtorIdOrderByCreatedAtDesc(debtorId)
+                : settlementReceiptRepository.findAllOrderByCreatedAtDesc();
+
+        List<DebtSettlementReceipt> filtered = all.stream().filter(r -> {
+            if (tenantId != null && !isSuperAdmin) {
+                Tenant t = r.getTenant() != null ? r.getTenant() : (r.getDebtor() != null ? r.getDebtor().getTenant() : null);
+                if (t != null && !t.getId().equals(tenantId)) return false;
+            }
+            if (startDate != null && r.getPaymentDate() != null && r.getPaymentDate().isBefore(startDate)) return false;
+            if (endDate != null && r.getPaymentDate() != null && r.getPaymentDate().isAfter(endDate)) return false;
+            if (paymentMethod != null && !paymentMethod.isBlank() && !"ALL".equalsIgnoreCase(paymentMethod)) {
+                if (r.getPaymentMethod() == null || !r.getPaymentMethod().equalsIgnoreCase(paymentMethod.trim())) return false;
+            }
+            if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
+                String s = status.trim().toUpperCase();
+                boolean rev = Boolean.TRUE.equals(r.getIsReversed());
+                if ("REVERSED".equals(s) && !rev) return false;
+                if ("OVERPAYMENT".equals(s) && (rev || r.getOverpaymentAmount().compareTo(BigDecimal.ZERO) <= 0)) return false;
+                if ("CLEARED".equals(s) && (rev || r.getRemainingTotalDebt().compareTo(BigDecimal.ZERO) > 0)) return false;
+                if ("PARTIAL".equals(s) && (rev || r.getRemainingTotalDebt().compareTo(BigDecimal.ZERO) == 0)) return false;
+            }
+            return true;
+        }).toList();
+
+        List<DebtSettlementReceipt> valid = filtered.stream().filter(r -> !Boolean.TRUE.equals(r.getIsReversed())).toList();
+        BigDecimal totalPaymentsReceived = valid.stream()
+                .map(DebtSettlementReceipt::getTotalPaymentAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalAppliedToDebts = valid.stream()
+                .map(DebtSettlementReceipt::getAmountAppliedToDebt).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalOverpayments = valid.stream()
+                .map(DebtSettlementReceipt::getOverpaymentAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalOutstandingDebt = debtRepository.getTotalOutstandingBalance();
+        BigDecimal totalCustomerBalancesHeld = (tenantId != null && !isSuperAdmin)
+                ? customerMoneyRepository.sumTenantMoneyHeld(tenantId)
+                : customerMoneyRepository.sumAllMoneyHeld();
+
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("totalOutstandingDebt", totalOutstandingDebt != null ? totalOutstandingDebt : BigDecimal.ZERO);
+        report.put("totalPaymentsReceived", totalPaymentsReceived);
+        report.put("totalAppliedToDebts", totalAppliedToDebts);
+        report.put("totalOverpaymentsTransferred", totalOverpayments);
+        report.put("totalCustomerBalancesHeld", totalCustomerBalancesHeld != null ? totalCustomerBalancesHeld : BigDecimal.ZERO);
+        report.put("clearedDebtsCount", debtRepository.countByStatus(Debt.DebtStatus.PAID.name()));
+        report.put("partialPaymentsCount", debtRepository.countByStatus(Debt.DebtStatus.PARTIALLY_PAID.name()));
+        report.put("receiptCount", filtered.size());
+        report.put("settlements", filtered.stream().map(this::mapSettlementReceipt).toList());
+        return report;
     }
 
     // =========================================================================
@@ -344,9 +696,21 @@ public class DebtService {
         return "DPR-" + dateStr + "-" + rand;
     }
 
+    private String generateCustomerReference() {
+        String rand = String.format("%05d", (int)(Math.random() * 100000));
+        return "CUST-" + rand;
+    }
+
+    private String resolveCustomerReference(Debtor d) {
+        if (d == null) return "CUST-0000";
+        if (d.getCustomerReference() != null && !d.getCustomerReference().isBlank()) return d.getCustomerReference();
+        return "CUST-" + String.format("%04d", d.getId() != null ? d.getId() : 0L);
+    }
+
     public Map<String, Object> mapDebtor(Debtor d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", d.getId());
+        m.put("customerReference", resolveCustomerReference(d));
         m.put("fullName", d.getFullName());
         m.put("phone", d.getPhone());
         m.put("email", d.getEmail());
@@ -397,8 +761,53 @@ public class DebtService {
         m.put("previousBalance", p.getPreviousBalance() != null ? p.getPreviousBalance() : BigDecimal.ZERO);
         m.put("newBalance", p.getNewBalance() != null ? p.getNewBalance() : BigDecimal.ZERO);
         m.put("notes", p.getNotes() != null ? p.getNotes() : "");
+        m.put("isReversed", Boolean.TRUE.equals(p.getIsReversed()));
+        m.put("settlementReceiptId", p.getSettlementReceipt() != null ? p.getSettlementReceipt().getId() : null);
+        m.put("settlementPaymentReference", p.getSettlementReceipt() != null ? p.getSettlementReceipt().getPaymentReference() : null);
         m.put("receivedBy", p.getReceivedBy() != null ? p.getReceivedBy().getFullName() : "Staff");
         m.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
+        return m;
+    }
+
+    public Map<String, Object> mapSettlementReceipt(DebtSettlementReceipt r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.getId());
+        m.put("paymentReference", r.getPaymentReference());
+        m.put("debtorId", r.getDebtor() != null ? r.getDebtor().getId() : null);
+        m.put("debtorName", r.getDebtor() != null ? r.getDebtor().getFullName() : "Unknown");
+        m.put("debtorPhone", r.getDebtor() != null ? r.getDebtor().getPhone() : "");
+        m.put("customerReference", resolveCustomerReference(r.getDebtor()));
+        m.put("totalPaymentAmount", r.getTotalPaymentAmount());
+        m.put("amountAppliedToDebt", r.getAmountAppliedToDebt());
+        m.put("overpaymentAmount", r.getOverpaymentAmount());
+        m.put("remainingTotalDebt", r.getRemainingTotalDebt());
+        m.put("paymentMethod", r.getPaymentMethod());
+        m.put("externalReference", r.getExternalReference());
+        m.put("paymentDate", r.getPaymentDate() != null ? r.getPaymentDate().toString() : null);
+        m.put("notes", r.getNotes());
+        m.put("customerMoneyId", r.getCustomerMoney() != null ? r.getCustomerMoney().getId() : null);
+        m.put("customerMoneyReference", r.getCustomerMoneyReference());
+        m.put("isReversed", Boolean.TRUE.equals(r.getIsReversed()));
+        m.put("reversalReason", r.getReversalReason());
+        m.put("reversedAt", r.getReversedAt() != null ? r.getReversedAt().toString() : null);
+        m.put("receivedBy", r.getReceivedBy() != null ? r.getReceivedBy().getFullName() : "Staff");
+        m.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : null);
+        List<DebtPayment> allocs = paymentRepository.findBySettlementReceiptIdOrderByIdAsc(r.getId());
+        m.put("allocations", allocs.stream().map(this::mapPayment).toList());
+        return m;
+    }
+
+    private Map<String, Object> mapCustomerMoneySummary(CustomerMoney cm) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", cm.getId());
+        m.put("referenceNumber", cm.getReferenceNumber());
+        m.put("amount", cm.getAmount());
+        m.put("amountCollected", cm.getAmountCollected());
+        m.put("remainingBalance", cm.getRemainingBalance());
+        m.put("status", cm.getStatus() != null ? cm.getStatus().name() : "UNCLAIMED");
+        m.put("reason", cm.getReason());
+        m.put("sourcePaymentReference", cm.getSourcePaymentReference());
+        m.put("recordedAt", cm.getRecordedAt() != null ? cm.getRecordedAt().toString() : null);
         return m;
     }
 }

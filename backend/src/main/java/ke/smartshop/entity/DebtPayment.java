@@ -64,6 +64,13 @@ public class DebtPayment {
     @JoinColumn(name = "received_by")
     private User receivedBy;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "settlement_receipt_id")
+    private DebtSettlementReceipt settlementReceipt;
+
+    @Column(name = "is_reversed", nullable = false)
+    private Boolean isReversed = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -111,6 +118,12 @@ public class DebtPayment {
 
     public User getReceivedBy() { return receivedBy; }
     public void setReceivedBy(User receivedBy) { this.receivedBy = receivedBy; }
+
+    public DebtSettlementReceipt getSettlementReceipt() { return settlementReceipt; }
+    public void setSettlementReceipt(DebtSettlementReceipt settlementReceipt) { this.settlementReceipt = settlementReceipt; }
+
+    public Boolean getIsReversed() { return isReversed; }
+    public void setIsReversed(Boolean isReversed) { this.isReversed = isReversed; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

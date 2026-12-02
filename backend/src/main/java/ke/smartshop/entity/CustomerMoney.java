@@ -70,6 +70,13 @@ public class CustomerMoney {
     @Column(name = "sale_reference", length = 100)
     private String saleReference;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "debtor_id")
+    private Debtor debtor;
+
+    @Column(name = "source_payment_reference", length = 50)
+    private String sourcePaymentReference;
+
     @NotNull
     @Column(name = "recorded_at", nullable = false)
     private LocalDateTime recordedAt = LocalDateTime.now();
@@ -141,6 +148,12 @@ public class CustomerMoney {
 
     public String getSaleReference() { return saleReference; }
     public void setSaleReference(String saleReference) { this.saleReference = saleReference; }
+
+    public Debtor getDebtor() { return debtor; }
+    public void setDebtor(Debtor debtor) { this.debtor = debtor; }
+
+    public String getSourcePaymentReference() { return sourcePaymentReference; }
+    public void setSourcePaymentReference(String sourcePaymentReference) { this.sourcePaymentReference = sourcePaymentReference; }
 
     public LocalDateTime getRecordedAt() { return recordedAt; }
     public void setRecordedAt(LocalDateTime recordedAt) { this.recordedAt = recordedAt; }

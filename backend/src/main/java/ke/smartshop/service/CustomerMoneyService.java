@@ -89,6 +89,50 @@ public class CustomerMoneyService {
         return saved;
     }
 
+    /**
+     * Automatically transfers a debt overpayment into Customer Money Left Behind / Customer Balance
+     * within the same database transaction as the debt settlement.
+     */
+    public CustomerMoney recordOverpaymentCredit(Debtor debtor,
+                                                 BigDecimal overpaymentAmount,
+                                                 String paymentReference,
+                                                 LocalDateTime recordedAt,
+                                                 User creator,
+                                                 Tenant tenant) {
+        if (debtor == null) {
+            throw new IllegalArgumentException("Debtor account is required for overpayment transfer.");
+        }
+        if (overpaymentAmount == null || overpaymentAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Overpayment amount must be greater than zero.");
+        }
+
+        CustomerMoney cm = new CustomerMoney();
+        cm.setReferenceNumber(generateUniqueMoneyReference());
+        cm.setCustomerName(debtor.getFullName());
+        cm.setCustomerPhone(debtor.getPhone());
+        cm.setDebtor(debtor);
+        cm.setSourcePaymentReference(paymentReference);
+        cm.setAmount(overpaymentAmount);
+        cm.setAmountCollected(BigDecimal.ZERO);
+        cm.setRemainingBalance(overpaymentAmount);
+        cm.setStatus(CustomerMoney.Status.UNCLAIMED);
+        cm.setReason("Overpayment balance credit from debt settlement (" + paymentReference + ")");
+        cm.setSaleReference(paymentReference);
+        cm.setRecordedAt(recordedAt != null ? recordedAt : LocalDateTime.now());
+        cm.setCreatedBy(creator);
+        cm.setTenant(tenant != null ? tenant : debtor.getTenant());
+
+        CustomerMoney saved = moneyRepository.save(cm);
+
+        createAuditLog(saved, "OVERPAYMENT_TRANSFERRED",
+                "Automatic overpayment credit of KSh " + overpaymentAmount + " transferred from debt settlement "
+                        + paymentReference + " for customer " + debtor.getFullName(),
+                creator, saved.getTenant(), BigDecimal.ZERO, overpaymentAmount);
+
+        log.info("Transferred debt overpayment KSh {} from {} to Customer Money {}", overpaymentAmount, paymentReference, saved.getReferenceNumber());
+        return saved;
+    }
+
     // =========================================================================
     // 2. EDIT RECORD (AUTHORIZED METADATA UPDATE WITH AUDIT LOG)
     // =========================================================================
